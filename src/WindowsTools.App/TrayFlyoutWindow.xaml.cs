@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
+using WindowsTools.App.Services;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
@@ -28,10 +29,12 @@ public sealed partial class TrayFlyoutWindow : Window
     /// </summary>
     /// <param name="trayHost">Tray host service providing module sections.</param>
     /// <param name="localizationService">Localization service managing UI language.</param>
-    public TrayFlyoutWindow(ITrayHost trayHost, ILocalizationService localizationService)
+    /// <param name="themeService">Theme service managing light/dark/system appearance.</param>
+    public TrayFlyoutWindow(ITrayHost trayHost, ILocalizationService localizationService, ThemeService themeService)
     {
         ArgumentNullException.ThrowIfNull(trayHost);
         ArgumentNullException.ThrowIfNull(localizationService);
+        ArgumentNullException.ThrowIfNull(themeService);
         _trayHost = trayHost;
         _localizationService = localizationService;
 
@@ -39,6 +42,7 @@ public sealed partial class TrayFlyoutWindow : Window
         _hwnd = WindowNative.GetWindowHandle(this);
 
         ConfigureWindowChrome();
+        themeService.RegisterWindow(this, useAcrylicBackdrop: true);
         ApplyLocalizedStrings();
 
         _trayHost.SectionsChanged += OnSectionsChanged;
