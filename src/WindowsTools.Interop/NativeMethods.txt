@@ -10,6 +10,7 @@ DeleteObject
 DestroyIcon
 DestroyMenu
 DestroyWindow
+EXECUTION_STATE
 GetCurrentProcessId
 GetCursorPos
 GetDC
@@ -23,6 +24,7 @@ RegisterClassExW
 RegisterWindowMessageW
 ReleaseDC
 SetForegroundWindow
+SetThreadExecutionState
 Shell_NotifyIconGetRect
 Shell_NotifyIconW
 TRACK_POPUP_MENU_FLAGS
