@@ -42,4 +42,31 @@
   <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
     <value>2 год</value>
   </data>
+  <data name="ColorPicker_Title" xml:space="preserve">
+    <value>Піпетка</value>
+  </data>
+  <data name="QuickPanel_Title" xml:space="preserve">
+    <value>Швидка панель</value>
+  </data>
+  <data name="CommandBar_Placeholder" xml:space="preserve">
+    <value>Введіть команду...</value>
+  </data>
+  <data name="RadialMenu_Title" xml:space="preserve">
+    <value>Радіальне меню</value>
+  </data>
+  <data name="Scratchpad_Title" xml:space="preserve">
+    <value>Нотатки</value>
+  </data>
+  <data name="CleaningMode_Title" xml:space="preserve">
+    <value>Режим прибирання</value>
+  </data>
+  <data name="Wallpaper_Title" xml:space="preserve">
+    <value>Шпалери</value>
+  </data>
+  <data name="ProcessManager_Title" xml:space="preserve">
+    <value>Завершення процесів</value>
+  </data>
+  <data name="PortManager_Title" xml:space="preserve">
+    <value>Менеджер портів</value>
+  </data>
 </root>

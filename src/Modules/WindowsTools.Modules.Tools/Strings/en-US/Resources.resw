@@ -42,4 +42,31 @@
   <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
     <value>2 hours</value>
   </data>
+  <data name="ColorPicker_Title" xml:space="preserve">
+    <value>Color Picker</value>
+  </data>
+  <data name="QuickPanel_Title" xml:space="preserve">
+    <value>Quick Panel</value>
+  </data>
+  <data name="CommandBar_Placeholder" xml:space="preserve">
+    <value>Type a command...</value>
+  </data>
+  <data name="RadialMenu_Title" xml:space="preserve">
+    <value>Radial Menu</value>
+  </data>
+  <data name="Scratchpad_Title" xml:space="preserve">
+    <value>Scratchpad</value>
+  </data>
+  <data name="CleaningMode_Title" xml:space="preserve">
+    <value>Cleaning Mode</value>
+  </data>
+  <data name="Wallpaper_Title" xml:space="preserve">
+    <value>Wallpaper</value>
+  </data>
+  <data name="ProcessManager_Title" xml:space="preserve">
+    <value>Kill Process</value>
+  </data>
+  <data name="PortManager_Title" xml:space="preserve">
+    <value>Port Manager</value>
+  </data>
 </root>

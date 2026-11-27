@@ -16,6 +16,7 @@ GetCursorPos
 GetDC
 GetDpiForWindow
 GetMonitorInfoW
+GetPixel
 GetSystemMetricsForDpi
 MonitorFromPoint
 NIN_SELECT
