@@ -27,5 +27,6 @@
     <ProjectReference Include="..\WindowsTools.Core\WindowsTools.Core.csproj" />
     <ProjectReference Include="..\WindowsTools.Interop\WindowsTools.Interop.csproj" />
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Tools\WindowsTools.Modules.Tools.csproj" />
+    <ProjectReference Include="..\Modules\WindowsTools.Modules.Cleaner\WindowsTools.Modules.Cleaner.csproj" />
   </ItemGroup>
 </Project>
