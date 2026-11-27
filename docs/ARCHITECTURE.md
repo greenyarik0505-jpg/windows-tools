@@ -72,6 +72,16 @@ public interface IModule
 | Cleaner | Known Folders, реєстр Uninstall, `winget` CLI для оновлень |
 | Tools | `SetThreadExecutionState` (keep-awake), піпетка через `GetPixel`/capture |
 
+## Локалізація
+
+Усі рядки інтерфейсу зберігаються у файлах `.resw` для двох культур: `uk-UA` та `en-US`.
+
+- `WindowsTools.App` тримає власні рядки у `src/WindowsTools.App/Strings/<culture>/Resources.resw` (область `app`).
+- Кожен модуль тримає власні рядки у `src/Modules/WindowsTools.Modules.<Name>/Strings/<culture>/Resources.resw` та реєструє `ReswStringResourceProvider` у `ILocalizationService` (область дорівнює `IModule.Id`).
+- Щоб додати новий рядок: додайте `<data name="Key" xml:space="preserve"><value>...</value></data>` одночасно в обидва файли `uk-UA/Resources.resw` і `en-US/Resources.resw` та отримуйте його через `ILocalizationService.GetString(scope, key)`.
+- Якщо переклад для `uk-UA` відсутній, `ILocalizationService` автоматично повертає значення з `en-US`.
+- Тести у `WindowsTools.Core.Tests` перевіряють, що набори ключів у `uk-UA` та `en-US` збігаються.
+
 ## Рішення, які вже прийнято
 
 - **Unpackaged**, а не MSIX: потрібні глобальні хуки, запуск helper-процесу з admin, вільне розташування файлів.
