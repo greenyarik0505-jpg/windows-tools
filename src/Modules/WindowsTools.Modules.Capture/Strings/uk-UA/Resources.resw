@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Module_Name" xml:space="preserve">
+    <value>Захоплення</value>
+  </data>
+  <data name="Module_Description" xml:space="preserve">
+    <value>Скріншоти, анотації, OCR/QR, запис екрана, стиснення медіа та прев'ю камери.</value>
+  </data>
+  <data name="Screenshot_Title" xml:space="preserve">
+    <value>Скріншот</value>
+  </data>
+  <data name="Annotations_Title" xml:space="preserve">
+    <value>Редактор анотацій</value>
+  </data>
+  <data name="Ocr_Title" xml:space="preserve">
+    <value>Копіювати текст / QR</value>
+  </data>
+  <data name="Ocr_LanguagePackMissing" xml:space="preserve">
+    <value>Мовний пакет OCR для вибраної мови не встановлено.</value>
+  </data>
+  <data name="Recording_Title" xml:space="preserve">
+    <value>Запис екрана</value>
+  </data>
+  <data name="VideoEditor_Title" xml:space="preserve">
+    <value>Редактор запису</value>
+  </data>
+  <data name="MediaCompressor_Title" xml:space="preserve">
+    <value>Стиснення медіа</value>
+  </data>
+  <data name="CameraPreview_Title" xml:space="preserve">
+    <value>Попередній перегляд камери</value>
+  </data>
+</root>

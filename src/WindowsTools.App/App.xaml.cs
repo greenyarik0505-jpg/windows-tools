@@ -7,6 +7,7 @@ using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
+using WindowsTools.Modules.Capture;
 using WindowsTools.Modules.Cleaner;
 using WindowsTools.Modules.Tools;
 using WinRT.Interop;
@@ -45,6 +46,11 @@ public partial class App : Application, IDisposable
         }
 
         foreach (var module in modules.OfType<CleanerModule>())
+        {
+            module.AttachServices(_services);
+        }
+
+        foreach (var module in modules.OfType<CaptureModule>())
         {
             module.AttachServices(_services);
         }
@@ -93,7 +99,7 @@ public partial class App : Application, IDisposable
     }
 
     private static IReadOnlyList<IModule> CreateModules() =>
-        (IModule[])[new ToolsModule(), new CleanerModule()];
+        (IModule[])[new ToolsModule(), new CleanerModule(), new CaptureModule()];
 
     private void OnTrayPrimaryClicked(object? sender, (int X, int Y) anchor)
     {
