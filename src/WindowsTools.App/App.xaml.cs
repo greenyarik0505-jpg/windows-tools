@@ -1,12 +1,15 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using WindowsTools.App.Services;
 using WindowsTools.Core;
+using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
+using WindowsTools.Modules.Island;
 using WinRT.Interop;
 
 namespace WindowsTools.App;
@@ -31,9 +34,15 @@ public partial class App : Application, IDisposable
     {
         InitializeComponent();
 
+        var uiDispatcher = DispatcherQueue.GetForCurrentThread();
         var collection = new ServiceCollection();
-        collection.AddWindowsToolsCore(CreateModules());
+        collection.AddWindowsToolsCore([]);
         collection.AddSingleton<ThemeService>();
+        collection.AddSingleton<IModule>(sp =>
+            new IslandModule(
+                sp.GetRequiredService<IActivityHub>(),
+                uiDispatcher,
+                sp.GetService<ILogger<IslandOverlayWindow>>()));
         _services = collection.BuildServiceProvider();
     }
 
@@ -78,8 +87,6 @@ public partial class App : Application, IDisposable
         _trayIconHost.SettingsClicked += OnTraySettingsClicked;
         _trayIconHost.ExitClicked += OnTrayExitClicked;
     }
-
-    private static IReadOnlyList<IModule> CreateModules() => [];
 
     private void OnTrayPrimaryClicked(object? sender, (int X, int Y) anchor)
     {
