@@ -33,4 +33,17 @@ public sealed class SafeKernelHandleTests
     {
         Assert.Throws<ArgumentException>(() => SafeKernelHandle.FromOwnedHandle(new IntPtr(value)));
     }
+
+    /// <summary>Checks that disposing an owned kernel handle actually closes it via CloseHandle.</summary>
+    [Fact]
+    public void FromOwnedHandleClosesDuplicatedProcessHandleViaWin32()
+    {
+        var rawHandle = SafeKernelHandle.DuplicateCurrentProcessHandleForTesting();
+        using var owned = SafeKernelHandle.FromOwnedHandle(rawHandle);
+
+        owned.Dispose();
+
+        Assert.True(owned.IsClosed);
+        Assert.False(SafeKernelHandle.TryCloseRawHandleForTesting(rawHandle));
+    }
 }

@@ -36,6 +36,27 @@ public sealed class SafeKernelHandle : SafeHandleZeroOrMinusOneIsInvalid
 
     internal static SafeKernelHandle CreateForTesting(IntPtr handle, Func<IntPtr, bool> release) => new(handle, release);
 
+    internal static unsafe IntPtr DuplicateCurrentProcessHandleForTesting()
+    {
+        var process = PInvoke.GetCurrentProcess();
+        HANDLE duplicated;
+        if (PInvoke.DuplicateHandle(
+                process,
+                process,
+                process,
+                &duplicated,
+                0,
+                false,
+                DUPLICATE_HANDLE_OPTIONS.DUPLICATE_SAME_ACCESS) == 0)
+        {
+            throw new InvalidOperationException("Failed to duplicate current process handle for test.");
+        }
+
+        return (IntPtr)duplicated.Value;
+    }
+
+    internal static bool TryCloseRawHandleForTesting(IntPtr handle) => PInvoke.CloseHandle(new HANDLE(handle)) != 0;
+
     /// <inheritdoc />
     protected override bool ReleaseHandle() => _release(handle);
 
