@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
+using WindowsTools.App.Services;
 using WindowsTools.Core;
+using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
@@ -31,6 +33,7 @@ public partial class App : Application, IDisposable
 
         var collection = new ServiceCollection();
         collection.AddWindowsToolsCore(CreateModules());
+        collection.AddSingleton<ThemeService>();
         _services = collection.BuildServiceProvider();
     }
 
@@ -51,13 +54,20 @@ public partial class App : Application, IDisposable
         var logger = _services.GetRequiredService<ILogger<App>>();
         LogAppLaunching(logger);
 
+        var localizationService = _services.GetRequiredService<ILocalizationService>();
+        AppStrings.Configure(localizationService);
+        await localizationService.InitializeAsync();
+
+        var themeService = _services.GetRequiredService<ThemeService>();
+        await themeService.InitializeAsync();
+
         var moduleManager = _services.GetRequiredService<IModuleManager>();
         await moduleManager.InitializeAsync();
 
         var trayHost = _services.GetRequiredService<ITrayHost>();
         trayHost.SettingsRequested += OnSettingsRequested;
 
-        _trayFlyoutWindow = new TrayFlyoutWindow(trayHost);
+        _trayFlyoutWindow = new TrayFlyoutWindow(trayHost, localizationService, themeService);
         _trayIconHost = new TrayIconHost(
             AppStrings.Get("TrayTooltip", "WindowsTools"),
             AppStrings.Get("TrayMenu_Settings", "Settings"),
@@ -106,7 +116,9 @@ public partial class App : Application, IDisposable
     {
         if (_settingsWindow is null)
         {
-            _settingsWindow = new MainWindow();
+            _settingsWindow = new MainWindow(
+                _services.GetRequiredService<ILocalizationService>(),
+                _services.GetRequiredService<ThemeService>());
             _settingsWindow.Closed += OnSettingsWindowClosed;
         }
 

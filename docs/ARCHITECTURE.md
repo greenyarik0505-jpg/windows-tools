@@ -76,10 +76,20 @@ public interface IModule
 
 1. Додай точну назву Win32 API або типу до `src/WindowsTools.Interop/NativeMethods.txt`.
 2. Збери `WindowsTools.Interop`: CsWin32 згенерує типи та `PInvoke`-обгортки. Використовуй їх у `Interop`; модулі мають викликати лише обгортку з `Interop`.
-3. Для власних ресурсів повертай `SafeHandle`. Використовуй згенеровані CsWin32 safe-handle API, якщо вони відповідають парній функції звільнення. Для інших kernel object handles використовуй `SafeKernelHandle` тільки тоді, коли документація API вказує `CloseHandle`.
+3. Для власних ресурсів повертай `SafeHandle`. Використовуй згенеровані CsWin32 safe-handle API, якщо вони відповідають парній функції звільнення. Для інших kernel object handles використовуй `SafeKernelHandle` тільки тоді, коли документація API вказує `CloseHandle` (GUI/user хендли на кшталт `HWND`, `HICON`, `HMENU` та `HHOOK` не можна класти в `SafeKernelHandle`, бо вони мають власні функції звільнення).
 4. Додай тест обгортки в `tests/WindowsTools.Interop.Tests`; Win32-залежність ізолюй, якщо тест перевіряє лише життєвий цикл керованого handle.
 
 Не оголошуй ручні `[DllImport]` або `LibraryImport` у solution. Небезпечний код і прямі виклики згенерованих API залишаються в `WindowsTools.Interop`.
+
+## Локалізація
+
+Усі рядки інтерфейсу зберігаються у файлах `.resw` для двох культур: `uk-UA` та `en-US`.
+
+- `WindowsTools.App` тримає власні рядки у `src/WindowsTools.App/Strings/<culture>/Resources.resw` (область `app`).
+- Кожен модуль тримає власні рядки у `src/Modules/WindowsTools.Modules.<Name>/Strings/<culture>/Resources.resw` та реєструє `ReswStringResourceProvider` у `ILocalizationService` (область дорівнює `IModule.Id`).
+- Щоб додати новий рядок: додайте `<data name="Key" xml:space="preserve"><value>...</value></data>` одночасно в обидва файли `uk-UA/Resources.resw` і `en-US/Resources.resw` та отримуйте його через `ILocalizationService.GetString(scope, key)`.
+- Якщо переклад для `uk-UA` відсутній, `ILocalizationService` автоматично повертає значення з `en-US`.
+- Тести у `WindowsTools.Core.Tests` перевіряють, що набори ключів у `uk-UA` та `en-US` збігаються.
 
 ## Рішення, які вже прийнято
 
