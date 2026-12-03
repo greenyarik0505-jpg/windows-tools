@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -69,7 +70,14 @@ public sealed class ThemeService : IDisposable
         _settingsStore = settingsStore;
 
         _uiSettings.ColorValuesChanged += OnSystemColorValuesChanged;
-        _accessibilitySettings.HighContrastChanged += OnHighContrastChanged;
+        try
+        {
+            _accessibilitySettings.HighContrastChanged += OnHighContrastChanged;
+        }
+        catch (COMException)
+        {
+            // AccessibilitySettings.HighContrastChanged can throw E_NOT_FOUND in unpackaged desktop processes.
+        }
     }
 
     /// <summary>
@@ -85,7 +93,20 @@ public sealed class ThemeService : IDisposable
     /// <summary>
     /// Gets whether Windows high-contrast mode is currently enabled.
     /// </summary>
-    public bool IsHighContrast => _accessibilitySettings.HighContrast;
+    public bool IsHighContrast
+    {
+        get
+        {
+            try
+            {
+                return _accessibilitySettings.HighContrast;
+            }
+            catch (COMException)
+            {
+                return false;
+            }
+        }
+    }
 
     /// <summary>
     /// Loads the persisted theme preference.
@@ -145,7 +166,13 @@ public sealed class ThemeService : IDisposable
     public void Dispose()
     {
         _uiSettings.ColorValuesChanged -= OnSystemColorValuesChanged;
-        _accessibilitySettings.HighContrastChanged -= OnHighContrastChanged;
+        try
+        {
+            _accessibilitySettings.HighContrastChanged -= OnHighContrastChanged;
+        }
+        catch (COMException)
+        {
+        }
     }
 
     private void OnSystemColorValuesChanged(UISettings sender, object args)

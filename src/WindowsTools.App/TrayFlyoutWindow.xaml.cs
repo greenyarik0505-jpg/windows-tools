@@ -108,7 +108,15 @@ public sealed partial class TrayFlyoutWindow : Window
             presenter.IsAlwaysOnTop = true;
         }
 
-        AppWindow.IsShownInSwitchers = false;
+        try
+        {
+            AppWindow.IsShownInSwitchers = false;
+        }
+        catch (NotImplementedException)
+        {
+            // Not supported on some Windows App SDK / OS builds.
+        }
+
         AppWindow.Hide();
     }
 

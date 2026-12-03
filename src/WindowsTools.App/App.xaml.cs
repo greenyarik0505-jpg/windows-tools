@@ -73,29 +73,43 @@ public partial class App : Application, IDisposable
         var logger = _services.GetRequiredService<ILogger<App>>();
         LogAppLaunching(logger);
 
-        var localizationService = _services.GetRequiredService<ILocalizationService>();
-        AppStrings.Configure(localizationService);
-        await localizationService.InitializeAsync();
+        try
+        {
+            var localizationService = _services.GetRequiredService<ILocalizationService>();
+            AppStrings.Configure(localizationService);
+            await localizationService.InitializeAsync();
 
-        var themeService = _services.GetRequiredService<ThemeService>();
-        await themeService.InitializeAsync();
+            var themeService = _services.GetRequiredService<ThemeService>();
+            await themeService.InitializeAsync();
 
-        var moduleManager = _services.GetRequiredService<IModuleManager>();
-        await moduleManager.InitializeAsync();
+            var moduleManager = _services.GetRequiredService<IModuleManager>();
+            await moduleManager.InitializeAsync();
 
-        var trayHost = _services.GetRequiredService<ITrayHost>();
-        trayHost.SettingsRequested += OnSettingsRequested;
+            var trayHost = _services.GetRequiredService<ITrayHost>();
+            trayHost.SettingsRequested += OnSettingsRequested;
 
-        _trayFlyoutWindow = new TrayFlyoutWindow(trayHost, localizationService, themeService);
-        _trayIconHost = new TrayIconHost(
-            AppStrings.Get("TrayTooltip", "WindowsTools"),
-            AppStrings.Get("TrayMenu_Settings", "Settings"),
-            AppStrings.Get("TrayMenu_Exit", "Exit"));
+            _trayFlyoutWindow = new TrayFlyoutWindow(trayHost, localizationService, themeService);
+            _trayIconHost = new TrayIconHost(
+                AppStrings.Get("TrayTooltip", "WindowsTools"),
+                AppStrings.Get("TrayMenu_Settings", "Settings"),
+                AppStrings.Get("TrayMenu_Exit", "Exit"));
 
-        _trayIconHost.PrimaryClicked += OnTrayPrimaryClicked;
-        _trayIconHost.SecondInstanceActivated += OnSecondInstanceActivated;
-        _trayIconHost.SettingsClicked += OnTraySettingsClicked;
-        _trayIconHost.ExitClicked += OnTrayExitClicked;
+            _trayIconHost.PrimaryClicked += OnTrayPrimaryClicked;
+            _trayIconHost.SecondInstanceActivated += OnSecondInstanceActivated;
+            _trayIconHost.SettingsClicked += OnTraySettingsClicked;
+            _trayIconHost.ExitClicked += OnTrayExitClicked;
+
+            if (Environment.GetCommandLineArgs().Any(static arg =>
+                string.Equals(arg, "--show", StringComparison.OrdinalIgnoreCase)))
+            {
+                OpenOrActivateSettingsWindow();
+            }
+        }
+        catch (Exception ex)
+        {
+            LogAppLaunchFailed(logger, ex);
+            throw;
+        }
     }
 
     private static IReadOnlyList<IModule> CreateModules() =>
@@ -195,6 +209,9 @@ public partial class App : Application, IDisposable
 
     [LoggerMessage(Level = LogLevel.Information, Message = "WindowsTools application launching into tray.")]
     private static partial void LogAppLaunching(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Critical, Message = "WindowsTools application failed during launch.")]
+    private static partial void LogAppLaunchFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "WindowsTools application shutting down.")]
     private static partial void LogAppShuttingDown(ILogger logger);
