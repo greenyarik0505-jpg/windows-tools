@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Logging;
 using WindowsTools.Core.Modules;
@@ -49,6 +50,7 @@ public static class ServiceCollectionExtensions
             new FileSettingsStore(settingsDir, sp.GetRequiredService<ILogger<FileSettingsStore>>()));
         services.TryAddSingleton<ILocalizationService, LocalizationService>();
         services.TryAddSingleton<ITrayHost, TrayHost>();
+        services.TryAddSingleton<IActivityHub, ActivityHub>();
 
         var moduleList = modules.ToList();
         foreach (var module in moduleList)
