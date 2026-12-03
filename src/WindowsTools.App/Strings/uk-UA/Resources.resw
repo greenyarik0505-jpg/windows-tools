@@ -36,4 +36,19 @@
   <data name="SettingsPlaceholder_Body" xml:space="preserve">
     <value>Налаштування модулів з'являться тут.</value>
   </data>
+  <data name="Settings_General_Title" xml:space="preserve">
+    <value>Загальні</value>
+  </data>
+  <data name="Settings_Language_Label" xml:space="preserve">
+    <value>Мова</value>
+  </data>
+  <data name="Settings_Language_System" xml:space="preserve">
+    <value>Системна</value>
+  </data>
+  <data name="Settings_Language_Ukrainian" xml:space="preserve">
+    <value>Українська</value>
+  </data>
+  <data name="Settings_Language_English" xml:space="preserve">
+    <value>English</value>
+  </data>
 </root>
