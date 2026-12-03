@@ -51,4 +51,16 @@
   <data name="Settings_Language_English" xml:space="preserve">
     <value>English</value>
   </data>
+  <data name="Settings_Theme_Label" xml:space="preserve">
+    <value>Тема</value>
+  </data>
+  <data name="Settings_Theme_System" xml:space="preserve">
+    <value>Системна</value>
+  </data>
+  <data name="Settings_Theme_Light" xml:space="preserve">
+    <value>Світла</value>
+  </data>
+  <data name="Settings_Theme_Dark" xml:space="preserve">
+    <value>Темна</value>
+  </data>
 </root>
