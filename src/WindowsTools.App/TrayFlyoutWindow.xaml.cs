@@ -108,7 +108,7 @@ public sealed partial class TrayFlyoutWindow : Window
             presenter.IsAlwaysOnTop = true;
         }
 
-        AppWindow.IsShownInSwitchers = false;
+        WindowPlacementInterop.ConfigureToolWindow(_hwnd);
         AppWindow.Hide();
     }
 

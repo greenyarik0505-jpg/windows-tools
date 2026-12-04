@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace WindowsTools.Interop;
 
@@ -65,5 +66,21 @@ public static class WindowPlacementInterop
     public static bool BringToForeground(nint hwnd)
     {
         return hwnd != 0 && PInvoke.SetForegroundWindow((HWND)hwnd);
+    }
+
+    /// <summary>
+    /// Marks a window handle as a tool window so it stays hidden from the taskbar and Alt+Tab switcher.
+    /// </summary>
+    public static void ConfigureToolWindow(nint hwnd)
+    {
+        if (hwnd == 0)
+        {
+            return;
+        }
+
+        var handle = (HWND)hwnd;
+        var currentStyle = PInvoke.GetWindowLongPtr(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        var updatedStyle = currentStyle | (nint)WINDOW_EX_STYLE.WS_EX_TOOLWINDOW;
+        _ = PInvoke.SetWindowLongPtr(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, updatedStyle);
     }
 }

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Module_Name" xml:space="preserve">
+    <value>Tools</value>
+  </data>
+  <data name="Module_Description" xml:space="preserve">
+    <value>Everyday utilities including keep-awake.</value>
+  </data>
+  <data name="KeepAwake_Title" xml:space="preserve">
+    <value>Keep Awake</value>
+  </data>
+  <data name="KeepAwake_Toggle" xml:space="preserve">
+    <value>Prevent sleep</value>
+  </data>
+  <data name="KeepAwake_KeepDisplayOn" xml:space="preserve">
+    <value>Also keep screen on</value>
+  </data>
+  <data name="KeepAwake_Duration_Label" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="KeepAwake_Duration_Indefinite" xml:space="preserve">
+    <value>Indefinite</value>
+  </data>
+  <data name="KeepAwake_Duration_30Min" xml:space="preserve">
+    <value>30 minutes</value>
+  </data>
+  <data name="KeepAwake_Duration_1Hour" xml:space="preserve">
+    <value>1 hour</value>
+  </data>
+  <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
+    <value>2 hours</value>
+  </data>
+</root>
