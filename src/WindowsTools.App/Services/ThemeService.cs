@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -69,7 +70,15 @@ public sealed class ThemeService : IDisposable
         _settingsStore = settingsStore;
 
         _uiSettings.ColorValuesChanged += OnSystemColorValuesChanged;
-        _accessibilitySettings.HighContrastChanged += OnHighContrastChanged;
+
+        // AccessibilitySettings.HighContrastChanged throws COMException (0x80070490) in unpackaged WinUI 3 apps without a CoreWindow.
+        try
+        {
+            _accessibilitySettings.HighContrastChanged += OnHighContrastChanged;
+        }
+        catch (COMException)
+        {
+        }
     }
 
     /// <summary>
@@ -85,7 +94,20 @@ public sealed class ThemeService : IDisposable
     /// <summary>
     /// Gets whether Windows high-contrast mode is currently enabled.
     /// </summary>
-    public bool IsHighContrast => _accessibilitySettings.HighContrast;
+    public bool IsHighContrast
+    {
+        get
+        {
+            try
+            {
+                return _accessibilitySettings.HighContrast;
+            }
+            catch (COMException)
+            {
+                return false;
+            }
+        }
+    }
 
     /// <summary>
     /// Loads the persisted theme preference.
@@ -145,12 +167,19 @@ public sealed class ThemeService : IDisposable
     public void Dispose()
     {
         _uiSettings.ColorValuesChanged -= OnSystemColorValuesChanged;
-        _accessibilitySettings.HighContrastChanged -= OnHighContrastChanged;
+
+        try
+        {
+            _accessibilitySettings.HighContrastChanged -= OnHighContrastChanged;
+        }
+        catch (COMException)
+        {
+        }
     }
 
     private void OnSystemColorValuesChanged(UISettings sender, object args)
     {
-        if (_currentTheme == AppTheme.System)
+        if (_currentTheme == AppTheme.System || IsHighContrast)
         {
             ApplyToRegisteredWindows();
             ThemeChanged?.Invoke(this, EventArgs.Empty);

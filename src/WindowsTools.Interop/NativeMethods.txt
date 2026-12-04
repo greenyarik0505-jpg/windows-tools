@@ -18,6 +18,7 @@ DuplicateHandle
 DwmGetWindowAttribute
 DWMWINDOWATTRIBUTE
 GetClassNameW
+EXECUTION_STATE
 GetCurrentProcess
 GetCurrentProcessId
 GetCursorPos
@@ -42,6 +43,7 @@ RegisterWindowMessageW
 ReleaseDC
 SET_WINDOW_POS_FLAGS
 SetForegroundWindow
+SetThreadExecutionState
 SetWinEventHook
 SetWindowLongPtrW
 SetWindowPos
