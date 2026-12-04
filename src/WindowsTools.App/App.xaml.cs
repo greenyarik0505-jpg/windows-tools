@@ -9,6 +9,7 @@ using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
+using WindowsTools.Modules.Agents;
 using WindowsTools.Modules.Island;
 using WindowsTools.Modules.Tools;
 using WinRT.Interop;
@@ -45,6 +46,10 @@ public partial class App : Application, IDisposable
                 sp.GetRequiredService<IActivityHub>(),
                 uiDispatcher,
                 sp.GetService<ILogger<IslandOverlayWindow>>()));
+        collection.AddSingleton<IModule>(sp =>
+            new AgentsModule(
+                sp.GetRequiredService<IActivityHub>(),
+                sp.GetRequiredService<ILoggerFactory>()));
         _services = collection.BuildServiceProvider();
 
         foreach (var module in modules.OfType<ToolsModule>())
