@@ -12,6 +12,7 @@ public sealed partial class MainWindow : Window
 {
     private readonly ILocalizationService _localizationService;
     private readonly ThemeService _themeService;
+    private readonly AppUpdateCoordinator _updateCoordinator;
     private bool _isUpdatingSelections;
 
     /// <summary>
@@ -19,12 +20,18 @@ public sealed partial class MainWindow : Window
     /// </summary>
     /// <param name="localizationService">Localization service managing UI language.</param>
     /// <param name="themeService">Theme service managing light/dark/system appearance.</param>
-    public MainWindow(ILocalizationService localizationService, ThemeService themeService)
+    /// <param name="updateCoordinator">Coordinator managing update checks and installations.</param>
+    public MainWindow(
+        ILocalizationService localizationService,
+        ThemeService themeService,
+        AppUpdateCoordinator updateCoordinator)
     {
         ArgumentNullException.ThrowIfNull(localizationService);
         ArgumentNullException.ThrowIfNull(themeService);
+        ArgumentNullException.ThrowIfNull(updateCoordinator);
         _localizationService = localizationService;
         _themeService = themeService;
+        _updateCoordinator = updateCoordinator;
 
         InitializeComponent();
         _themeService.RegisterWindow(this, useAcrylicBackdrop: false);
@@ -32,6 +39,7 @@ public sealed partial class MainWindow : Window
         SyncSelections();
 
         _localizationService.LanguageChanged += OnLanguageChanged;
+        _updateCoordinator.StateChanged += OnUpdateStateChanged;
         Closed += OnWindowClosed;
     }
 
@@ -49,7 +57,15 @@ public sealed partial class MainWindow : Window
         ThemeSystemItem.Content = AppStrings.Get("Settings_Theme_System", "System default");
         ThemeLightItem.Content = AppStrings.Get("Settings_Theme_Light", "Light");
         ThemeDarkItem.Content = AppStrings.Get("Settings_Theme_Dark", "Dark");
+        UpdatesSectionHeader.Text = AppStrings.Get("Settings_Updates_Title", "Updates");
+        CurrentVersionText.Text = AppStrings
+            .Get("Settings_Updates_CurrentVersion", "Current version: {0}")
+            .Replace("{0}", _updateCoordinator.CurrentVersion.ToString(3), StringComparison.Ordinal);
+        AutoCheckUpdatesToggle.Header = AppStrings.Get("Settings_Updates_AutoCheck", "Check for updates automatically");
+        CheckUpdatesButton.Content = AppStrings.Get("Settings_Updates_CheckNow", "Check for updates");
+        InstallUpdateButton.Content = AppStrings.Get("Settings_Updates_InstallNow", "Install update and restart");
         BodyText.Text = AppStrings.Get("SettingsPlaceholder_Body", "Module settings will appear here once configured.");
+        SyncUpdateState();
     }
 
     private void SyncSelections()
@@ -70,11 +86,36 @@ public sealed partial class MainWindow : Window
                 AppTheme.Dark => 2,
                 _ => 0
             };
+
+            AutoCheckUpdatesToggle.IsOn = _updateCoordinator.AutoCheckEnabled;
         }
         finally
         {
             _isUpdatingSelections = false;
         }
+
+        SyncUpdateState();
+    }
+
+    private void SyncUpdateState()
+    {
+        CheckUpdatesButton.IsEnabled = !_updateCoordinator.IsBusy;
+        var hasRelease = _updateCoordinator.AvailableRelease is not null;
+        InstallUpdateButton.Visibility = hasRelease ? Visibility.Visible : Visibility.Collapsed;
+        InstallUpdateButton.IsEnabled = hasRelease && !_updateCoordinator.IsBusy;
+
+        UpdateStatusText.Text = _updateCoordinator.StatusKind switch
+        {
+            UpdateStatusKind.Checking => AppStrings.Get("Settings_Updates_Status_Checking", "Checking for updates..."),
+            UpdateStatusKind.UpToDate => AppStrings.Get("Settings_Updates_Status_UpToDate", "You are running the latest version."),
+            UpdateStatusKind.UpdateAvailable when _updateCoordinator.AvailableRelease is { } available => AppStrings
+                .Get("Settings_Updates_Status_Available", "New version available: {0}")
+                .Replace("{0}", available.TagName, StringComparison.Ordinal),
+            UpdateStatusKind.Installing => AppStrings.Get("Settings_Updates_Status_Installing", "Downloading and verifying update..."),
+            UpdateStatusKind.ReadOnlyDirectory => AppStrings.Get("Settings_Updates_Status_ReadOnly", "Automatic installation requires a user-writable folder."),
+            UpdateStatusKind.Error => AppStrings.Get("Settings_Updates_Status_Error", "Update check or verification failed."),
+            _ => string.Empty
+        };
     }
 
     private async void OnLanguageSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -117,6 +158,26 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnAutoCheckUpdatesToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isUpdatingSelections)
+        {
+            return;
+        }
+
+        await _updateCoordinator.SetAutoCheckEnabledAsync(AutoCheckUpdatesToggle.IsOn);
+    }
+
+    private async void OnCheckUpdatesClicked(object sender, RoutedEventArgs e)
+    {
+        await _updateCoordinator.CheckForUpdatesAsync();
+    }
+
+    private async void OnInstallUpdateClicked(object sender, RoutedEventArgs e)
+    {
+        await _updateCoordinator.InstallAvailableUpdateAsync();
+    }
+
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
         DispatcherQueue.TryEnqueue(() =>
@@ -126,9 +187,15 @@ public sealed partial class MainWindow : Window
         });
     }
 
+    private void OnUpdateStateChanged(object? sender, EventArgs e)
+    {
+        DispatcherQueue.TryEnqueue(SyncUpdateState);
+    }
+
     private void OnWindowClosed(object sender, WindowEventArgs args)
     {
         _localizationService.LanguageChanged -= OnLanguageChanged;
+        _updateCoordinator.StateChanged -= OnUpdateStateChanged;
         Closed -= OnWindowClosed;
     }
 }

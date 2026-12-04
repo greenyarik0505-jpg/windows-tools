@@ -7,7 +7,9 @@ using WindowsTools.Core;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
+using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
+using WindowsTools.Core.Updates;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Agents;
 using WindowsTools.Modules.Island;
@@ -41,6 +43,33 @@ public partial class App : Application, IDisposable
         var modules = CreateModules();
         collection.AddWindowsToolsCore(modules);
         collection.AddSingleton<ThemeService>();
+        collection.AddSingleton<AppUpdateCoordinator>(sp =>
+            new AppUpdateCoordinator(
+                sp.GetRequiredService<IUpdateService>(),
+                sp.GetRequiredService<ISettingsStore>(),
+                sp.GetRequiredService<ILogger<AppUpdateCoordinator>>(),
+                () =>
+                {
+                    var tcs = new TaskCompletionSource();
+                    uiDispatcher.TryEnqueue(async () =>
+                    {
+                        try
+                        {
+                            if (!_isExiting)
+                            {
+                                _isExiting = true;
+                                await ShutdownApplicationAsync();
+                            }
+
+                            tcs.TrySetResult();
+                        }
+                        catch (Exception ex)
+                        {
+                            tcs.TrySetException(ex);
+                        }
+                    });
+                    return tcs.Task;
+                }));
         collection.AddSingleton<IModule>(sp =>
             new IslandModule(
                 sp.GetRequiredService<IActivityHub>(),
@@ -81,6 +110,9 @@ public partial class App : Application, IDisposable
 
         var themeService = _services.GetRequiredService<ThemeService>();
         await themeService.InitializeAsync();
+
+        var updateCoordinator = _services.GetRequiredService<AppUpdateCoordinator>();
+        await updateCoordinator.InitializeAsync();
 
         var moduleManager = _services.GetRequiredService<IModuleManager>();
         await moduleManager.InitializeAsync();
@@ -140,7 +172,8 @@ public partial class App : Application, IDisposable
         {
             _settingsWindow = new MainWindow(
                 _services.GetRequiredService<ILocalizationService>(),
-                _services.GetRequiredService<ThemeService>());
+                _services.GetRequiredService<ThemeService>(),
+                _services.GetRequiredService<AppUpdateCoordinator>());
             _settingsWindow.Closed += OnSettingsWindowClosed;
         }
 
