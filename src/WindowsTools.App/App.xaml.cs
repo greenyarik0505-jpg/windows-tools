@@ -1,12 +1,15 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using WindowsTools.App.Services;
 using WindowsTools.Core;
+using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
+using WindowsTools.Modules.Island;
 using WindowsTools.Modules.Tools;
 using WinRT.Interop;
 
@@ -32,10 +35,16 @@ public partial class App : Application, IDisposable
     {
         InitializeComponent();
 
+        var uiDispatcher = DispatcherQueue.GetForCurrentThread();
         var collection = new ServiceCollection();
         var modules = CreateModules();
         collection.AddWindowsToolsCore(modules);
         collection.AddSingleton<ThemeService>();
+        collection.AddSingleton<IModule>(sp =>
+            new IslandModule(
+                sp.GetRequiredService<IActivityHub>(),
+                uiDispatcher,
+                sp.GetService<ILogger<IslandOverlayWindow>>()));
         _services = collection.BuildServiceProvider();
 
         foreach (var module in modules.OfType<ToolsModule>())
