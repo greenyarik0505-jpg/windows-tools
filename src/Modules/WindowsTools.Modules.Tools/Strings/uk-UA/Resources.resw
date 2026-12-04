@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Module_Name" xml:space="preserve">
+    <value>Інструменти</value>
+  </data>
+  <data name="Module_Description" xml:space="preserve">
+    <value>Повсякденні утиліти, зокрема режим без сну.</value>
+  </data>
+  <data name="KeepAwake_Title" xml:space="preserve">
+    <value>Не засинати</value>
+  </data>
+  <data name="KeepAwake_Toggle" xml:space="preserve">
+    <value>Не давати системі засинати</value>
+  </data>
+  <data name="KeepAwake_KeepDisplayOn" xml:space="preserve">
+    <value>Також не вимикати екран</value>
+  </data>
+  <data name="KeepAwake_Duration_Label" xml:space="preserve">
+    <value>Тривалість</value>
+  </data>
+  <data name="KeepAwake_Duration_Indefinite" xml:space="preserve">
+    <value>Безстроково</value>
+  </data>
+  <data name="KeepAwake_Duration_30Min" xml:space="preserve">
+    <value>30 хв</value>
+  </data>
+  <data name="KeepAwake_Duration_1Hour" xml:space="preserve">
+    <value>1 год</value>
+  </data>
+  <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
+    <value>2 год</value>
+  </data>
+</root>

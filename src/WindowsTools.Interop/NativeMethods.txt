@@ -15,6 +15,7 @@ DestroyWindow
 DispatchMessageW
 DUPLICATE_HANDLE_OPTIONS
 DuplicateHandle
+EXECUTION_STATE
 GetCurrentProcess
 GetCurrentProcessId
 GetCursorPos
@@ -33,6 +34,7 @@ RegisterHotKey
 RegisterWindowMessageW
 ReleaseDC
 SetForegroundWindow
+SetThreadExecutionState
 SetWinEventHook
 SetWindowLongPtrW
 SetWindowsHookExW
