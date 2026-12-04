@@ -49,6 +49,35 @@
           <ComboBoxItem x:Name="ThemeDarkItem" Tag="Dark" />
         </ComboBox>
       </StackPanel>
+
+      <TextBlock
+        x:Name="UpdatesSectionHeader"
+        Margin="0,12,0,0"
+        Style="{StaticResource SubtitleTextBlockStyle}" />
+
+      <TextBlock
+        x:Name="CurrentVersionText"
+        Opacity="0.8" />
+
+      <ToggleSwitch
+        x:Name="AutoCheckUpdatesToggle"
+        Toggled="OnAutoCheckUpdatesToggled" />
+
+      <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+        <Button
+          x:Name="CheckUpdatesButton"
+          Click="OnCheckUpdatesClicked" />
+        <Button
+          x:Name="InstallUpdateButton"
+          Visibility="Collapsed"
+          Click="OnInstallUpdateClicked"
+          Style="{StaticResource AccentButtonStyle}" />
+      </StackPanel>
+
+      <TextBlock
+        x:Name="UpdateStatusText"
+        Opacity="0.8"
+        TextWrapping="Wrap" />
     </StackPanel>
 
     <TextBlock
