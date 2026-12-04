@@ -18,6 +18,9 @@ public readonly record struct MonitorBounds(int Left, int Top, int Right, int Bo
 /// </summary>
 public static class OverlayWindowInterop
 {
+    private const nuint _topMostSubclassId = 0x5754_4953; // "WTIS"
+    private static readonly SUBCLASSPROC _topMostSubclassProc = OnTopMostSubclassMessage;
+
     /// <summary>
     /// Configures a window handle as a non-activating topmost tool overlay that never steals focus or appears in Alt+Tab.
     /// </summary>
@@ -35,6 +38,10 @@ public static class OverlayWindowInterop
             | (nint)WINDOW_EX_STYLE.WS_EX_TOOLWINDOW;
 
         _ = PInvoke.SetWindowLongPtr(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, updatedStyle);
+
+        // Guard Z-order in WM_WINDOWPOSCHANGING so WinUI OverlappedPresenter cannot strip HWND_TOPMOST.
+        _ = PInvoke.SetWindowSubclass(handle, _topMostSubclassProc, _topMostSubclassId, 0);
+
         return PInvoke.SetWindowPos(
             handle,
             new HWND(-1), // HWND_TOPMOST
@@ -44,7 +51,21 @@ public static class OverlayWindowInterop
             0,
             SET_WINDOW_POS_FLAGS.SWP_NOMOVE
             | SET_WINDOW_POS_FLAGS.SWP_NOSIZE
-            | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+            | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE
+            | SET_WINDOW_POS_FLAGS.SWP_FRAMECHANGED);
+    }
+
+    /// <summary>
+    /// Detaches the topmost subclass guard installed by <see cref="ConfigureNoActivateToolOverlay"/>.
+    /// </summary>
+    public static void RemoveTopMostGuard(nint hwnd)
+    {
+        if (hwnd == 0)
+        {
+            return;
+        }
+
+        _ = PInvoke.RemoveWindowSubclass((HWND)hwnd, _topMostSubclassProc, _topMostSubclassId);
     }
 
     /// <summary>
@@ -200,5 +221,90 @@ public static class OverlayWindowInterop
             && windowRect.top == info.rcMonitor.top
             && windowRect.right == info.rcMonitor.right
             && windowRect.bottom == info.rcMonitor.bottom;
+    }
+
+    internal static unsafe nint CreateTestOverlayWindow()
+    {
+        var handle = PInvoke.CreateWindowEx(
+            0,
+            "STATIC",
+            "WindowsToolsOverlayTest",
+            WINDOW_STYLE.WS_POPUP,
+            0,
+            0,
+            100,
+            32,
+            HWND.Null,
+            null,
+            null,
+            null);
+
+        return (nint)handle.Value;
+    }
+
+    internal static void DestroyTestWindow(nint hwnd)
+    {
+        if (hwnd != 0)
+        {
+            _ = PInvoke.DestroyWindow((HWND)hwnd);
+        }
+    }
+
+    internal static bool TryDemoteWindowForTesting(nint hwnd)
+    {
+        if (hwnd == 0)
+        {
+            return false;
+        }
+
+        return PInvoke.SetWindowPos(
+            (HWND)hwnd,
+            new HWND(-2), // HWND_NOTOPMOST
+            0,
+            0,
+            0,
+            0,
+            SET_WINDOW_POS_FLAGS.SWP_NOMOVE
+            | SET_WINDOW_POS_FLAGS.SWP_NOSIZE
+            | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+    }
+
+    private static unsafe LRESULT OnTopMostSubclassMessage(
+        HWND hWnd,
+        uint uMsg,
+        WPARAM wParam,
+        LPARAM lParam,
+        nuint uIdSubclass,
+        nuint dwRefData)
+    {
+        if (uMsg == PInvoke.WM_NCDESTROY)
+        {
+            _ = PInvoke.RemoveWindowSubclass(hWnd, _topMostSubclassProc, uIdSubclass);
+            return PInvoke.DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        }
+
+        if (uMsg == PInvoke.WM_WINDOWPOSCHANGING && lParam.Value != 0)
+        {
+            var wp = (WINDOWPOS*)lParam.Value;
+            var hiding = (wp->flags & SET_WINDOW_POS_FLAGS.SWP_HIDEWINDOW) != 0;
+            var requestedInsertAfter = wp->hwndInsertAfter;
+            var requestedNoZOrder = (wp->flags & SET_WINDOW_POS_FLAGS.SWP_NOZORDER) != 0;
+
+            var result = PInvoke.DefSubclassProc(hWnd, uMsg, wParam, lParam);
+
+            if (!hiding &&
+                (!requestedNoZOrder ||
+                 (wp->flags & SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW) != 0 ||
+                 requestedInsertAfter == new HWND(-1)))
+            {
+                // Re-assert HWND_TOPMOST after WinUI's DefSubclassProc so Z-order changes or Show cannot drop WS_EX_TOPMOST.
+                wp->hwndInsertAfter = new HWND(-1);
+                wp->flags &= ~SET_WINDOW_POS_FLAGS.SWP_NOZORDER;
+            }
+
+            return result;
+        }
+
+        return PInvoke.DefSubclassProc(hWnd, uMsg, wParam, lParam);
     }
 }
