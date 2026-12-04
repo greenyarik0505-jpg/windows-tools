@@ -289,7 +289,7 @@ public sealed class GitHubUpdateService : IUpdateService
     /// <summary>
     /// Launches a non-elevated background PowerShell updater script that swaps staged files after exit and restarts the app.
     /// </summary>
-    public static void LaunchStagedUpdateInstaller(
+    public static Process LaunchStagedUpdateInstaller(
         string stagedDirectory,
         string targetDirectory,
         int processId,
@@ -313,10 +313,10 @@ public sealed class GitHubUpdateService : IUpdateService
             Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\"",
             UseShellExecute = false,
             CreateNoWindow = true,
-            WorkingDirectory = scriptDirectory
+            WorkingDirectory = Path.GetTempPath()
         };
 
-        _ = Process.Start(psi)
+        return Process.Start(psi)
             ?? throw new InvalidOperationException("Failed to start background update installer process.");
     }
 

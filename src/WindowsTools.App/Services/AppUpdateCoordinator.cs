@@ -217,7 +217,7 @@ public sealed partial class AppUpdateCoordinator : IDisposable
                 .DownloadAndVerifyAsync(release, _stagingDirectory, cts.Token)
                 .ConfigureAwait(false);
 
-            GitHubUpdateService.LaunchStagedUpdateInstaller(
+            using var installerProcess = GitHubUpdateService.LaunchStagedUpdateInstaller(
                 stagedDirectory,
                 _installDirectory,
                 Environment.ProcessId,

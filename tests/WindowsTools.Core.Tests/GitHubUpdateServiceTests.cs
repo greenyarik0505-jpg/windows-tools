@@ -212,24 +212,17 @@ public sealed class GitHubUpdateServiceTests : IDisposable
         })!;
         await dummyProcess.WaitForExitAsync();
 
-        GitHubUpdateService.LaunchStagedUpdateInstaller(
+        using var installer = GitHubUpdateService.LaunchStagedUpdateInstaller(
             stagedDir,
             targetDir,
             dummyProcess.Id,
             scriptsDir,
             relaunchAfterInstall: false);
 
-        for (var i = 0; i < 40; i++)
-        {
-            if (File.ReadAllText(Path.Combine(targetDir, "WindowsTools.App.exe")) == "v0.2.0" &&
-                !Directory.Exists(stagedDir))
-            {
-                break;
-            }
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await installer.WaitForExitAsync(timeoutCts.Token);
 
-            await Task.Delay(150);
-        }
-
+        Assert.Equal(0, installer.ExitCode);
         Assert.Equal("v0.2.0", File.ReadAllText(Path.Combine(targetDir, "WindowsTools.App.exe")));
         Assert.Equal("""{"keep":true}""", File.ReadAllText(Path.Combine(settingsDir, "tools.json")));
         Assert.False(Directory.Exists(stagedDir));
