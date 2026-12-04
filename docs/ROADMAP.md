@@ -1,16 +1,16 @@
 # План роботи
 
 Команда — 4 розробники. Спринт — 2 тижні, реліз у кінці кожного спринту.
-Задачі фази 0 — issue з milestone `v0.1.0`; фільтр за роллю — мітки `role:A` … `role:D`.
+Усі задачі — issue на GitHub. Свої задачі: фільтр `assignee:@me`. Складність — мітки `легко`, `середньо`, `складно`. З чого почати — [docs/START_HERE.md](START_HERE.md).
 
 ## Зони відповідальності
 
-| Роль | Хто | Володіє | Модулі |
-|---|---|---|---|
-| **A — Платформа** (тімлід) | @greenyarik0505-jpg | `App`, `Core`, `Interop`, CI, релізи, оновлювач | Island, показ AI-агентів |
-| **B — Система та агенти** | @SASCYT9 | `Modules.Agents`, `Modules.Audio`, `Modules.Monitor`, `Modules.Display` | дані AI-агентів, мікшер гучності, системний монітор, вентилятори, дисплеї |
-| **C — Вікна та ввід** | @kirilpuskaruk-svg | `Modules.Switcher`, `Modules.Snap`, `Modules.Clipboard`, `Modules.Input` | перемикач вікон, розкладка, буфер обміну, миша й клавіатура, сніпети |
-| **D — Захоплення й обслуговування** | @DiminiReal | `Modules.Capture`, `Modules.Cleaner`, `Modules.Tools` | скріншоти, запис, OCR, піпетка, чистилка, деінсталятор, оновлення через winget |
+| Роль | Хто | Модулі | Що це для користувача | Задач |
+|---|---|---|---|---|
+| **A — Платформа та Island** | @greenyarik0505-jpg | `App`, `Core`, `Interop`, CI, релізи, `Modules.Island`, `Modules.Monitor` | пігулка Island угорі екрана, оновлення й інсталятор, системний монітор | 24 |
+| **B — Агенти та налаштування** | @SASCYT9 | `Modules.Agents`, `Modules.Display`, вікно налаштувань | AI-агенти в Island, налаштування й автозапуск, яскравість моніторів | 23 |
+| **C — Вікна, ввід, чистилка** | @kirilpuskaruk-svg | `Modules.Switcher`, `Modules.Snap`, `Modules.Clipboard`, `Modules.Input`, `Modules.Cleaner` | гарячі клавіші, вікна, буфер обміну, миша й клавіатура, чистилка й деінсталятор | 24 |
+| **D — Захоплення, інструменти, звук** | @DiminiReal | `Modules.Capture`, `Modules.Tools`, `Modules.Audio` | скріншоти й запис, Command Bar і дрібні інструменти, мікшер гучності | 22 |
 
 Власник модуля ревʼюїть усі PR у ньому. Зміни в `Core`/`Interop` ревʼюїть A.
 Реліз-менеджер — по черзі, один спринт кожен.
