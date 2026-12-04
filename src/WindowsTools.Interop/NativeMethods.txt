@@ -23,6 +23,7 @@ GetDpiForWindow
 GetMessageW
 GetMonitorInfoW
 GetSystemMetricsForDpi
+GetWindowLongPtrW
 HOT_KEY_MODIFIERS
 MonitorFromPoint
 NIN_SELECT
@@ -33,6 +34,7 @@ RegisterWindowMessageW
 ReleaseDC
 SetForegroundWindow
 SetWinEventHook
+SetWindowLongPtrW
 SetWindowsHookExW
 Shell_NotifyIconGetRect
 Shell_NotifyIconW
@@ -43,6 +45,8 @@ UnhookWinEvent
 UnhookWindowsHookEx
 UnregisterClassW
 UnregisterHotKey
+WINDOW_EX_STYLE
+WINDOW_LONG_PTR_INDEX
 WINDOWS_HOOK_ID
 WM_APP
 WM_CONTEXTMENU
