@@ -58,7 +58,7 @@ jobs:
         run: >
           dotnet publish ${{ env.APP_PROJECT }} -c Release
           -r ${{ matrix.rid }} -p:Platform=${{ matrix.platform }}
-          --self-contained true -p:WindowsAppSDKSelfContained=true
+          --self-contained true
           -o publish/${{ matrix.rid }}
 
       - name: Package and upload
