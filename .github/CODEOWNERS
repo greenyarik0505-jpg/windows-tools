@@ -10,22 +10,22 @@
 /src/WindowsTools.Core/        @greenyarik0505-jpg @SASCYT9
 /src/WindowsTools.Interop/     @greenyarik0505-jpg @SASCYT9
 /src/Modules/WindowsTools.Modules.Island/     @greenyarik0505-jpg @SASCYT9
+/src/Modules/WindowsTools.Modules.Monitor/    @greenyarik0505-jpg @SASCYT9
 /.github/                      @greenyarik0505-jpg @SASCYT9
 /Directory.Build.props         @greenyarik0505-jpg @SASCYT9
 
-# B - система та агенти
-/src/Modules/WindowsTools.Modules.Audio/      @SASCYT9 @greenyarik0505-jpg
-/src/Modules/WindowsTools.Modules.Monitor/    @SASCYT9 @greenyarik0505-jpg
+# B - агенти, налаштування, дисплеї
 /src/Modules/WindowsTools.Modules.Display/    @SASCYT9 @greenyarik0505-jpg
 /src/Modules/WindowsTools.Modules.Agents/     @SASCYT9 @greenyarik0505-jpg
 
-# C - вікна та ввід
+# C - вікна, ввід, чистилка
 /src/Modules/WindowsTools.Modules.Switcher/   @kirilpuskaruk-svg @SASCYT9
 /src/Modules/WindowsTools.Modules.Snap/       @kirilpuskaruk-svg @SASCYT9
 /src/Modules/WindowsTools.Modules.Clipboard/  @kirilpuskaruk-svg @SASCYT9
 /src/Modules/WindowsTools.Modules.Input/      @kirilpuskaruk-svg @SASCYT9
+/src/Modules/WindowsTools.Modules.Cleaner/    @kirilpuskaruk-svg @SASCYT9
 
-# D - захоплення й обслуговування
+# D - захоплення, інструменти, звук
 /src/Modules/WindowsTools.Modules.Capture/    @DiminiReal @SASCYT9
-/src/Modules/WindowsTools.Modules.Cleaner/    @DiminiReal @SASCYT9
+/src/Modules/WindowsTools.Modules.Audio/      @DiminiReal @SASCYT9
 /src/Modules/WindowsTools.Modules.Tools/      @DiminiReal @SASCYT9
