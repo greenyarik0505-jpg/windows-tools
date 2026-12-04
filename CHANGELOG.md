@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/greenyarik0505-jpg/windows-tools/compare/v0.1.0...v0.2.0) (2026-12-04)
+
+
+### Features
+
+* **agents:** publish live Claude Code sessions to the activity hub ([#121](https://github.com/greenyarik0505-jpg/windows-tools/issues/121)) ([725c4a8](https://github.com/greenyarik0505-jpg/windows-tools/commit/725c4a85d6d5af5010ea02dc9d1d575d05a702ed))
+
 ## 0.1.0 (2026-12-04)
 
 
