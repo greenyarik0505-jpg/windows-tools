@@ -33,4 +33,22 @@
   <data name="Island_CollapseTooltip" xml:space="preserve">
     <value>Collapse</value>
   </data>
+  <data name="Island_Media_PlayPauseTooltip" xml:space="preserve">
+    <value>Play / Pause</value>
+  </data>
+  <data name="Island_Media_PreviousTooltip" xml:space="preserve">
+    <value>Previous track</value>
+  </data>
+  <data name="Island_Media_NextTooltip" xml:space="preserve">
+    <value>Next track</value>
+  </data>
+  <data name="Island_Media_SwitchSourceTooltip" xml:space="preserve">
+    <value>Switch media source</value>
+  </data>
+  <data name="Island_Media_SourceLabel" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="Island_Media_UnknownArtist" xml:space="preserve">
+    <value>Unknown artist</value>
+  </data>
 </root>
