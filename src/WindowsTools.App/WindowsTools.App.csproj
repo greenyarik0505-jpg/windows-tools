@@ -30,6 +30,7 @@
     <ProjectReference Include="..\WindowsTools.Interop\WindowsTools.Interop.csproj" />
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Agents\WindowsTools.Modules.Agents.csproj" />
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Island\WindowsTools.Modules.Island.csproj" />
+    <ProjectReference Include="..\Modules\WindowsTools.Modules.Monitor\WindowsTools.Modules.Monitor.csproj" />
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Tools\WindowsTools.Modules.Tools.csproj" />
   </ItemGroup>
 </Project>
