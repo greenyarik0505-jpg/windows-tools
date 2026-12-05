@@ -33,4 +33,22 @@
   <data name="Island_CollapseTooltip" xml:space="preserve">
     <value>Згорнути</value>
   </data>
+  <data name="Island_Media_PlayPauseTooltip" xml:space="preserve">
+    <value>Відтворити / Пауза</value>
+  </data>
+  <data name="Island_Media_PreviousTooltip" xml:space="preserve">
+    <value>Попередній трек</value>
+  </data>
+  <data name="Island_Media_NextTooltip" xml:space="preserve">
+    <value>Наступний трек</value>
+  </data>
+  <data name="Island_Media_SwitchSourceTooltip" xml:space="preserve">
+    <value>Перемкнути джерело медіа</value>
+  </data>
+  <data name="Island_Media_SourceLabel" xml:space="preserve">
+    <value>Джерело</value>
+  </data>
+  <data name="Island_Media_UnknownArtist" xml:space="preserve">
+    <value>Невідомий виконавець</value>
+  </data>
 </root>
