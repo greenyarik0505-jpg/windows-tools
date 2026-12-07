@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using WindowsTools.Core.Activities;
+using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 
 namespace WindowsTools.Modules.Island;
@@ -14,6 +15,7 @@ public sealed class IslandModule : IModule
     private readonly IActivityHub _activityHub;
     private readonly DispatcherQueue? _dispatcherQueue;
     private readonly ILogger<IslandOverlayWindow>? _logger;
+    private readonly ILocalizationService? _localization;
 
     private IslandViewModel? _viewModel;
     private IslandOverlayWindow? _overlayWindow;
@@ -24,15 +26,18 @@ public sealed class IslandModule : IModule
     /// <param name="activityHub">Shared activity hub.</param>
     /// <param name="dispatcherQueue">Optional UI dispatcher queue; pass <c>null</c> in headless unit tests.</param>
     /// <param name="logger">Optional logger for overlay diagnostics.</param>
+    /// <param name="localization">Optional localization service for live language updates.</param>
     public IslandModule(
         IActivityHub activityHub,
         DispatcherQueue? dispatcherQueue = null,
-        ILogger<IslandOverlayWindow>? logger = null)
+        ILogger<IslandOverlayWindow>? logger = null,
+        ILocalizationService? localization = null)
     {
         ArgumentNullException.ThrowIfNull(activityHub);
         _activityHub = activityHub;
         _dispatcherQueue = dispatcherQueue;
         _logger = logger;
+        _localization = localization;
     }
 
     /// <inheritdoc />
@@ -64,6 +69,7 @@ public sealed class IslandModule : IModule
     {
         ct.ThrowIfCancellationRequested();
 
+        IslandStrings.Configure(_localization);
         _viewModel ??= new IslandViewModel(_activityHub);
 
         if (_dispatcherQueue is not null)
@@ -73,7 +79,7 @@ public sealed class IslandModule : IModule
             {
                 try
                 {
-                    _overlayWindow ??= new IslandOverlayWindow(_viewModel, _logger);
+                    _overlayWindow ??= new IslandOverlayWindow(_viewModel, _logger, _localization);
                     tcs.TrySetResult();
                 }
                 catch (Exception ex)
