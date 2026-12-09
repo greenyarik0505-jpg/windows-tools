@@ -33,9 +33,6 @@
   <data name="SettingsPlaceholder_Title" xml:space="preserve">
     <value>WindowsTools Settings</value>
   </data>
-  <data name="SettingsPlaceholder_Body" xml:space="preserve">
-    <value>Module settings will appear here once configured.</value>
-  </data>
   <data name="Settings_General_Title" xml:space="preserve">
     <value>General</value>
   </data>
@@ -77,5 +74,56 @@
   </data>
   <data name="Settings_Autostart_Error" xml:space="preserve">
     <value>Couldn't change the startup setting. Details are in the log.</value>
+  </data>
+  <data name="Settings_Modules_Title" xml:space="preserve">
+    <value>Modules</value>
+  </data>
+  <data name="Settings_Modules_Intro" xml:space="preserve">
+    <value>Turn off what you don't use. A turned-off module uses no memory or CPU.</value>
+  </data>
+  <data name="Settings_Modules_Empty" xml:space="preserve">
+    <value>No modules are installed.</value>
+  </data>
+  <data name="Settings_Modules_Experimental" xml:space="preserve">
+    <value>Experimental</value>
+  </data>
+  <data name="Settings_Modules_RequiresAdmin" xml:space="preserve">
+    <value>Needs administrator rights</value>
+  </data>
+  <data name="Settings_Modules_ModuleSettings" xml:space="preserve">
+    <value>Module settings</value>
+  </data>
+  <data name="Settings_Modules_SettingsFailed" xml:space="preserve">
+    <value>This module's settings could not be shown. Details are in the log.</value>
+  </data>
+  <data name="Settings_Modules_StartFailed" xml:space="preserve">
+    <value>Couldn't turn the module on. Details are in the log.</value>
+  </data>
+  <data name="Settings_About_Title" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="Settings_About_Version" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="Settings_About_Description" xml:space="preserve">
+    <value>A free, open-source toolbox for Windows 11 that lives in the tray.</value>
+  </data>
+  <data name="Settings_About_License" xml:space="preserve">
+    <value>MIT license. No telemetry: nothing is sent anywhere unless you ask.</value>
+  </data>
+  <data name="Settings_About_Repository" xml:space="preserve">
+    <value>Source code on GitHub</value>
+  </data>
+  <data name="Settings_About_ReportIssue" xml:space="preserve">
+    <value>Report a problem</value>
+  </data>
+  <data name="Settings_About_Troubleshooting" xml:space="preserve">
+    <value>Troubleshooting</value>
+  </data>
+  <data name="Settings_About_OpenLogs" xml:space="preserve">
+    <value>Open logs folder</value>
+  </data>
+  <data name="Settings_About_OpenSettings" xml:space="preserve">
+    <value>Open settings folder</value>
   </data>
 </root>

@@ -168,7 +168,9 @@ public partial class App : Application, IDisposable
             _settingsWindow = new MainWindow(
                 _services.GetRequiredService<ILocalizationService>(),
                 _services.GetRequiredService<ThemeService>(),
-                _services.GetRequiredService<IAutostartService>());
+                _services.GetRequiredService<IAutostartService>(),
+                _services.GetRequiredService<IModuleManager>(),
+                _services.GetRequiredService<ILogger<MainWindow>>());
             _settingsWindow.Closed += OnSettingsWindowClosed;
         }
 

@@ -119,6 +119,39 @@ public sealed class ModuleManagerTests : IDisposable
     }
 
     /// <summary>
+    /// Verifies that turning on a module that fails to start reports the failure and keeps it off,
+    /// so the settings switch flips back and shows the reason instead of pretending it is on.
+    /// </summary>
+    [Fact]
+    public async Task EnablingFailingModuleReturnsFalseKeepsItDisabledAndExposesReason()
+    {
+        var store = CreateSettingsStore();
+        var broken = new FailingModule("broken");
+
+        using (var manager = new ModuleManager([broken], store, _loggerFactory.CreateLogger<ModuleManager>()))
+        {
+            await manager.InitializeAsync();
+            ModuleRuntimeState? raised = null;
+            manager.ModuleStateChanged += (_, e) => raised = e.State;
+
+            var running = await manager.EnableModuleAsync("broken");
+
+            Assert.False(running);
+            var state = manager.Modules.Single();
+            Assert.False(state.IsEnabled);
+            Assert.False(state.IsRunning);
+            Assert.Contains("boom", state.LastError, StringComparison.OrdinalIgnoreCase);
+            Assert.NotNull(raised);
+            Assert.False(raised.IsEnabled);
+        }
+
+        // The failed attempt is saved as "off", so the next launch does not retry it silently.
+        using var reloaded = new ModuleManager([new FailingModule("broken")], store, _loggerFactory.CreateLogger<ModuleManager>());
+        await reloaded.InitializeAsync();
+        Assert.False(reloaded.Modules.Single().IsEnabled);
+    }
+
+    /// <summary>
     /// Verifies that <see cref="ModuleManager.ShutdownAsync"/> stops running modules while keeping enabled preferences intact.
     /// </summary>
     [Fact]
