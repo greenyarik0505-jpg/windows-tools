@@ -58,6 +58,12 @@ public sealed partial class AgentHub : IAsyncDisposable
     /// </summary>
     public event EventHandler<PlanLimitThresholdCrossed>? LimitThresholdCrossed;
 
+    /// <summary>
+    /// Occurs after <see cref="Sessions"/> and <see cref="Limits"/> were rebuilt by a poll or a hook event.
+    /// Raised on the polling or hook thread, outside the hub's lock.
+    /// </summary>
+    public event EventHandler? Updated;
+
     /// <summary>Gets the latest plan limits of every agent that reports them locally.</summary>
     public IReadOnlyList<PlanLimits> Limits { get; private set; } = [];
 
@@ -151,6 +157,8 @@ public sealed partial class AgentHub : IAsyncDisposable
         {
             LimitThresholdCrossed?.Invoke(this, args);
         }
+
+        Updated?.Invoke(this, EventArgs.Empty);
     }
 
     // Caller holds _gate. Reports only rises, so a window that stays high does not repeat the event every poll.
@@ -187,6 +195,8 @@ public sealed partial class AgentHub : IAsyncDisposable
             _hookStates[hookEvent.SessionId] = hookEvent;
             Rebuild();
         }
+
+        Updated?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -308,7 +318,7 @@ public sealed partial class AgentHub : IAsyncDisposable
             Progress: Math.Clamp(maxUsed / 100, 0, 1));
     }
 
-    private static string WindowName(int? minutes) => minutes switch
+    internal static string WindowName(int? minutes) => minutes switch
     {
         10_080 => AgentStrings.Get("Limit_Week", "Week"),
         { } m when m >= 1_440 && m % 1_440 == 0 => AgentStrings.Format("Limit_Days", "{0} d", (m / 1_440).ToString(CultureInfo.CurrentCulture)),
@@ -336,7 +346,7 @@ public sealed partial class AgentHub : IAsyncDisposable
     internal static string ShortModel(string model) =>
         model.StartsWith("claude-", StringComparison.OrdinalIgnoreCase) ? model["claude-".Length..] : model;
 
-    private static string AgentDisplayName(AgentKind agent) => agent switch
+    internal static string AgentDisplayName(AgentKind agent) => agent switch
     {
         AgentKind.ClaudeCode => "Claude Code",
         AgentKind.Codex => "Codex",

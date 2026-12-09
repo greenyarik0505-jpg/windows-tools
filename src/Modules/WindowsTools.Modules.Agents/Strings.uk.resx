@@ -102,4 +102,34 @@
   <data name="Hooks_InvalidSettings" xml:space="preserve">
     <value>Файл settings.json від Claude Code — некоректний JSON, тому його не чіпали.</value>
   </data>
+  <data name="Notify_NeedsYou" xml:space="preserve">
+    <value>{0} чекає на тебе</value>
+  </data>
+  <data name="Notify_Finished" xml:space="preserve">
+    <value>{0} завершив за {1}</value>
+  </data>
+  <data name="Notify_Limit" xml:space="preserve">
+    <value>Ліміт «{0}» використано на {1}</value>
+  </data>
+  <data name="Notify_Seconds" xml:space="preserve">
+    <value>{0} с</value>
+  </data>
+  <data name="Notify_Header" xml:space="preserve">
+    <value>Сповіщення</value>
+  </data>
+  <data name="Notify_Explain" xml:space="preserve">
+    <value>У сповіщеннях лише назва сесії, агент і його стан — ніколи твої запити чи код.</value>
+  </data>
+  <data name="Notify_NeedsYouToggle" xml:space="preserve">
+    <value>Коли сесія чекає на тебе</value>
+  </data>
+  <data name="Notify_FinishedToggle" xml:space="preserve">
+    <value>Коли завершився довгий хід</value>
+  </data>
+  <data name="Notify_FinishedAfter" xml:space="preserve">
+    <value>Лише ходи, довші за (секунд)</value>
+  </data>
+  <data name="Notify_LimitsToggle" xml:space="preserve">
+    <value>Коли ліміт плану досяг 80 % або 95 %</value>
+  </data>
 </root>
