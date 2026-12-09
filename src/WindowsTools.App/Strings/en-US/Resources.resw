@@ -126,4 +126,10 @@
   <data name="Settings_About_OpenSettings" xml:space="preserve">
     <value>Open settings folder</value>
   </data>
+  <data name="HotkeyBox_Placeholder" xml:space="preserve">
+    <value>Press shortcut...</value>
+  </data>
+  <data name="HotkeyBox_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
 </root>

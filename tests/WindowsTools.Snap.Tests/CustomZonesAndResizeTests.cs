@@ -1,11 +1,18 @@
 using WindowsTools.Modules.Snap;
+using Xunit;
 
 namespace WindowsTools.Snap.Tests;
 
+/// <summary>
+/// Tests for CustomZonesAndResize.
+/// </summary>
 public sealed class CustomZonesAndResizeTests
 {
+    /// <summary>
+    /// Verifies: Custom zone layout resolves normalized zones without gaps.
+    /// </summary>
     [Fact]
-    public void CustomZoneLayout_ResolvesNormalizedZonesWithoutGaps()
+    public void CustomZoneLayoutResolvesNormalizedZonesWithoutGaps()
     {
         var workArea = new SnapRect(0, 0, 1920, 1040);
         var layout = new CustomZoneLayout(
@@ -23,8 +30,11 @@ public sealed class CustomZonesAndResizeTests
         Assert.Equal(workArea.Right, resolved[1].Right);
     }
 
+    /// <summary>
+    /// Verifies: Resize horizontal pair clamps to minimum widths.
+    /// </summary>
     [Fact]
-    public void ResizeHorizontalPair_ClampsToMinimumWidths()
+    public void ResizeHorizontalPairClampsToMinimumWidths()
     {
         var left = new SnapRect(0, 0, 500, 1000);
         var right = new SnapRect(500, 0, 500, 1000);
@@ -42,8 +52,11 @@ public sealed class CustomZonesAndResizeTests
         Assert.Equal(300, newRight.Width);
     }
 
+    /// <summary>
+    /// Verifies: Resize vertical pair clamps to minimum heights.
+    /// </summary>
     [Fact]
-    public void ResizeVerticalPair_ClampsToMinimumHeights()
+    public void ResizeVerticalPairClampsToMinimumHeights()
     {
         var top = new SnapRect(0, 0, 800, 400);
         var bottom = new SnapRect(0, 400, 800, 400);

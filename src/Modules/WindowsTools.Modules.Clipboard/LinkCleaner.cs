@@ -5,7 +5,7 @@ namespace WindowsTools.Modules.Clipboard;
 /// </summary>
 public static class LinkCleaner
 {
-    private static readonly HashSet<string> TrackingParams = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> _trackingParams = new(StringComparer.OrdinalIgnoreCase)
     {
         "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id",
         "fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "mc_cid", "mc_eid",
@@ -24,22 +24,31 @@ public static class LinkCleaner
             return input;
         }
 
-        var rawQuery = uri.Query.TrimStart('?');
+        // Work on the original string: Uri.AbsoluteUri would percent-encode non-ASCII paths
+        // (e.g. Cyrillic) and normalise other parts, changing a link the user only wanted cleaned.
+        var fragmentIndex = input.IndexOf('#', StringComparison.Ordinal);
+        var beforeFragment = fragmentIndex >= 0 ? input[..fragmentIndex] : input;
+        var fragment = fragmentIndex >= 0 ? input[fragmentIndex..] : string.Empty;
+        var queryIndex = beforeFragment.IndexOf('?', StringComparison.Ordinal);
+        if (queryIndex < 0)
+        {
+            return input;
+        }
+
+        var rawQuery = beforeFragment[(queryIndex + 1)..];
         var kept = rawQuery
             .Split('&', StringSplitOptions.RemoveEmptyEntries)
             .Where(pair =>
             {
                 var eqIndex = pair.IndexOf('=');
                 var key = eqIndex >= 0 ? pair[..eqIndex] : pair;
-                return !TrackingParams.Contains(Uri.UnescapeDataString(key));
+                return !_trackingParams.Contains(Uri.UnescapeDataString(key));
             })
             .ToList();
 
-        var builder = new UriBuilder(uri)
-        {
-            Query = kept.Count > 0 ? string.Join('&', kept) : string.Empty,
-        };
-
-        return builder.Uri.AbsoluteUri;
+        var path = beforeFragment[..queryIndex];
+        return kept.Count > 0
+            ? path + "?" + string.Join('&', kept) + fragment
+            : path + fragment;
     }
 }

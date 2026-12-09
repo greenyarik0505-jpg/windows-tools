@@ -5,10 +5,16 @@ using Xunit;
 
 namespace WindowsTools.Core.Tests;
 
+/// <summary>
+/// Tests for <see cref="HotkeyService"/> conflict detection, module cleanup, and UI dispatch.
+/// </summary>
 public sealed class HotkeyServiceTests
 {
+    /// <summary>
+    /// Verifies that a gesture survives JSON serialization and string round-tripping.
+    /// </summary>
     [Fact]
-    public void HotkeyGesture_RoundTripsThroughJsonAndString()
+    public void HotkeyGestureRoundTripsThroughJsonAndString()
     {
         var original = new HotkeyGesture(HotkeyModifiers.Control | HotkeyModifiers.Shift, 0x56);
 
@@ -21,8 +27,11 @@ public sealed class HotkeyServiceTests
         Assert.Equal(original, parsed);
     }
 
+    /// <summary>
+    /// Verifies that a gesture already used by another module is rejected with a clear error.
+    /// </summary>
     [Fact]
-    public void Register_DetectsModuleConflict_AndReturnsClearError()
+    public void RegisterDetectsModuleConflictAndReturnsClearError()
     {
         using var backend = new FakeHotkeyBackend();
         using var service = new HotkeyService(backend, NullLogger<HotkeyService>.Instance);
@@ -38,8 +47,11 @@ public sealed class HotkeyServiceTests
         Assert.Contains("clipboard", second.ErrorMessage);
     }
 
+    /// <summary>
+    /// Verifies that a gesture rejected by the OS backend is reported as a system conflict.
+    /// </summary>
     [Fact]
-    public void Register_DetectsSystemConflict_WhenBackendRejects()
+    public void RegisterDetectsSystemConflictWhenBackendRejects()
     {
         using var backend = new FakeHotkeyBackend { FailSystemRegistration = true };
         using var service = new HotkeyService(backend, NullLogger<HotkeyService>.Instance);
@@ -52,8 +64,11 @@ public sealed class HotkeyServiceTests
         Assert.NotNull(result.ErrorMessage);
     }
 
+    /// <summary>
+    /// Verifies that disabling a module unregisters all of its hotkeys.
+    /// </summary>
     [Fact]
-    public void UnregisterModule_RemovesAllHotkeysForDisabledModule()
+    public void UnregisterModuleRemovesAllHotkeysForDisabledModule()
     {
         using var backend = new FakeHotkeyBackend();
         using var service = new HotkeyService(backend, NullLogger<HotkeyService>.Instance);
@@ -69,8 +84,11 @@ public sealed class HotkeyServiceTests
         Assert.Equal(1, backend.ActiveCount);
     }
 
+    /// <summary>
+    /// Verifies that the hotkey callback is posted to the UI synchronization context.
+    /// </summary>
     [Fact]
-    public void HotkeyPressed_DispatchesCallbackToUiSynchronizationContext()
+    public void HotkeyPressedDispatchesCallbackToUiSynchronizationContext()
     {
         using var backend = new FakeHotkeyBackend();
         var syncContext = new RecordingSynchronizationContext();
@@ -82,6 +100,52 @@ public sealed class HotkeyServiceTests
 
         Assert.True(syncContext.WasPosted);
         Assert.True(called);
+    }
+
+    /// <summary>
+    /// Verifies that a throwing hotkey callback is logged and does not break later presses.
+    /// </summary>
+    [Fact]
+    public void ThrowingCallbackDoesNotEscapeOrBreakLaterPresses()
+    {
+        using var backend = new FakeHotkeyBackend();
+        using var service = new HotkeyService(backend, NullLogger<HotkeyService>.Instance, new RecordingSynchronizationContext());
+        var calls = 0;
+
+        service.Register("audio", "mute", new HotkeyGesture(HotkeyModifiers.Alt, 0x4D), () =>
+        {
+            calls++;
+            throw new InvalidOperationException("boom");
+        });
+
+        backend.SimulatePress(1);
+        backend.SimulatePress(1);
+
+        Assert.Equal(2, calls);
+    }
+
+    /// <summary>
+    /// Regression test: the backend waits for its message thread while registering, and that thread
+    /// may deliver a hotkey press at the same moment. The press path must not need the service lock.
+    /// </summary>
+    [Fact]
+    public async Task PressDuringRegistrationDoesNotDeadlock()
+    {
+        using var backend = new ThreadAffineHotkeyBackend();
+        using var service = new HotkeyService(backend, NullLogger<HotkeyService>.Instance, new RecordingSynchronizationContext());
+        var pressed = 0;
+        service.Register("audio", "mute", new HotkeyGesture(HotkeyModifiers.Alt, 0x4D), () => Interlocked.Increment(ref pressed));
+
+        var work = Task.Run(() =>
+        {
+            for (var i = 0; i < 20; i++)
+            {
+                service.Register("audio", "next" + i, new HotkeyGesture(HotkeyModifiers.Control, 0x41 + i), () => { });
+            }
+        });
+
+        await work.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(Volatile.Read(ref pressed) > 0);
     }
 
     private sealed class FakeHotkeyBackend : IHotkeyBackend
@@ -119,6 +183,55 @@ public sealed class HotkeyServiceTests
         {
             WasPosted = true;
             d(state);
+        }
+    }
+
+    /// <summary>
+    /// Mimics the Win32 backend: register runs on a dedicated thread that the caller waits for,
+    /// and that thread delivers a press of hotkey id 1 before every registration.
+    /// </summary>
+    private sealed class ThreadAffineHotkeyBackend : IHotkeyBackend
+    {
+        private readonly System.Collections.Concurrent.BlockingCollection<Action> _work = new();
+
+        public ThreadAffineHotkeyBackend()
+        {
+            var thread = new Thread(() =>
+            {
+                foreach (var action in _work.GetConsumingEnumerable())
+                {
+                    action();
+                }
+            })
+            {
+                IsBackground = true,
+            };
+            thread.Start();
+        }
+
+        public event Action<int>? HotkeyPressed;
+
+        public bool Register(int id, HotkeyModifiers modifiers, int virtualKey) => Run(() => HotkeyPressed?.Invoke(1));
+
+        public bool Unregister(int id) => Run(() => { });
+
+        public void Dispose() => _work.CompleteAdding();
+
+        private bool Run(Action action)
+        {
+            using var done = new ManualResetEventSlim();
+            _work.Add(() =>
+            {
+                action();
+                done.Set();
+            });
+
+            if (!done.Wait(TimeSpan.FromSeconds(5)))
+            {
+                throw new TimeoutException("Hotkey thread did not run the action: deadlock.");
+            }
+
+            return true;
         }
     }
 }
