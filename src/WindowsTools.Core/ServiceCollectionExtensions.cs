@@ -47,7 +47,10 @@ public static class ServiceCollectionExtensions
         });
 
         services.TryAddSingleton<ISettingsStore>(sp =>
-            new FileSettingsStore(settingsDir, sp.GetRequiredService<ILogger<FileSettingsStore>>()));
+            new FileSettingsStore(
+                settingsDir,
+                sp.GetRequiredService<ILogger<FileSettingsStore>>(),
+                sp.GetServices<ISettingsMigration>()));
         services.TryAddSingleton<ILocalizationService, LocalizationService>();
         services.TryAddSingleton<ITrayHost, TrayHost>();
         services.TryAddSingleton<IActivityHub, ActivityHub>();

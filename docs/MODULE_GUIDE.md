@@ -26,6 +26,33 @@
 3. У `StartAsync(CancellationToken ct)` завантажте налаштування через `ISettingsStore`, зареєструйте секцію флайауту через `ITrayHost.RegisterSection(...)` і запустіть таймери/хуки.
 4. У `StopAsync(CancellationToken ct)` звільніть усі реєстрації, таймери, хуки й потоки — вимкнений модуль має споживати нуль ресурсів.
 
+## 3a. Налаштування модуля та їх версії
+
+Налаштування зберігаються через `ISettingsStore`: один JSON-файл на кожну секцію в `%AppData%\WindowsTools\settings\`.
+
+1. Клас налаштувань реалізує `IVersionedSettings`. Поточну версію задайте значенням за замовчуванням: `public int SchemaVersion { get; set; } = 1;`.
+2. Завантаження: `await settingsStore.LoadAsync("tools.keep-awake", new KeepAwakeSettings(), ct)`. Якщо файлу немає або він пошкоджений, повертаються значення за замовчуванням, а пошкоджений файл зберігається поруч як `<секція>.unreadable-<дата>.json`.
+3. Нове поле можна додавати без міграції: у старих файлах воно просто матиме значення за замовчуванням.
+4. **Перейменували поле або змінили його зміст?** Підніміть версію (`= 2`) і зареєструйте крок міграції в `ConfigureServices`:
+
+   ```csharp
+   services.AddSingleton<ISettingsMigration, KeepAwakeSettingsV1ToV2>();
+
+   internal sealed class KeepAwakeSettingsV1ToV2 : ISettingsMigration
+   {
+       public string SectionId => "tools.keep-awake";
+       public int FromVersion => 1;
+       public void Migrate(JsonObject section)
+       {
+           section["Duration"] = section["DurationPreset"]?.DeepClone();
+           section.Remove("DurationPreset");
+       }
+   }
+   ```
+
+   Сховище застосовує кроки по черзі (1→2→3…), записує оновлений файл, і повторно він уже не мігрує. Якщо якогось кроку бракує, використовуються значення за замовчуванням, а старий файл зберігається як резервна копія.
+5. Покрийте міграцію тестом: запишіть у тимчасову теку файл старої версії та перевірте, що `LoadAsync` повертає правильні значення.
+
 ## 4. Зареєструвати модуль у `WindowsTools.App`
 
 1. Додайте `ProjectReference` на новий модуль у `src/WindowsTools.App/WindowsTools.App.csproj`.
