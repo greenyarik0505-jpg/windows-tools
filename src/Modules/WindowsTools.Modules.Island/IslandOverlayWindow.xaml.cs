@@ -107,6 +107,7 @@ public sealed partial class IslandOverlayWindow : Window
 
         _viewModel.StateChanged -= OnViewModelStateChanged;
 
+        OverlayWindowInterop.RemoveTopMostGuard(_hwnd);
         AppWindow.Hide();
         Close();
     }
@@ -119,10 +120,17 @@ public sealed partial class IslandOverlayWindow : Window
             presenter.IsResizable = false;
             presenter.IsMaximizable = false;
             presenter.IsMinimizable = false;
-            presenter.IsAlwaysOnTop = true;
         }
 
-        if (!OverlayWindowInterop.ConfigureNoActivateToolOverlay(_hwnd) && _logger is not null)
+        var configured = OverlayWindowInterop.ConfigureNoActivateToolOverlay(_hwnd);
+
+        // Apply presenter IsAlwaysOnTop after configuring native borderless/no-activate styles so WinUI stays in sync.
+        if (AppWindow.Presenter is OverlappedPresenter alwaysOnTopPresenter)
+        {
+            alwaysOnTopPresenter.IsAlwaysOnTop = true;
+        }
+
+        if ((!configured || !OverlayWindowInterop.IsTopMost(_hwnd)) && _logger is not null)
         {
             LogTopMostFailed(_logger);
         }
@@ -392,6 +400,13 @@ public sealed partial class IslandOverlayWindow : Window
 
         AppWindow.Show(activateWindow: false);
         var positioned = OverlayWindowInterop.SetTopMostBoundsNoActivate(_hwnd, pos.X, pos.Y, widthPx, heightPx);
+        if (!OverlayWindowInterop.IsTopMost(_hwnd) && AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.IsAlwaysOnTop = false;
+            presenter.IsAlwaysOnTop = true;
+            positioned = OverlayWindowInterop.SetTopMostBoundsNoActivate(_hwnd, pos.X, pos.Y, widthPx, heightPx) && positioned;
+        }
+
         if ((!positioned || !OverlayWindowInterop.IsTopMost(_hwnd)) && _logger is not null)
         {
             LogTopMostFailed(_logger);
