@@ -72,4 +72,16 @@
   <data name="Power_HealthWearFormat" xml:space="preserve">
     <value>{0:0.#}% ({1:0.#}% wear)</value>
   </data>
+  <data name="Usb_HeaderFormat" xml:space="preserve">
+    <value>USB devices ({0})</value>
+  </data>
+  <data name="Usb_NoneConnected" xml:space="preserve">
+    <value>No external USB devices connected.</value>
+  </data>
+  <data name="Usb_ConnectedNotice" xml:space="preserve">
+    <value>USB connected</value>
+  </data>
+  <data name="Usb_DisconnectedNotice" xml:space="preserve">
+    <value>USB disconnected</value>
+  </data>
 </root>
