@@ -1,11 +1,18 @@
 using WindowsTools.Modules.Input;
+using Xunit;
 
 namespace WindowsTools.Input.Tests;
 
+/// <summary>
+/// Tests for MouseFeatures.
+/// </summary>
 public sealed class MouseFeaturesTests
 {
+    /// <summary>
+    /// Verifies: Transform inverts vertical and maps shift to horizontal.
+    /// </summary>
     [Fact]
-    public void Transform_InvertsVerticalAndMapsShiftToHorizontal()
+    public void TransformInvertsVerticalAndMapsShiftToHorizontal()
     {
         var (v1, h1) = MouseScrollTransformer.Transform(120, isShiftHeld: false, invertVertical: true, horizontalWithShift: true);
         Assert.Equal(-120, v1);
@@ -16,8 +23,23 @@ public sealed class MouseFeaturesTests
         Assert.Equal(120, h2);
     }
 
+    /// <summary>
+    /// Verifies: Invert vertical does not invert shift horizontal scrolling.
+    /// </summary>
     [Fact]
-    public void SmoothScrollInterpolator_PreservesExactTotalDelta()
+    public void InvertVerticalDoesNotInvertShiftHorizontalScrolling()
+    {
+        var (vertical, horizontal) = MouseScrollTransformer.Transform(120, isShiftHeld: true, invertVertical: true, horizontalWithShift: true);
+
+        Assert.Equal(0, vertical);
+        Assert.Equal(120, horizontal);
+    }
+
+    /// <summary>
+    /// Verifies: Smooth scroll interpolator preserves exact total delta.
+    /// </summary>
+    [Fact]
+    public void SmoothScrollInterpolatorPreservesExactTotalDelta()
     {
         var interpolator = new SmoothScrollInterpolator(steps: 5);
         var parts = interpolator.SplitDelta(120);
@@ -26,8 +48,11 @@ public sealed class MouseFeaturesTests
         Assert.Equal(120, parts.Sum());
     }
 
+    /// <summary>
+    /// Verifies: Mouse button mapper defaults and custom bindings work.
+    /// </summary>
     [Fact]
-    public void MouseButtonMapper_DefaultsAndCustomBindingsWork()
+    public void MouseButtonMapperDefaultsAndCustomBindingsWork()
     {
         var mapper = new MouseButtonMapper();
         Assert.Equal("BrowserBack", mapper.ResolveAction(1));

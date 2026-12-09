@@ -16,12 +16,39 @@ public sealed class SnippetExpander
     private readonly StringBuilder _buffer = new();
     private readonly int _maxBufferLength;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="SnippetExpander"/>.
+    /// </summary>
+    /// <param name="snippets">The snippets to expand.</param>
+    /// <param name="maxBufferLength">Number of recently typed characters to remember (at least 8).</param>
+    /// <exception cref="ArgumentException">
+    /// A trigger is empty or longer than the buffer. An empty trigger would match after every keystroke,
+    /// and a trigger longer than the buffer could never match.
+    /// </exception>
     public SnippetExpander(IEnumerable<TextSnippet>? snippets = null, int maxBufferLength = 64)
     {
         _maxBufferLength = Math.Max(8, maxBufferLength);
-        if (snippets is not null)
+        if (snippets is null)
         {
-            _snippets.AddRange(snippets);
+            return;
+        }
+
+        foreach (var snippet in snippets)
+        {
+            ArgumentNullException.ThrowIfNull(snippet, nameof(snippets));
+            if (string.IsNullOrEmpty(snippet.Trigger))
+            {
+                throw new ArgumentException("Snippet triggers must not be empty.", nameof(snippets));
+            }
+
+            if (snippet.Trigger.Length > _maxBufferLength)
+            {
+                throw new ArgumentException(
+                    $"Snippet trigger '{snippet.Trigger}' is longer than the {_maxBufferLength}-character buffer.",
+                    nameof(snippets));
+            }
+
+            _snippets.Add(snippet);
         }
     }
 
