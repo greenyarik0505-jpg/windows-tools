@@ -6,7 +6,7 @@ namespace WindowsTools.Core.Modules;
 /// <summary>
 /// Persisted module activation settings stored under the <c>modules</c> settings section.
 /// </summary>
-public sealed class ModuleActivationSettings
+public sealed class ModuleActivationSettings : IVersionedSettings
 {
     /// <summary>
     /// Gets or sets the schema version of the settings payload.
