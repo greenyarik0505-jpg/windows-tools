@@ -14,7 +14,7 @@ internal static class AppStrings
     {
         ArgumentNullException.ThrowIfNull(localizationService);
         localizationService.RegisterProvider(
-            new ReswStringResourceProvider(AppScope, AppContext.BaseDirectory));
+            new ReswStringResourceProvider(AppScope, typeof(AppStrings).Assembly, "WindowsTools.App"));
         _localizationService = localizationService;
     }
 

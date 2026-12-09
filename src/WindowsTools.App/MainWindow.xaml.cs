@@ -46,6 +46,11 @@ public sealed partial class MainWindow : Window
     {
         var title = AppStrings.Get("SettingsPlaceholder_Title", "WindowsTools Settings");
         Title = title;
+        if (AppWindow is not null)
+        {
+            AppWindow.Title = title;
+        }
+
         HeaderText.Text = title;
         GeneralSectionHeader.Text = AppStrings.Get("Settings_General_Title", "General");
         LanguageLabel.Text = AppStrings.Get("Settings_Language_Label", "Language");
@@ -67,19 +72,26 @@ public sealed partial class MainWindow : Window
         _isUpdatingSelections = true;
         try
         {
-            LanguageComboBox.SelectedIndex = _localizationService.CurrentLanguage switch
+            var langIndex = _localizationService.CurrentLanguage switch
             {
                 AppLanguage.UkUa => 1,
                 AppLanguage.EnUs => 2,
                 _ => 0
             };
 
-            ThemeComboBox.SelectedIndex = _themeService.CurrentTheme switch
+            // Toggle index once so WinUI ComboBox redraws updated ComboBoxItem text while closed.
+            LanguageComboBox.SelectedIndex = -1;
+            LanguageComboBox.SelectedIndex = langIndex;
+
+            var themeIndex = _themeService.CurrentTheme switch
             {
                 AppTheme.Light => 1,
                 AppTheme.Dark => 2,
                 _ => 0
             };
+
+            ThemeComboBox.SelectedIndex = -1;
+            ThemeComboBox.SelectedIndex = themeIndex;
 
             SyncAutostart();
         }

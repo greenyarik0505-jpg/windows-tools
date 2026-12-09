@@ -52,7 +52,8 @@ public partial class App : Application, IDisposable
             new IslandModule(
                 sp.GetRequiredService<IActivityHub>(),
                 uiDispatcher,
-                sp.GetService<ILogger<IslandOverlayWindow>>()));
+                sp.GetService<ILogger<IslandOverlayWindow>>(),
+                sp.GetService<ILocalizationService>()));
         collection.AddSingleton<IModule>(sp =>
             new AgentsModule(
                 sp.GetRequiredService<IActivityHub>(),
@@ -112,6 +113,18 @@ public partial class App : Application, IDisposable
         _trayIconHost.SecondInstanceActivated += OnSecondInstanceActivated;
         _trayIconHost.SettingsClicked += OnTraySettingsClicked;
         _trayIconHost.ExitClicked += OnTrayExitClicked;
+        localizationService.LanguageChanged += OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        _trayFlyoutWindow?.DispatcherQueue.TryEnqueue(() =>
+        {
+            _trayIconHost?.UpdateLabels(
+                AppStrings.Get("TrayTooltip", "WindowsTools"),
+                AppStrings.Get("TrayMenu_Settings", "Settings"),
+                AppStrings.Get("TrayMenu_Exit", "Exit"));
+        });
     }
 
     private static IReadOnlyList<IModule> CreateModules() =>
@@ -192,6 +205,12 @@ public partial class App : Application, IDisposable
         if (trayHost is not null)
         {
             trayHost.SettingsRequested -= OnSettingsRequested;
+        }
+
+        var localizationService = _services.GetService<ILocalizationService>();
+        if (localizationService is not null)
+        {
+            localizationService.LanguageChanged -= OnLanguageChanged;
         }
 
         try
