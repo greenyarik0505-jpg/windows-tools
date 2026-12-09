@@ -167,6 +167,23 @@ Codex теж має хуки (`SessionStart`, `PermissionRequest`, `SessionEnd`,
 
 ## OpenCode
 
+### Що використовує провайдер (#21, перевірено 2026-12-09 за вихідним кодом `anomalyco/opencode` і реальною базою старої версії)
+
+- **Шлях**: `OPENCODE_DB`, інакше `opencode.db` у `%XDG_DATA_HOME%\opencode` (за замовчуванням
+  `%USERPROFILE%\.local\share\opencode`). Збірки не з офіційних каналів пишуть у `opencode-<канал>.db` — їх не підтримуємо.
+- **Схема змінилась**: нові версії — таблиці `session_v2` і `session_part`, старі — `session` і `part`.
+  Підтримуємо обидві. У `session_v2` є `time_busy`/`time_idle`: сесія працює, коли
+  `time_busy > coalesce(time_idle, -1)` (так рахує сам OpenCode). У старій схемі такого немає —
+  «працює» лише за запущеним інструментом.
+- **Поточна дія**: `session_part` з `type = 'tool'` і `data.state.status` = `running`/`streaming` → `data.name`
+  (у старій схемі — `part.data.tool`). Назву й статус витягує `json_extract` усередині SQLite,
+  тож вхід і вивід інструмента до застосунку не потрапляють.
+- **Живі сесії**: реєстру процесів OpenCode не має. Показуємо сесії, лише поки запущений процес `opencode`,
+  і лише ті, що працюють або оновлювались за останні 30 хвилин. Це евристика.
+- **«Чекає на тебе» з бази не видно**: таблиця `permission` — збережені правила, а не запити.
+- Назву сесії (`title`) не читаємо: її генерує модель із тексту розмови. Показуємо ім'я теки.
+- SQLite відкриваємо лише на читання (`Mode=ReadOnly`) через вбудовану у Windows `winsqlite3.dll`.
+
 ### `%USERPROFILE%\.local\share\opencode\opencode.db`
 
 Шлях однаковий на Windows і Linux. Таблиця `session` уже містить усе для віджета:
