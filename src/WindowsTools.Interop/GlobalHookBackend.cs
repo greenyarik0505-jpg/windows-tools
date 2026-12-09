@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.Accessibility;
@@ -17,7 +19,6 @@ public sealed class GlobalHookBackend : IHookBackend
     private const uint _llkhfExtended = 0x01;
     private const uint _llkhfInjected = 0x10;
     private const uint _llmhfInjected = 0x01;
-    private const uint _wineventOutofcontext = 0x0000;
 
     private readonly ConcurrentQueue<Action> _pendingActions = new();
     private readonly ManualResetEventSlim _ready = new();
@@ -25,6 +26,9 @@ public sealed class GlobalHookBackend : IHookBackend
     private readonly HOOKPROC _keyboardProc;
     private readonly HOOKPROC _mouseProc;
     private readonly WINEVENTPROC _winEventProc;
+    private readonly uint _winEventMin;
+    private readonly uint _winEventMax;
+    private readonly uint _winEventFlags;
 
     private uint _threadId;
     private UnhookWindowsHookExSafeHandle? _keyboardHook;
@@ -44,8 +48,33 @@ public sealed class GlobalHookBackend : IHookBackend
     /// <summary>
     /// Initializes a new instance of <see cref="GlobalHookBackend"/> and starts its message loop.
     /// </summary>
-    public GlobalHookBackend()
+    /// <param name="winEventMin">
+    /// Lowest WinEvent constant to receive. Defaults to <c>EVENT_SYSTEM_FOREGROUND</c>.
+    /// </param>
+    /// <param name="winEventMax">
+    /// Highest WinEvent constant to receive. Defaults to <c>EVENT_SYSTEM_MINIMIZEEND</c>.
+    /// </param>
+    /// <param name="skipOwnProcess">
+    /// When <see langword="true"/>, WinEvents raised by this process are not delivered (<c>WINEVENT_SKIPOWNPROCESS</c>).
+    /// </param>
+    /// <remarks>
+    /// The default range covers the system events (foreground, move/size, minimize) that modules use.
+    /// <c>EVENT_MIN..EVENT_MAX</c> would also deliver the very frequent <c>EVENT_OBJECT_*</c> events
+    /// (location and name changes) to our hook thread for nothing.
+    /// </remarks>
+    public GlobalHookBackend(
+        uint winEventMin = PInvoke.EVENT_SYSTEM_FOREGROUND,
+        uint winEventMax = PInvoke.EVENT_SYSTEM_MINIMIZEEND,
+        bool skipOwnProcess = false)
     {
+        if (winEventMin > winEventMax)
+        {
+            throw new ArgumentOutOfRangeException(nameof(winEventMin), "The WinEvent range minimum must not exceed the maximum.");
+        }
+
+        _winEventMin = winEventMin;
+        _winEventMax = winEventMax;
+        _winEventFlags = PInvoke.WINEVENT_OUTOFCONTEXT | (skipOwnProcess ? PInvoke.WINEVENT_SKIPOWNPROCESS : 0);
         _keyboardProc = KeyboardHookCallback;
         _mouseProc = MouseHookCallback;
         _winEventProc = WinEventCallback;
@@ -69,7 +98,17 @@ public sealed class GlobalHookBackend : IHookBackend
         {
             _keyboardHook?.Dispose();
             var module = PInvoke.GetModuleHandle((string?)null);
-            _keyboardHook = PInvoke.SetWindowsHookEx(WINDOWS_HOOK_ID.WH_KEYBOARD_LL, _keyboardProc, module, 0);
+            var hook = PInvoke.SetWindowsHookEx(WINDOWS_HOOK_ID.WH_KEYBOARD_LL, _keyboardProc, module, 0);
+            if (hook.IsInvalid)
+            {
+                // Read the error on this thread, right after the call, before anything can overwrite it.
+                var error = Marshal.GetLastWin32Error();
+                hook.Dispose();
+                _keyboardHook = null;
+                throw new Win32Exception(error, $"SetWindowsHookEx(WH_KEYBOARD_LL) failed with error {error}.");
+            }
+
+            _keyboardHook = hook;
         }
     });
 
@@ -87,7 +126,17 @@ public sealed class GlobalHookBackend : IHookBackend
         {
             _mouseHook?.Dispose();
             var module = PInvoke.GetModuleHandle((string?)null);
-            _mouseHook = PInvoke.SetWindowsHookEx(WINDOWS_HOOK_ID.WH_MOUSE_LL, _mouseProc, module, 0);
+            var hook = PInvoke.SetWindowsHookEx(WINDOWS_HOOK_ID.WH_MOUSE_LL, _mouseProc, module, 0);
+            if (hook.IsInvalid)
+            {
+                // Read the error on this thread, right after the call, before anything can overwrite it.
+                var error = Marshal.GetLastWin32Error();
+                hook.Dispose();
+                _mouseHook = null;
+                throw new Win32Exception(error, $"SetWindowsHookEx(WH_MOUSE_LL) failed with error {error}.");
+            }
+
+            _mouseHook = hook;
         }
     });
 
@@ -103,14 +152,22 @@ public sealed class GlobalHookBackend : IHookBackend
     {
         if (_winEventHook.IsNull)
         {
-            _winEventHook = PInvoke.SetWinEventHook(
-                PInvoke.EVENT_MIN,
-                PInvoke.EVENT_MAX,
+            var hook = PInvoke.SetWinEventHook(
+                _winEventMin,
+                _winEventMax,
                 HMODULE.Null,
                 _winEventProc,
                 0,
                 0,
-                _wineventOutofcontext);
+                _winEventFlags);
+            if (hook.IsNull)
+            {
+                // SetWinEventHook does not document GetLastError; zero is the only failure signal.
+                throw new InvalidOperationException(
+                    $"SetWinEventHook(0x{_winEventMin:X4}..0x{_winEventMax:X4}) failed.");
+            }
+
+            _winEventHook = hook;
         }
     });
 
