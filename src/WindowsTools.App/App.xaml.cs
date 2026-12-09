@@ -7,6 +7,7 @@ using WindowsTools.Core;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
+using WindowsTools.Core.Startup;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Agents;
@@ -41,6 +42,12 @@ public partial class App : Application, IDisposable
         var modules = CreateModules();
         collection.AddWindowsToolsCore(modules);
         collection.AddSingleton<ThemeService>();
+        collection.AddSingleton<IAutostartStore, RegistryAutostartStore>();
+        collection.AddSingleton<IAutostartService>(sp =>
+            new AutostartService(
+                sp.GetRequiredService<IAutostartStore>(),
+                Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "WindowsTools.App.exe"),
+                sp.GetRequiredService<ILogger<AutostartService>>()));
         collection.AddSingleton<IModule>(sp =>
             new IslandModule(
                 sp.GetRequiredService<IActivityHub>(),
@@ -65,7 +72,12 @@ public partial class App : Application, IDisposable
         _singleInstanceGuard = SingleInstanceGuard.Acquire();
         if (!_singleInstanceGuard.IsPrimaryInstance)
         {
-            SingleInstanceGuard.NotifyPrimaryInstance();
+            // A sign-in launch while the app already runs must stay silent instead of popping the flyout.
+            if (!AutostartCommand.IsAutostartLaunch(Environment.GetCommandLineArgs()))
+            {
+                SingleInstanceGuard.NotifyPrimaryInstance();
+            }
+
             _singleInstanceGuard.Dispose();
             _singleInstanceGuard = null;
             await _services.DisposeAsync();
@@ -82,6 +94,8 @@ public partial class App : Application, IDisposable
 
         var themeService = _services.GetRequiredService<ThemeService>();
         await themeService.InitializeAsync();
+
+        _services.GetRequiredService<IAutostartService>().RepairIfMoved();
 
         var moduleManager = _services.GetRequiredService<IModuleManager>();
         await moduleManager.InitializeAsync();
@@ -153,7 +167,8 @@ public partial class App : Application, IDisposable
         {
             _settingsWindow = new MainWindow(
                 _services.GetRequiredService<ILocalizationService>(),
-                _services.GetRequiredService<ThemeService>());
+                _services.GetRequiredService<ThemeService>(),
+                _services.GetRequiredService<IAutostartService>());
             _settingsWindow.Closed += OnSettingsWindowClosed;
         }
 

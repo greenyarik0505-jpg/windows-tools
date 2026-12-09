@@ -49,6 +49,22 @@
           <ComboBoxItem x:Name="ThemeDarkItem" Tag="Dark" />
         </ComboBox>
       </StackPanel>
+
+      <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+        <TextBlock
+          x:Name="AutostartLabel"
+          VerticalAlignment="Center"
+          MinWidth="120" />
+        <ToggleSwitch
+          x:Name="AutostartToggle"
+          Toggled="OnAutostartToggled" />
+      </StackPanel>
+
+      <TextBlock
+        x:Name="AutostartHint"
+        Opacity="0.8"
+        TextWrapping="Wrap"
+        Visibility="Collapsed" />
     </StackPanel>
 
     <TextBlock
