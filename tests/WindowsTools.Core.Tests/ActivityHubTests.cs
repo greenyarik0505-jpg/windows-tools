@@ -121,4 +121,52 @@ public sealed class ActivityHubTests
         await Task.WhenAll(tasks);
         Assert.Empty(hub.Activities);
     }
+
+    /// <summary>
+    /// Verifies that TryUpdate changes a published activity in place and keeps its publication handle working.
+    /// </summary>
+    [Fact]
+    public void TryUpdateChangesPublishedActivity()
+    {
+        var hub = new ActivityHub();
+        var handle = hub.Publish(new ActivityDescriptor("t1", "island", "00:10"));
+
+        var updated = hub.TryUpdate(new ActivityDescriptor("t1", "island", "00:09"));
+
+        Assert.True(updated);
+        Assert.Equal("00:09", hub.PrimaryActivity?.Title);
+        handle.Dispose();
+        Assert.Empty(hub.Activities);
+    }
+
+    /// <summary>
+    /// Regression: a late tick after removal must not bring the activity back as an orphan nobody can remove.
+    /// </summary>
+    [Fact]
+    public void TryUpdateDoesNotResurrectRemovedActivity()
+    {
+        var hub = new ActivityHub();
+        var notifications = 0;
+        hub.Publish(new ActivityDescriptor("t1", "island", "00:10")).Dispose();
+        hub.ActivitiesChanged += (_, _) => notifications++;
+
+        var updated = hub.TryUpdate(new ActivityDescriptor("t1", "island", "00:09"));
+
+        Assert.False(updated);
+        Assert.Empty(hub.Activities);
+        Assert.Equal(0, notifications);
+    }
+
+    /// <summary>
+    /// Verifies that TryUpdate is scoped by module, so another module's activity with the same id is not touched.
+    /// </summary>
+    [Fact]
+    public void TryUpdateIsScopedByModule()
+    {
+        var hub = new ActivityHub();
+        using var media = hub.Publish(new ActivityDescriptor("now", "media", "Song"));
+
+        Assert.False(hub.TryUpdate(new ActivityDescriptor("now", "timers", "00:05")));
+        Assert.Equal("Song", Assert.Single(hub.Activities).Title);
+    }
 }

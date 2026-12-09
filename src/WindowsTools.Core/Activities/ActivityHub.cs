@@ -93,6 +93,30 @@ public sealed class ActivityHub : IActivityHub
     }
 
     /// <inheritdoc />
+    public bool TryUpdate(ActivityDescriptor activity)
+    {
+        var key = ValidateAndCreateKey(activity);
+
+        lock (_gate)
+        {
+            if (!_entries.TryGetValue(key, out var existing))
+            {
+                return false;
+            }
+
+            var seq = existing.Descriptor.Priority == activity.Priority &&
+                      existing.Descriptor.State == activity.State
+                ? existing.Sequence
+                : ++_sequence;
+
+            _entries[key] = new ActivityEntry(activity, seq, existing.Token);
+        }
+
+        RaiseActivitiesChanged();
+        return true;
+    }
+
+    /// <inheritdoc />
     public void Remove(string activityId)
     {
         if (string.IsNullOrWhiteSpace(activityId))
