@@ -63,4 +63,19 @@
   <data name="Settings_Theme_Dark" xml:space="preserve">
     <value>Темна</value>
   </data>
+  <data name="Settings_Autostart_Label" xml:space="preserve">
+    <value>Запускати разом із Windows</value>
+  </data>
+  <data name="Settings_Toggle_On" xml:space="preserve">
+    <value>Увімкнено</value>
+  </data>
+  <data name="Settings_Toggle_Off" xml:space="preserve">
+    <value>Вимкнено</value>
+  </data>
+  <data name="Settings_Autostart_DisabledBySystem" xml:space="preserve">
+    <value>Вимкнено в Диспетчері завдань › Автозавантаження. Увімкніть тут, щоб дозволити знову.</value>
+  </data>
+  <data name="Settings_Autostart_Error" xml:space="preserve">
+    <value>Не вдалося змінити автозапуск. Подробиці — в журналі.</value>
+  </data>
 </root>
