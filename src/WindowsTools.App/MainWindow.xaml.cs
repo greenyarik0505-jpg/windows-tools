@@ -28,18 +28,21 @@ public sealed partial class MainWindow : Window
     /// <param name="themeService">Theme service managing light/dark/system appearance.</param>
     /// <param name="autostartService">Service that turns start-with-Windows on and off.</param>
     /// <param name="moduleManager">Manager that starts and stops modules.</param>
+    /// <param name="updateCoordinator">Coordinator handling app update checks and installation.</param>
     /// <param name="logger">Logger for settings window failures.</param>
     public MainWindow(
         ILocalizationService localizationService,
         ThemeService themeService,
         IAutostartService autostartService,
         IModuleManager moduleManager,
+        AppUpdateCoordinator updateCoordinator,
         ILogger<MainWindow> logger)
     {
         ArgumentNullException.ThrowIfNull(localizationService);
         ArgumentNullException.ThrowIfNull(themeService);
         ArgumentNullException.ThrowIfNull(autostartService);
         ArgumentNullException.ThrowIfNull(moduleManager);
+        ArgumentNullException.ThrowIfNull(updateCoordinator);
         ArgumentNullException.ThrowIfNull(logger);
         _localizationService = localizationService;
 
@@ -49,7 +52,7 @@ public sealed partial class MainWindow : Window
 
         GeneralView.Initialize(localizationService, themeService, autostartService);
         ModulesView.Initialize(moduleManager, logger);
-        AboutView.Initialize(logger);
+        AboutView.Initialize(logger, updateCoordinator);
         ApplyLocalizedStrings();
         Navigation.SelectedItem = GeneralNavItem;
 
@@ -129,6 +132,7 @@ public sealed partial class MainWindow : Window
     {
         _localizationService.LanguageChanged -= OnLanguageChanged;
         ModulesView.Detach();
+        AboutView.Detach();
         Activated -= OnWindowActivated;
         Closed -= OnWindowClosed;
     }
