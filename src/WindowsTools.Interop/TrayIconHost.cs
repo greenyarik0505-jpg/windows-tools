@@ -20,9 +20,9 @@ public sealed unsafe class TrayIconHost : IDisposable
     private const uint _menuIdExit = 1002;
 
     private readonly string _windowClassName;
-    private readonly string _tooltip;
-    private readonly string _settingsLabel;
-    private readonly string _exitLabel;
+    private string _tooltip;
+    private string _settingsLabel;
+    private string _exitLabel;
     private readonly WNDPROC _wndProcDelegate;
     private readonly uint _taskbarCreatedMessage;
     private readonly uint _activateInstanceMessage;
@@ -75,6 +75,30 @@ public sealed unsafe class TrayIconHost : IDisposable
     /// Occurs when a duplicate launch signals the primary instance to show its UI.
     /// </summary>
     public event EventHandler<(int X, int Y)>? SecondInstanceActivated;
+
+    /// <summary>
+    /// Updates the localized tray tooltip and context menu labels.
+    /// </summary>
+    public void UpdateLabels(string tooltip, string settingsLabel, string exitLabel)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tooltip);
+        ArgumentException.ThrowIfNullOrWhiteSpace(settingsLabel);
+        ArgumentException.ThrowIfNullOrWhiteSpace(exitLabel);
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        _tooltip = tooltip;
+        _settingsLabel = settingsLabel;
+        _exitLabel = exitLabel;
+
+        if (_iconAdded && !_hwnd.IsNull)
+        {
+            UpdateTrayIcon(add: false);
+        }
+    }
 
     /// <summary>
     /// Gets the anchor point of the tray icon in physical screen pixels.

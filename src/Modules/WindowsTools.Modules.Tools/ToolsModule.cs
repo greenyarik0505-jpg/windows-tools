@@ -23,8 +23,11 @@ public sealed class ToolsModule : IModule
 
     private const string _keepAwakeSettingsSection = "tools.keep-awake";
 
+    private readonly Lock _trayGate = new();
+
     private IServiceProvider? _services;
     private IDisposable? _traySectionRegistration;
+    private EventHandler? _languageChangedHandler;
 
     /// <inheritdoc />
     public string Id => ModuleId;
@@ -68,18 +71,28 @@ public sealed class ToolsModule : IModule
         }
 
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        _traySectionRegistration = trayHost.RegisterSection(new TraySectionDescriptor(
-            ModuleId,
-            localization.GetString(ModuleId, "KeepAwake_Title"),
-            Order: 10,
-            () => BuildFlyoutContent(controller, settingsStore, localization, settings)));
+        RegisterKeepAwakeSection(trayHost, controller, settingsStore, localization, settings);
+
+        _languageChangedHandler = (_, _) =>
+            RegisterKeepAwakeSection(trayHost, controller, settingsStore, localization, settings);
+        localization.LanguageChanged += _languageChangedHandler;
     }
 
     /// <inheritdoc />
     public Task StopAsync(CancellationToken ct)
     {
-        _traySectionRegistration?.Dispose();
-        _traySectionRegistration = null;
+        if (_languageChangedHandler is not null &&
+            _services?.GetService<ILocalizationService>() is { } localization)
+        {
+            localization.LanguageChanged -= _languageChangedHandler;
+            _languageChangedHandler = null;
+        }
+
+        lock (_trayGate)
+        {
+            _traySectionRegistration?.Dispose();
+            _traySectionRegistration = null;
+        }
 
         if (_services?.GetService<KeepAwakeController>() is { } controller)
         {
@@ -87,6 +100,24 @@ public sealed class ToolsModule : IModule
         }
 
         return Task.CompletedTask;
+    }
+
+    private void RegisterKeepAwakeSection(
+        ITrayHost trayHost,
+        KeepAwakeController controller,
+        ISettingsStore settingsStore,
+        ILocalizationService localization,
+        KeepAwakeSettings settings)
+    {
+        lock (_trayGate)
+        {
+            _traySectionRegistration?.Dispose();
+            _traySectionRegistration = trayHost.RegisterSection(new TraySectionDescriptor(
+                ModuleId,
+                localization.GetString(ModuleId, "KeepAwake_Title"),
+                Order: 10,
+                () => BuildFlyoutContent(controller, settingsStore, localization, settings)));
+        }
     }
 
     /// <summary>

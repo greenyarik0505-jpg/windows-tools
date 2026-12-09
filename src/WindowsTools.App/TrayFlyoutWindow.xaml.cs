@@ -127,7 +127,11 @@ public sealed partial class TrayFlyoutWindow : Window
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
-        DispatcherQueue.TryEnqueue(ApplyLocalizedStrings);
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            ApplyLocalizedStrings();
+            RebuildSections();
+        });
     }
 
     private void RebuildSections()

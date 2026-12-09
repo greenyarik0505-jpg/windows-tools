@@ -229,10 +229,19 @@ public sealed class ThemeService : IDisposable
         if (AppWindowTitleBar.IsCustomizationSupported() && window.AppWindow?.TitleBar is { } titleBar)
         {
             var isDark = elementTheme == ElementTheme.Dark;
-            titleBar.ButtonBackgroundColor = Colors.Transparent;
-            titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-            titleBar.ButtonForegroundColor = isDark ? Colors.White : Colors.Black;
-            titleBar.ButtonHoverForegroundColor = isDark ? Colors.White : Colors.Black;
+            var barBg = isDark ? Color.FromArgb(255, 32, 32, 32) : Color.FromArgb(255, 243, 243, 243);
+            var fg = isDark ? Colors.White : Colors.Black;
+            var inactiveFg = isDark ? Color.FromArgb(255, 160, 160, 160) : Color.FromArgb(255, 110, 110, 110);
+
+            titleBar.BackgroundColor = barBg;
+            titleBar.InactiveBackgroundColor = barBg;
+            titleBar.ForegroundColor = fg;
+            titleBar.InactiveForegroundColor = inactiveFg;
+            titleBar.ButtonBackgroundColor = barBg;
+            titleBar.ButtonInactiveBackgroundColor = barBg;
+            titleBar.ButtonForegroundColor = fg;
+            titleBar.ButtonInactiveForegroundColor = inactiveFg;
+            titleBar.ButtonHoverForegroundColor = fg;
             titleBar.ButtonHoverBackgroundColor = isDark
                 ? Color.FromArgb(24, 255, 255, 255)
                 : Color.FromArgb(16, 0, 0, 0);

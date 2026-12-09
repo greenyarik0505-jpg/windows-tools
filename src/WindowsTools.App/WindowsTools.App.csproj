@@ -14,7 +14,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
-    <None Update="Strings\**\*.resw" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Strings\**\*.resw" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />

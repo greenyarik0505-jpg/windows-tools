@@ -1,5 +1,8 @@
+using System.Globalization;
 using System.Xml.Linq;
 using WindowsTools.Core.Activities;
+using WindowsTools.Core.Localization;
+using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
 using Xunit;
 
@@ -163,6 +166,58 @@ public sealed class IslandModuleTests
 
         Assert.NotEmpty(enKeys);
         Assert.Equal(enKeys, ukKeys);
+    }
+
+    /// <summary>
+    /// Verifies that Island embedded resources switch dynamically between English and Ukrainian.
+    /// </summary>
+    [Fact]
+    public async Task IslandEmbeddedResourcesRespondToLanguageChangesAsync()
+    {
+        var localization = new LocalizationService(
+            new InMemorySettingsStore(),
+            () => CultureInfo.GetCultureInfo("en-US"));
+        await localization.InitializeAsync();
+        const string islandScope = "island";
+        localization.RegisterProvider(
+            new ReswStringResourceProvider(
+                islandScope,
+                typeof(IslandModule).Assembly,
+                "WindowsTools.Modules.Island"));
+
+        Assert.Equal("No active events", localization.GetString(islandScope, "Island_IdleSubtitle"));
+
+        await localization.SetLanguageAsync(AppLanguage.UkUa);
+        Assert.Equal("Немає активних подій", localization.GetString(islandScope, "Island_IdleSubtitle"));
+
+        await localization.SetLanguageAsync(AppLanguage.EnUs);
+        Assert.Equal("No active events", localization.GetString(islandScope, "Island_IdleSubtitle"));
+    }
+
+    private sealed class InMemorySettingsStore : ISettingsStore
+    {
+        private readonly Dictionary<string, object> _sections = new(StringComparer.Ordinal);
+
+        public event EventHandler<SettingsChangedEventArgs>? SettingsChanged;
+
+        public Task<T> LoadAsync<T>(string sectionId, T defaultValue, CancellationToken ct = default)
+            where T : class
+        {
+            if (_sections.TryGetValue(sectionId, out var value) && value is T typed)
+            {
+                return Task.FromResult(typed);
+            }
+
+            return Task.FromResult(defaultValue);
+        }
+
+        public Task SaveAsync<T>(string sectionId, T value, CancellationToken ct = default)
+            where T : class
+        {
+            _sections[sectionId] = value;
+            SettingsChanged?.Invoke(this, new SettingsChangedEventArgs(sectionId));
+            return Task.CompletedTask;
+        }
     }
 
     private static string FindRepoRoot()

@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using WindowsTools.Core.Activities;
+using WindowsTools.Core.Localization;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
 using WinRT.Interop;
@@ -28,6 +29,7 @@ public sealed partial class IslandOverlayWindow : Window
 
     private readonly IslandViewModel _viewModel;
     private readonly ILogger? _logger;
+    private readonly ILocalizationService? _localization;
     private readonly nint _hwnd;
     private readonly Visual _pillVisual;
     private readonly Compositor _compositor;
@@ -45,11 +47,16 @@ public sealed partial class IslandOverlayWindow : Window
     /// </summary>
     /// <param name="viewModel">Island presentation state.</param>
     /// <param name="logger">Optional logger for window placement diagnostics.</param>
-    public IslandOverlayWindow(IslandViewModel viewModel, ILogger? logger = null)
+    /// <param name="localization">Optional localization service for live language updates.</param>
+    public IslandOverlayWindow(
+        IslandViewModel viewModel,
+        ILogger? logger = null,
+        ILocalizationService? localization = null)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         _viewModel = viewModel;
         _logger = logger;
+        _localization = localization;
 
         InitializeComponent();
         _hwnd = WindowNative.GetWindowHandle(this);
@@ -61,6 +68,10 @@ public sealed partial class IslandOverlayWindow : Window
         ApplyLocalizedStaticStrings();
 
         _viewModel.StateChanged += OnViewModelStateChanged;
+        if (_localization is not null)
+        {
+            _localization.LanguageChanged += OnLanguageChanged;
+        }
 
         _displayWatcher = DisplayArea.CreateWatcher();
         _displayWatcher.Added += OnDisplayChanged;
@@ -105,6 +116,11 @@ public sealed partial class IslandOverlayWindow : Window
         _displayWatcher.Removed -= OnDisplayChanged;
         _displayWatcher.Updated -= OnDisplayChanged;
 
+        if (_localization is not null)
+        {
+            _localization.LanguageChanged -= OnLanguageChanged;
+        }
+
         _viewModel.StateChanged -= OnViewModelStateChanged;
 
         OverlayWindowInterop.RemoveTopMostGuard(_hwnd);
@@ -140,6 +156,23 @@ public sealed partial class IslandOverlayWindow : Window
     {
         WaitingBadgeText.Text = IslandStrings.Get("Island_WaitingBadge", "Waiting");
         ToolTipService.SetToolTip(CollapseButton, IslandStrings.Get("Island_CollapseTooltip", "Collapse"));
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_disposed)
+            {
+                ApplyLocalizedStaticStrings();
+                RenderState();
+            }
+        });
     }
 
     private void OnViewModelStateChanged(object? sender, EventArgs e)
