@@ -1,0 +1,243 @@
+using System.Collections.Concurrent;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.UI.Accessibility;
+using Windows.Win32.UI.WindowsAndMessaging;
+using WindowsTools.Core.Hooks;
+
+namespace WindowsTools.Interop;
+
+/// <summary>
+/// Win32 <c>SetWindowsHookEx</c> / <c>SetWinEventHook</c> implementation of <see cref="IHookBackend"/>
+/// running on a dedicated message-loop thread.
+/// </summary>
+public sealed class GlobalHookBackend : IHookBackend
+{
+    private const uint _wmExecuteAction = PInvoke.WM_APP + 2;
+    private const uint _llkhfExtended = 0x01;
+    private const uint _llkhfInjected = 0x10;
+    private const uint _llmhfInjected = 0x01;
+    private const uint _wineventOutofcontext = 0x0000;
+
+    private readonly ConcurrentQueue<Action> _pendingActions = new();
+    private readonly ManualResetEventSlim _ready = new();
+    private readonly Thread _messageThread;
+    private readonly HOOKPROC _keyboardProc;
+    private readonly HOOKPROC _mouseProc;
+    private readonly WINEVENTPROC _winEventProc;
+
+    private uint _threadId;
+    private UnhookWindowsHookExSafeHandle? _keyboardHook;
+    private UnhookWindowsHookExSafeHandle? _mouseHook;
+    private HWINEVENTHOOK _winEventHook;
+    private bool _disposed;
+
+    /// <inheritdoc />
+    public event Action<KeyboardHookEvent>? KeyboardEvent;
+
+    /// <inheritdoc />
+    public event Action<MouseHookEvent>? MouseEvent;
+
+    /// <inheritdoc />
+    public event Action<WinEventHookEvent>? WinEvent;
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="GlobalHookBackend"/> and starts its message loop.
+    /// </summary>
+    public GlobalHookBackend()
+    {
+        _keyboardProc = KeyboardHookCallback;
+        _mouseProc = MouseHookCallback;
+        _winEventProc = WinEventCallback;
+
+        _messageThread = new Thread(MessageLoop)
+        {
+            IsBackground = true,
+            Name = "WindowsTools.GlobalHookLoop",
+        };
+        _messageThread.Start();
+        _ready.Wait();
+    }
+
+    /// <inheritdoc />
+    public void InstallKeyboardHook() => RunOnHookThread(() =>
+    {
+        if (_keyboardHook is null || _keyboardHook.IsInvalid)
+        {
+            _keyboardHook?.Dispose();
+            var module = PInvoke.GetModuleHandle((string?)null);
+            _keyboardHook = PInvoke.SetWindowsHookEx(WINDOWS_HOOK_ID.WH_KEYBOARD_LL, _keyboardProc, module, 0);
+        }
+    });
+
+    /// <inheritdoc />
+    public void UninstallKeyboardHook() => RunOnHookThread(() =>
+    {
+        _keyboardHook?.Dispose();
+        _keyboardHook = null;
+    });
+
+    /// <inheritdoc />
+    public void InstallMouseHook() => RunOnHookThread(() =>
+    {
+        if (_mouseHook is null || _mouseHook.IsInvalid)
+        {
+            _mouseHook?.Dispose();
+            var module = PInvoke.GetModuleHandle((string?)null);
+            _mouseHook = PInvoke.SetWindowsHookEx(WINDOWS_HOOK_ID.WH_MOUSE_LL, _mouseProc, module, 0);
+        }
+    });
+
+    /// <inheritdoc />
+    public void UninstallMouseHook() => RunOnHookThread(() =>
+    {
+        _mouseHook?.Dispose();
+        _mouseHook = null;
+    });
+
+    /// <inheritdoc />
+    public void InstallWinEventHook() => RunOnHookThread(() =>
+    {
+        if (_winEventHook.IsNull)
+        {
+            _winEventHook = PInvoke.SetWinEventHook(
+                PInvoke.EVENT_MIN,
+                PInvoke.EVENT_MAX,
+                HMODULE.Null,
+                _winEventProc,
+                0,
+                0,
+                _wineventOutofcontext);
+        }
+    });
+
+    /// <inheritdoc />
+    public void UninstallWinEventHook() => RunOnHookThread(() =>
+    {
+        if (!_winEventHook.IsNull)
+        {
+            PInvoke.UnhookWinEvent(_winEventHook);
+            _winEventHook = default;
+        }
+    });
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        if (_threadId != 0)
+        {
+            PInvoke.PostThreadMessage(_threadId, PInvoke.WM_QUIT, 0, 0);
+            _messageThread.Join(TimeSpan.FromSeconds(2));
+        }
+
+        _ready.Dispose();
+    }
+
+    private void RunOnHookThread(Action action)
+    {
+        if (_disposed || _threadId == 0)
+        {
+            return;
+        }
+
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pendingActions.Enqueue(() =>
+        {
+            try
+            {
+                action();
+                tcs.TrySetResult();
+            }
+            catch (Exception ex)
+            {
+                tcs.TrySetException(ex);
+            }
+        });
+
+        PInvoke.PostThreadMessage(_threadId, _wmExecuteAction, 0, 0);
+        tcs.Task.GetAwaiter().GetResult();
+    }
+
+    private void MessageLoop()
+    {
+        _threadId = PInvoke.GetCurrentThreadId();
+        // Force message queue creation before signaling ready.
+        PInvoke.PeekMessage(out _, HWND.Null, 0, 0, PEEK_MESSAGE_REMOVE_TYPE.PM_NOREMOVE);
+        _ready.Set();
+
+        while (PInvoke.GetMessage(out var msg, HWND.Null, 0, 0))
+        {
+            if (msg.message == _wmExecuteAction)
+            {
+                while (_pendingActions.TryDequeue(out var action))
+                {
+                    action();
+                }
+
+                continue;
+            }
+
+            PInvoke.TranslateMessage(msg);
+            PInvoke.DispatchMessage(msg);
+        }
+    }
+
+    private unsafe LRESULT KeyboardHookCallback(int nCode, WPARAM wParam, LPARAM lParam)
+    {
+        if (nCode >= 0)
+        {
+            var info = (KBDLLHOOKSTRUCT*)lParam.Value;
+            var msg = (uint)wParam.Value;
+            var isKeyDown = msg is PInvoke.WM_KEYDOWN or PInvoke.WM_SYSKEYDOWN;
+            var flags = (uint)info->flags;
+            KeyboardEvent?.Invoke(new KeyboardHookEvent(
+                (int)info->vkCode,
+                (int)info->scanCode,
+                isKeyDown,
+                (flags & _llkhfExtended) != 0,
+                (flags & _llkhfInjected) != 0));
+        }
+
+        return PInvoke.CallNextHookEx(HHOOK.Null, nCode, wParam, lParam);
+    }
+
+    private unsafe LRESULT MouseHookCallback(int nCode, WPARAM wParam, LPARAM lParam)
+    {
+        if (nCode >= 0)
+        {
+            var info = (MSLLHOOKSTRUCT*)lParam.Value;
+            MouseEvent?.Invoke(new MouseHookEvent(
+                (int)wParam.Value,
+                info->pt.X,
+                info->pt.Y,
+                (int)info->mouseData,
+                (info->flags & _llmhfInjected) != 0));
+        }
+
+        return PInvoke.CallNextHookEx(HHOOK.Null, nCode, wParam, lParam);
+    }
+
+    private unsafe void WinEventCallback(
+        HWINEVENTHOOK hWinEventHook,
+        uint eventType,
+        HWND hwnd,
+        int idObject,
+        int idChild,
+        uint idEventThread,
+        uint dwmsEventTime)
+    {
+        WinEvent?.Invoke(new WinEventHookEvent(
+            eventType,
+            (nint)hwnd.Value,
+            idObject,
+            idChild,
+            idEventThread,
+            dwmsEventTime));
+    }
+}
