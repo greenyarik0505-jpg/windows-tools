@@ -13,6 +13,7 @@ using WindowsTools.Core.Tray;
 using WindowsTools.Core.Updates;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Agents;
+using WindowsTools.Modules.Display;
 using WindowsTools.Modules.Island;
 using WindowsTools.Modules.Monitor;
 using WindowsTools.Modules.Tools;
@@ -90,6 +91,11 @@ public partial class App : Application, IDisposable
             new AgentsModule(
                 sp.GetRequiredService<IActivityHub>(),
                 sp.GetRequiredService<ILoggerFactory>()));
+        collection.AddSingleton<IModule>(sp =>
+            new DisplayModule(
+                sp.GetRequiredService<ILocalizationService>(),
+                sp.GetRequiredService<ITrayHost>(),
+                sp.GetRequiredService<ILogger<DisplayModule>>()));
         _services = collection.BuildServiceProvider();
 
         foreach (var module in modules)
