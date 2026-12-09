@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Microsoft.Extensions.Logging;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Updates;
@@ -230,7 +231,7 @@ public sealed partial class AppUpdateCoordinator : IDisposable
             StatusKind = AvailableRelease is not null ? UpdateStatusKind.UpdateAvailable : UpdateStatusKind.Idle;
             StateChanged?.Invoke(this, EventArgs.Empty);
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException or TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException or TaskCanceledException or Win32Exception or InvalidOperationException)
         {
             LogUpdateInstallFailed(_logger, ex);
             StatusKind = UpdateStatusKind.Error;

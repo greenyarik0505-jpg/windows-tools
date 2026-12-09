@@ -20,20 +20,17 @@ public sealed class GitHubUpdateService : IUpdateService
     public static readonly Uri DefaultLatestReleaseUri =
         new("https://api.github.com/repos/greenyarik0505-jpg/windows-tools/releases/latest");
 
+    private const long _maxArchiveBytes = 512L * 1024 * 1024;
+    private const int _maxChecksumBytes = 64 * 1024;
+    private const int _maxRedirects = 5;
+
     private readonly HttpClient _httpClient;
     private readonly bool _ownsHttpClient;
     private readonly Uri _latestReleaseUri;
     private readonly string _runtimeIdentifier;
     private readonly string _expectedExecutableName;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="GitHubUpdateService"/> class.
-    /// </summary>
-    /// <param name="currentVersion">Optional explicit current version; defaults to entry assembly version.</param>
-    /// <param name="latestReleaseUri">Optional GitHub latest-release API URI.</param>
-    /// <param name="httpMessageHandler">Optional HTTP message handler for testing.</param>
-    /// <param name="architecture">Optional target architecture; defaults to current process architecture.</param>
-    /// <param name="expectedExecutableName">Executable filename expected inside extracted update archives.</param>
+    /// <inheritdoc/>
     public GitHubUpdateService(
         Version? currentVersion = null,
         Uri? latestReleaseUri = null,
@@ -53,7 +50,7 @@ public sealed class GitHubUpdateService : IUpdateService
         _ownsHttpClient = httpMessageHandler is null;
         _httpClient = httpMessageHandler is not null
             ? new HttpClient(httpMessageHandler, disposeHandler: false)
-            : new HttpClient();
+            : new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }, disposeHandler: true);
 
         _httpClient.Timeout = TimeSpan.FromSeconds(30);
         _httpClient.DefaultRequestHeaders.UserAgent.Clear();
@@ -78,12 +75,12 @@ public sealed class GitHubUpdateService : IUpdateService
         using var document = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
 
         var root = document.RootElement;
-        if (root.TryGetProperty("draft", out var draftProp) && draftProp.GetBoolean())
+        if (root.TryGetProperty("draft", out var draftProp) && draftProp.ValueKind == JsonValueKind.True)
         {
             return new UpdateCheckResult(false, CurrentVersion, null);
         }
 
-        if (root.TryGetProperty("prerelease", out var preProp) && preProp.GetBoolean())
+        if (root.TryGetProperty("prerelease", out var preProp) && preProp.ValueKind == JsonValueKind.True)
         {
             return new UpdateCheckResult(false, CurrentVersion, null);
         }
@@ -110,6 +107,7 @@ public sealed class GitHubUpdateService : IUpdateService
         var expectedShaName = $"{expectedArchiveName}.sha256";
         Uri? archiveUri = null;
         Uri? shaUri = null;
+        long? archiveSize = null;
 
         if (root.TryGetProperty("assets", out var assetsProp) && assetsProp.ValueKind == JsonValueKind.Array)
         {
@@ -126,13 +124,25 @@ public sealed class GitHubUpdateService : IUpdateService
                 if (string.IsNullOrWhiteSpace(name) ||
                     string.IsNullOrWhiteSpace(downloadUrl) ||
                     !Uri.TryCreate(downloadUrl, UriKind.Absolute, out var assetUri) ||
-                    assetUri.Scheme != Uri.UriSchemeHttps)
+                    !IsTrustedAssetDownloadUri(assetUri))
                 {
                     continue;
                 }
 
                 if (string.Equals(name, expectedArchiveName, StringComparison.OrdinalIgnoreCase))
                 {
+                    if (asset.TryGetProperty("size", out var sizeProp) &&
+                        sizeProp.ValueKind == JsonValueKind.Number &&
+                        sizeProp.TryGetInt64(out var parsedSize))
+                    {
+                        if (parsedSize <= 0 || parsedSize > _maxArchiveBytes)
+                        {
+                            continue;
+                        }
+
+                        archiveSize = parsedSize;
+                    }
+
                     archiveUri = assetUri;
                 }
                 else if (string.Equals(name, expectedShaName, StringComparison.OrdinalIgnoreCase))
@@ -153,7 +163,8 @@ public sealed class GitHubUpdateService : IUpdateService
             archiveUri,
             shaUri,
             expectedArchiveName,
-            releaseNotesUri);
+            releaseNotesUri,
+            archiveSize);
 
         return new UpdateCheckResult(latestVersion > CurrentVersion, CurrentVersion, release);
     }
@@ -167,9 +178,14 @@ public sealed class GitHubUpdateService : IUpdateService
         ArgumentNullException.ThrowIfNull(release);
         ArgumentException.ThrowIfNullOrWhiteSpace(stagingRoot);
 
-        if (release.ArchiveUri.Scheme != Uri.UriSchemeHttps || release.Sha256Uri.Scheme != Uri.UriSchemeHttps)
+        if (!IsTrustedAssetDownloadUri(release.ArchiveUri) || !IsTrustedAssetDownloadUri(release.Sha256Uri))
         {
-            throw new InvalidDataException("Update download URLs must use HTTPS.");
+            throw new InvalidDataException("Update download URLs must use HTTPS on a trusted GitHub host.");
+        }
+
+        if (release.ExpectedSizeBytes is long expectedBytes && (expectedBytes <= 0 || expectedBytes > _maxArchiveBytes))
+        {
+            throw new InvalidDataException("Update archive size metadata is out of valid bounds.");
         }
 
         Directory.CreateDirectory(stagingRoot);
@@ -182,11 +198,15 @@ public sealed class GitHubUpdateService : IUpdateService
 
         try
         {
-            using (var response = await _httpClient
-                       .GetAsync(release.ArchiveUri, HttpCompletionOption.ResponseHeadersRead, ct)
-                       .ConfigureAwait(false))
+            using (var response = await GetWithValidatedRedirectsAsync(release.ArchiveUri, ct).ConfigureAwait(false))
             {
-                response.EnsureSuccessStatusCode();
+                var contentLength = response.Content.Headers.ContentLength;
+                if (contentLength > _maxArchiveBytes ||
+                    (release.ExpectedSizeBytes is long declared && contentLength.HasValue && contentLength.Value != declared))
+                {
+                    throw new InvalidDataException("Update download content length does not match expected asset size.");
+                }
+
                 await using var sourceStream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
                 await using var fileStream = new FileStream(
                     tempZipPath,
@@ -195,7 +215,13 @@ public sealed class GitHubUpdateService : IUpdateService
                     FileShare.None,
                     bufferSize: 81920,
                     useAsync: true);
-                await sourceStream.CopyToAsync(fileStream, ct).ConfigureAwait(false);
+                var maxAllowed = release.ExpectedSizeBytes ?? _maxArchiveBytes;
+                var downloadedBytes = await CopyWithLimitAsync(sourceStream, fileStream, maxAllowed, ct).ConfigureAwait(false);
+                if (release.ExpectedSizeBytes is long expectedExact && downloadedBytes != expectedExact)
+                {
+                    throw new InvalidDataException(
+                        $"Downloaded update size ({downloadedBytes} bytes) does not match expected size ({expectedExact} bytes).");
+                }
             }
 
             byte[] actualHash;
@@ -287,7 +313,7 @@ public sealed class GitHubUpdateService : IUpdateService
     }
 
     /// <summary>
-    /// Launches a non-elevated background PowerShell updater script that swaps staged files after exit and restarts the app.
+    /// Launches a non-elevated background PowerShell updater script that swaps staged files atomically with rollback and restarts the app.
     /// </summary>
     public static Process LaunchStagedUpdateInstaller(
         string stagedDirectory,
@@ -295,7 +321,8 @@ public sealed class GitHubUpdateService : IUpdateService
         int processId,
         string scriptDirectory,
         string executableName = "WindowsTools.App.exe",
-        bool relaunchAfterInstall = true)
+        bool relaunchAfterInstall = true,
+        string? logDirectory = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(stagedDirectory);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetDirectory);
@@ -303,8 +330,17 @@ public sealed class GitHubUpdateService : IUpdateService
         ArgumentException.ThrowIfNullOrWhiteSpace(executableName);
 
         Directory.CreateDirectory(scriptDirectory);
+        var resolvedLogDir = string.IsNullOrWhiteSpace(logDirectory)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WindowsTools", "logs")
+            : logDirectory;
         var scriptPath = Path.Combine(scriptDirectory, $"apply-update-{Guid.NewGuid():N}.ps1");
-        var scriptContent = BuildUpdateScript(stagedDirectory, targetDirectory, processId, executableName, relaunchAfterInstall);
+        var scriptContent = BuildUpdateScript(
+            stagedDirectory,
+            targetDirectory,
+            processId,
+            executableName,
+            relaunchAfterInstall,
+            resolvedLogDir);
         File.WriteAllText(scriptPath, scriptContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
 
         var psi = new ProcessStartInfo
@@ -325,11 +361,17 @@ public sealed class GitHubUpdateService : IUpdateService
         string targetDirectory,
         int processId,
         string executableName,
-        bool relaunchAfterInstall)
+        bool relaunchAfterInstall,
+        string logDirectory)
     {
         var stagedEscaped = EscapePowerShellSingleQuoted(Path.GetFullPath(stagedDirectory));
-        var targetEscaped = EscapePowerShellSingleQuoted(Path.GetFullPath(targetDirectory));
+        var targetClean = Path.GetFullPath(targetDirectory)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var targetEscaped = EscapePowerShellSingleQuoted(targetClean);
+        var targetNewEscaped = EscapePowerShellSingleQuoted($"{targetClean}.new");
+        var targetOldEscaped = EscapePowerShellSingleQuoted($"{targetClean}.old");
         var exeEscaped = EscapePowerShellSingleQuoted(executableName);
+        var logFileEscaped = EscapePowerShellSingleQuoted(Path.Combine(Path.GetFullPath(logDirectory), "updater.log"));
         var relaunchLine = relaunchAfterInstall
             ? "$exePath = Join-Path $target $exeName; if (Test-Path $exePath) { Start-Process -FilePath $exePath -WorkingDirectory $target }"
             : string.Empty;
@@ -339,15 +381,51 @@ public sealed class GitHubUpdateService : IUpdateService
             $"$pidToWait = {processId}",
             $"$staged = '{stagedEscaped}'",
             $"$target = '{targetEscaped}'",
+            $"$targetNew = '{targetNewEscaped}'",
+            $"$targetOld = '{targetOldEscaped}'",
             $"$exeName = '{exeEscaped}'",
+            $"$logFile = '{logFileEscaped}'",
+            "function Write-UpdateLog([string]$msg) {",
+            "    try {",
+            "        $dir = Split-Path -Parent $logFile",
+            "        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }",
+            "        \"$(Get-Date -Format 'o') $msg\" | Add-Content -Path $logFile -Encoding UTF8",
+            "    } catch {}",
+            "}",
             "for ($i = 0; $i -lt 120; $i++) {",
             "    if (-not (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue)) { break }",
             "    Start-Sleep -Milliseconds 250",
             "}",
+            "if (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue) {",
+            "    Write-UpdateLog \"ERROR: Target process $pidToWait did not exit within 30s; aborting swap.\"",
+            "    Remove-Item -Path $PSCommandPath -Force -ErrorAction SilentlyContinue",
+            "    exit 1",
+            "}",
             "Start-Sleep -Milliseconds 300",
-            "Copy-Item -Path (Join-Path $staged '*') -Destination $target -Recurse -Force",
+            "$swappedOld = $false",
+            "$swappedNew = $false",
+            "try {",
+            "    if (Test-Path $targetNew) { Remove-Item -Path $targetNew -Recurse -Force }",
+            "    if (Test-Path $targetOld) { Remove-Item -Path $targetOld -Recurse -Force }",
+            "    New-Item -ItemType Directory -Path $targetNew -Force | Out-Null",
+            "    Copy-Item -Path (Join-Path $staged '*') -Destination $targetNew -Recurse -Force",
+            "    if (-not (Test-Path (Join-Path $targetNew $exeName))) { throw \"Missing $exeName in staged update.\" }",
+            "    if (Test-Path $target) { Move-Item -Path $target -Destination $targetOld; $swappedOld = $true }",
+            "    Move-Item -Path $targetNew -Destination $target; $swappedNew = $true",
+            "    if (Test-Path $targetOld) { Remove-Item -Path $targetOld -Recurse -Force -ErrorAction SilentlyContinue }",
+            "    Remove-Item -Path $staged -Recurse -Force -ErrorAction SilentlyContinue",
+            "    Write-UpdateLog \"SUCCESS: Updated $target cleanly.\"",
             relaunchLine,
-            "Remove-Item -Path $staged -Recurse -Force -ErrorAction SilentlyContinue",
+            "} catch {",
+            "    $errMsg = $_.Exception.Message",
+            "    Write-UpdateLog \"ERROR: Update swap failed: $errMsg\"",
+            "    if (-not $swappedNew -and $swappedOld -and (Test-Path $targetOld) -and -not (Test-Path $target)) {",
+            "        try { Move-Item -Path $targetOld -Destination $target; Write-UpdateLog 'ROLLBACK: Restored previous installation.' } catch { Write-UpdateLog \"ERROR: Rollback failed: $($_.Exception.Message)\" }",
+            "    }",
+            "    if (Test-Path $targetNew) { Remove-Item -Path $targetNew -Recurse -Force -ErrorAction SilentlyContinue }",
+            "    Remove-Item -Path $PSCommandPath -Force -ErrorAction SilentlyContinue",
+            "    exit 1",
+            "}",
             "Remove-Item -Path $PSCommandPath -Force -ErrorAction SilentlyContinue"
         ]);
     }
@@ -415,12 +493,93 @@ public sealed class GitHubUpdateService : IUpdateService
 
     private async Task<string> DownloadStringAsync(Uri uri, CancellationToken ct)
     {
-        using var response = await _httpClient
-            .GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct)
-            .ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        using var response = await GetWithValidatedRedirectsAsync(uri, ct).ConfigureAwait(false);
+        var length = response.Content.Headers.ContentLength;
+        if (length > _maxChecksumBytes)
+        {
+            throw new InvalidDataException("SHA-256 checksum payload exceeds maximum allowed size.");
+        }
+
+        await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        using var buffer = new MemoryStream();
+        await CopyWithLimitAsync(stream, buffer, _maxChecksumBytes, ct).ConfigureAwait(false);
+        return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
     }
+
+    private async Task<HttpResponseMessage> GetWithValidatedRedirectsAsync(Uri uri, CancellationToken ct)
+    {
+        var currentUri = uri;
+        for (var hop = 0; hop <= _maxRedirects; hop++)
+        {
+            if (!IsTrustedRedirectUri(currentUri))
+            {
+                throw new InvalidDataException($"Untrusted update download host '{currentUri.Host}'.");
+            }
+
+            var response = await _httpClient
+                .GetAsync(currentUri, HttpCompletionOption.ResponseHeadersRead, ct)
+                .ConfigureAwait(false);
+
+            var status = (int)response.StatusCode;
+            if (status is >= 300 and < 400 && response.Headers.Location is { } location)
+            {
+                response.Dispose();
+                currentUri = location.IsAbsoluteUri ? location : new Uri(currentUri, location);
+                continue;
+            }
+
+            try
+            {
+                response.EnsureSuccessStatusCode();
+                return response;
+            }
+            catch
+            {
+                response.Dispose();
+                throw;
+            }
+        }
+
+        throw new InvalidDataException("Update download exceeded maximum redirect limit.");
+    }
+
+    private static async Task<long> CopyWithLimitAsync(
+        Stream source,
+        Stream destination,
+        long maxBytes,
+        CancellationToken ct)
+    {
+        var buffer = new byte[81920];
+        long total = 0;
+        while (true)
+        {
+            var read = await source.ReadAsync(buffer, ct).ConfigureAwait(false);
+            if (read == 0)
+            {
+                return total;
+            }
+
+            total += read;
+            if (total > maxBytes)
+            {
+                throw new InvalidDataException($"Update payload exceeds allowed size limit ({maxBytes} bytes).");
+            }
+
+            await destination.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+        }
+    }
+
+    internal static bool IsTrustedAssetDownloadUri(Uri uri) =>
+        uri.Scheme == Uri.UriSchemeHttps &&
+        (uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.EndsWith(".github.com", StringComparison.OrdinalIgnoreCase));
+
+    internal static bool IsTrustedRedirectUri(Uri uri) =>
+        uri.Scheme == Uri.UriSchemeHttps &&
+        (uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.EndsWith(".github.com", StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.Equals("githubusercontent.com", StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase));
 
     private static void ExtractValidatedArchive(string archivePath, string destinationDirectory)
     {

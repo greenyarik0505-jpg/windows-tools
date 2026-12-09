@@ -75,7 +75,6 @@
   <data name="Settings_Autostart_Error" xml:space="preserve">
     <value>Не вдалося змінити автозапуск. Подробиці — в журналі.</value>
   </data>
-<<<<<<< HEAD
   <data name="Settings_Modules_Title" xml:space="preserve">
     <value>Модулі</value>
   </data>

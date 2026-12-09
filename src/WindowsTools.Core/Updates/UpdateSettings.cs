@@ -1,9 +1,11 @@
+using WindowsTools.Core.Settings;
+
 namespace WindowsTools.Core.Updates;
 
 /// <summary>
 /// Persisted update check preferences stored under the <c>updates</c> settings section.
 /// </summary>
-public sealed class UpdateSettings
+public sealed class UpdateSettings : IVersionedSettings
 {
     /// <summary>
     /// Gets or sets the schema version of the settings payload.

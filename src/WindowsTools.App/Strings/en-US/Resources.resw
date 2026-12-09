@@ -75,7 +75,6 @@
   <data name="Settings_Autostart_Error" xml:space="preserve">
     <value>Couldn't change the startup setting. Details are in the log.</value>
   </data>
-<<<<<<< HEAD
   <data name="Settings_Modules_Title" xml:space="preserve">
     <value>Modules</value>
   </data>

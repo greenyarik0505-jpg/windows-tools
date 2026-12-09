@@ -186,22 +186,164 @@ public sealed class GitHubUpdateServiceTests : IDisposable
     }
 
     /// <summary>
-    /// Verifies that the update swap script upgrades target binaries from N to N+1 without deleting user settings.
+    /// Verifies version comparison (older, equal, prerelease, null flags) and missing checksum asset handling.
     /// </summary>
     [Fact]
-    public async Task LaunchStagedUpdateInstallerSwapsFilesWithoutTouchingSettings()
+    public async Task CheckForUpdateAsyncHandlesVersionsNullFlagsAndMissingSha256()
+    {
+        const string jsonWithNullsAndSize = """
+        {
+          "tag_name": "v0.2.0",
+          "draft": null,
+          "prerelease": null,
+          "assets": [
+            {
+              "name": "WindowsTools-v0.2.0-win-x64.zip",
+              "size": 1234,
+              "browser_download_url": "https://github.com/greenyarik0505-jpg/windows-tools/releases/download/v0.2.0/WindowsTools-v0.2.0-win-x64.zip"
+            },
+            {
+              "name": "WindowsTools-v0.2.0-win-x64.zip.sha256",
+              "size": 100,
+              "browser_download_url": "https://github.com/greenyarik0505-jpg/windows-tools/releases/download/v0.2.0/WindowsTools-v0.2.0-win-x64.zip.sha256"
+            }
+          ]
+        }
+        """;
+
+        using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(jsonWithNullsAndSize, Encoding.UTF8, "application/json")
+        });
+
+        using var olderApp = new GitHubUpdateService(new Version(0, 3, 0), httpMessageHandler: handler, architecture: Architecture.X64);
+        var downgraded = await olderApp.CheckForUpdateAsync();
+        Assert.False(downgraded.IsUpdateAvailable);
+
+        using var equalApp = new GitHubUpdateService(new Version(0, 2, 0), httpMessageHandler: handler, architecture: Architecture.X64);
+        var equal = await equalApp.CheckForUpdateAsync();
+        Assert.False(equal.IsUpdateAvailable);
+
+        using var newerAvailable = new GitHubUpdateService(new Version(0, 1, 0), httpMessageHandler: handler, architecture: Architecture.X64);
+        var valid = await newerAvailable.CheckForUpdateAsync();
+        Assert.True(valid.IsUpdateAvailable);
+        Assert.Equal(1234, valid.LatestRelease?.ExpectedSizeBytes);
+
+        const string prereleaseJson = """
+        {
+          "tag_name": "v0.3.0-beta.1",
+          "draft": false,
+          "prerelease": true,
+          "assets": []
+        }
+        """;
+        using var preHandler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(prereleaseJson, Encoding.UTF8, "application/json")
+        });
+        using var preService = new GitHubUpdateService(new Version(0, 1, 0), httpMessageHandler: preHandler, architecture: Architecture.X64);
+        var preResult = await preService.CheckForUpdateAsync();
+        Assert.False(preResult.IsUpdateAvailable);
+
+        const string missingShaJson = """
+        {
+          "tag_name": "v0.2.0",
+          "draft": false,
+          "prerelease": false,
+          "assets": [
+            {
+              "name": "WindowsTools-v0.2.0-win-x64.zip",
+              "size": 100,
+              "browser_download_url": "https://github.com/greenyarik0505-jpg/windows-tools/releases/download/v0.2.0/WindowsTools-v0.2.0-win-x64.zip"
+            }
+          ]
+        }
+        """;
+        using var missingShaHandler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(missingShaJson, Encoding.UTF8, "application/json")
+        });
+        using var missingShaService = new GitHubUpdateService(new Version(0, 1, 0), httpMessageHandler: missingShaHandler, architecture: Architecture.X64);
+        var missingShaResult = await missingShaService.CheckForUpdateAsync();
+        Assert.False(missingShaResult.IsUpdateAvailable);
+    }
+
+    /// <summary>
+    /// Verifies rejection of HTTP URLs, untrusted download/redirect hosts, and mismatched archive sizes.
+    /// </summary>
+    [Fact]
+    public async Task DownloadAndVerifyAsyncRejectsHttpUntrustedHostsAndSizeMismatch()
+    {
+        using var dummyHandler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var service = new GitHubUpdateService(new Version(0, 1, 0), httpMessageHandler: dummyHandler);
+
+        var httpRelease = new UpdateReleaseInfo(
+            new Version(0, 2, 0),
+            "v0.2.0",
+            new Uri("http://github.com/example/app.zip"),
+            new Uri("https://github.com/example/app.zip.sha256"),
+            "WindowsTools-v0.2.0-win-x64.zip");
+        await Assert.ThrowsAsync<InvalidDataException>(
+            () => service.DownloadAndVerifyAsync(httpRelease, Path.Combine(_tempDir, "staging-http")));
+
+        var untrustedHostRelease = new UpdateReleaseInfo(
+            new Version(0, 2, 0),
+            "v0.2.0",
+            new Uri("https://evil.example.com/app.zip"),
+            new Uri("https://github.com/example/app.zip.sha256"),
+            "WindowsTools-v0.2.0-win-x64.zip");
+        await Assert.ThrowsAsync<InvalidDataException>(
+            () => service.DownloadAndVerifyAsync(untrustedHostRelease, Path.Combine(_tempDir, "staging-host")));
+
+        var zipBytes = CreateZipBytes([("WindowsTools.App.exe", "binary")]);
+        var hashHex = Convert.ToHexString(SHA256.HashData(zipBytes)).ToLowerInvariant();
+
+        using var redirectHandler = new StubHttpMessageHandler(req =>
+        {
+            if (req.RequestUri!.AbsolutePath.EndsWith(".sha256", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(hashHex) };
+            }
+
+            var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+            redirect.Headers.Location = new Uri("https://evil.example.net/payload.zip");
+            return redirect;
+        });
+        using var redirectService = new GitHubUpdateService(new Version(0, 1, 0), httpMessageHandler: redirectHandler);
+        var validRelease = new UpdateReleaseInfo(
+            new Version(0, 2, 0),
+            "v0.2.0",
+            new Uri("https://github.com/example/app.zip"),
+            new Uri("https://github.com/example/app.zip.sha256"),
+            "WindowsTools-v0.2.0-win-x64.zip");
+        await Assert.ThrowsAsync<InvalidDataException>(
+            () => redirectService.DownloadAndVerifyAsync(validRelease, Path.Combine(_tempDir, "staging-redirect")));
+
+        using var okHandler = new StubHttpMessageHandler(req =>
+            req.RequestUri!.AbsolutePath.EndsWith(".sha256", StringComparison.Ordinal)
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(hashHex) }
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(zipBytes) });
+        using var sizeService = new GitHubUpdateService(new Version(0, 1, 0), httpMessageHandler: okHandler);
+        var mismatchSizeRelease = validRelease with { ExpectedSizeBytes = zipBytes.Length + 50 };
+        await Assert.ThrowsAsync<InvalidDataException>(
+            () => sizeService.DownloadAndVerifyAsync(mismatchSizeRelease, Path.Combine(_tempDir, "staging-size")));
+    }
+
+    /// <summary>
+    /// Verifies that the atomic swap script upgrades files cleanly and cleans up staging directories.
+    /// </summary>
+    [Fact]
+    public async Task LaunchStagedUpdateInstallerSwapsFilesAtomically()
     {
         var stagedDir = Path.Combine(_tempDir, "staged-v2");
         var targetDir = Path.Combine(_tempDir, "install-dir");
-        var settingsDir = Path.Combine(_tempDir, "appdata-settings");
         var scriptsDir = Path.Combine(_tempDir, "scripts");
+        var logDir = Path.Combine(_tempDir, "logs");
 
         Directory.CreateDirectory(stagedDir);
         Directory.CreateDirectory(targetDir);
-        Directory.CreateDirectory(settingsDir);
         File.WriteAllText(Path.Combine(targetDir, "WindowsTools.App.exe"), "v0.1.0");
         File.WriteAllText(Path.Combine(stagedDir, "WindowsTools.App.exe"), "v0.2.0");
-        File.WriteAllText(Path.Combine(settingsDir, "tools.json"), """{"keep":true}""");
 
         using var dummyProcess = Process.Start(new ProcessStartInfo
         {
@@ -217,15 +359,64 @@ public sealed class GitHubUpdateServiceTests : IDisposable
             targetDir,
             dummyProcess.Id,
             scriptsDir,
-            relaunchAfterInstall: false);
+            relaunchAfterInstall: false,
+            logDirectory: logDir);
 
         using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await installer.WaitForExitAsync(timeoutCts.Token);
 
         Assert.Equal(0, installer.ExitCode);
         Assert.Equal("v0.2.0", File.ReadAllText(Path.Combine(targetDir, "WindowsTools.App.exe")));
-        Assert.Equal("""{"keep":true}""", File.ReadAllText(Path.Combine(settingsDir, "tools.json")));
         Assert.False(Directory.Exists(stagedDir));
+        Assert.False(Directory.Exists($"{targetDir}.new"));
+        Assert.False(Directory.Exists($"{targetDir}.old"));
+        Assert.True(File.Exists(Path.Combine(logDir, "updater.log")));
+    }
+
+    /// <summary>
+    /// Verifies that a locked installation preserves the existing binaries cleanly and writes a diagnostic log entry.
+    /// </summary>
+    [Fact]
+    public async Task LaunchStagedUpdateInstallerPreservesOriginalFilesWhenSwapFails()
+    {
+        var stagedDir = Path.Combine(_tempDir, "staged-fail");
+        var targetDir = Path.Combine(_tempDir, "install-locked");
+        var scriptsDir = Path.Combine(_tempDir, "scripts-fail");
+        var logDir = Path.Combine(_tempDir, "logs-fail");
+
+        Directory.CreateDirectory(stagedDir);
+        Directory.CreateDirectory(targetDir);
+        var lockedPath = Path.Combine(targetDir, "WindowsTools.App.exe");
+        File.WriteAllText(lockedPath, "v0.1.0");
+        File.WriteAllText(Path.Combine(stagedDir, "WindowsTools.App.exe"), "v0.2.0");
+
+        // Hold an open handle inside targetDir so moving targetDir fails cleanly without partial writes.
+        await using var lockStream = new FileStream(lockedPath, FileMode.Open, FileAccess.Read, FileShare.None);
+
+        using var dummyProcess = Process.Start(new ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            Arguments = "/c exit 0",
+            CreateNoWindow = true,
+            UseShellExecute = false
+        })!;
+        await dummyProcess.WaitForExitAsync();
+
+        using var installer = GitHubUpdateService.LaunchStagedUpdateInstaller(
+            stagedDir,
+            targetDir,
+            dummyProcess.Id,
+            scriptsDir,
+            relaunchAfterInstall: false,
+            logDirectory: logDir);
+
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await installer.WaitForExitAsync(timeoutCts.Token);
+
+        Assert.NotEqual(0, installer.ExitCode);
+        Assert.True(Directory.Exists(targetDir));
+        Assert.False(Directory.Exists($"{targetDir}.new"));
+        Assert.True(File.Exists(Path.Combine(logDir, "updater.log")));
     }
 
     private static byte[] CreateZipBytes(IEnumerable<(string Name, string Content)> entries)

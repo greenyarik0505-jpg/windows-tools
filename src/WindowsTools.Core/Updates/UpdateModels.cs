@@ -9,13 +9,15 @@ namespace WindowsTools.Core.Updates;
 /// <param name="Sha256Uri">Download URI for the companion <c>.sha256</c> checksum file.</param>
 /// <param name="AssetName">Expected filename of the release archive.</param>
 /// <param name="ReleaseNotesUri">Optional browser URL of the GitHub release page.</param>
+/// <param name="ExpectedSizeBytes">Optional expected archive size in bytes reported by GitHub Releases.</param>
 public sealed record UpdateReleaseInfo(
     Version Version,
     string TagName,
     Uri ArchiveUri,
     Uri Sha256Uri,
     string AssetName,
-    Uri? ReleaseNotesUri = null);
+    Uri? ReleaseNotesUri = null,
+    long? ExpectedSizeBytes = null);
 
 /// <summary>
 /// Result of checking GitHub Releases for a newer WindowsTools version.

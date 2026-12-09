@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using WindowsTools.App.Services;
-using WindowsTools.Core.Updates;
 
 namespace WindowsTools.App.Settings;
 
