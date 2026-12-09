@@ -111,6 +111,17 @@ public interface IActivityHub
     void Update(ActivityDescriptor activity);
 
     /// <summary>
+    /// Updates an activity only while it is still published, matched by module and activity identifiers.
+    /// </summary>
+    /// <remarks>
+    /// Use this from background callbacks that can race with removal (timer ticks, media events):
+    /// unlike <see cref="Update"/>, it never re-adds an activity that was already removed.
+    /// </remarks>
+    /// <param name="activity">Updated activity descriptor.</param>
+    /// <returns><c>true</c> when the activity existed and was updated; otherwise <c>false</c>.</returns>
+    bool TryUpdate(ActivityDescriptor activity);
+
+    /// <summary>
     /// Removes activities matching <paramref name="activityId"/> if present.
     /// </summary>
     /// <param name="activityId">Activity identifier.</param>
