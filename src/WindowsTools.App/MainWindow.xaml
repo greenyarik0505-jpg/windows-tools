@@ -2,20 +2,44 @@
 <Window
   x:Class="WindowsTools.App.MainWindow"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <Grid Padding="24" RowSpacing="12">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-    </Grid.RowDefinitions>
-    <TextBlock
-      x:Name="HeaderText"
-      Grid.Row="0"
-      Style="{StaticResource TitleTextBlockStyle}" />
-    <TextBlock
-      x:Name="BodyText"
-      Grid.Row="1"
-      Opacity="0.8"
-      TextWrapping="Wrap" />
-  </Grid>
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:settings="using:WindowsTools.App.Settings">
+  <NavigationView
+    x:Name="Navigation"
+    IsBackButtonVisible="Collapsed"
+    IsSettingsVisible="False"
+    IsPaneToggleButtonVisible="False"
+    OpenPaneLength="220"
+    PaneDisplayMode="Left"
+    SelectionChanged="OnNavigationSelectionChanged">
+    <NavigationView.MenuItems>
+      <NavigationViewItem x:Name="GeneralNavItem" Tag="General">
+        <NavigationViewItem.Icon>
+          <FontIcon Glyph="&#xE713;" />
+        </NavigationViewItem.Icon>
+      </NavigationViewItem>
+      <NavigationViewItem x:Name="ModulesNavItem" Tag="Modules">
+        <NavigationViewItem.Icon>
+          <FontIcon Glyph="&#xEA86;" />
+        </NavigationViewItem.Icon>
+      </NavigationViewItem>
+      <NavigationViewItem x:Name="AboutNavItem" Tag="About">
+        <NavigationViewItem.Icon>
+          <FontIcon Glyph="&#xE946;" />
+        </NavigationViewItem.Icon>
+      </NavigationViewItem>
+    </NavigationView.MenuItems>
+
+    <ScrollViewer x:Name="PageScroller" Padding="{StaticResource PageContentPadding}">
+      <!-- One star column capped at 760 px: pages fill narrow windows and stay left-aligned on wide ones. -->
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" MaxWidth="760" />
+        </Grid.ColumnDefinitions>
+        <settings:GeneralSettingsView x:Name="GeneralView" />
+        <settings:ModulesSettingsView x:Name="ModulesView" Visibility="Collapsed" />
+        <settings:AboutSettingsView x:Name="AboutView" Visibility="Collapsed" />
+      </Grid>
+    </ScrollViewer>
+  </NavigationView>
 </Window>

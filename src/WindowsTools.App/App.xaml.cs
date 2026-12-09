@@ -1,10 +1,18 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using WindowsTools.App.Services;
 using WindowsTools.Core;
+using WindowsTools.Core.Activities;
+using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
+using WindowsTools.Core.Startup;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
+using WindowsTools.Modules.Agents;
+using WindowsTools.Modules.Island;
+using WindowsTools.Modules.Tools;
 using WinRT.Interop;
 
 namespace WindowsTools.App;
@@ -29,9 +37,33 @@ public partial class App : Application, IDisposable
     {
         InitializeComponent();
 
+        var uiDispatcher = DispatcherQueue.GetForCurrentThread();
         var collection = new ServiceCollection();
-        collection.AddWindowsToolsCore(CreateModules());
+        var modules = CreateModules();
+        collection.AddWindowsToolsCore(modules);
+        collection.AddSingleton<ThemeService>();
+        collection.AddSingleton<IAutostartStore, RegistryAutostartStore>();
+        collection.AddSingleton<IAutostartService>(sp =>
+            new AutostartService(
+                sp.GetRequiredService<IAutostartStore>(),
+                Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "WindowsTools.App.exe"),
+                sp.GetRequiredService<ILogger<AutostartService>>()));
+        collection.AddSingleton<IModule>(sp =>
+            new IslandModule(
+                sp.GetRequiredService<IActivityHub>(),
+                uiDispatcher,
+                sp.GetService<ILogger<IslandOverlayWindow>>(),
+                sp.GetService<ILocalizationService>()));
+        collection.AddSingleton<IModule>(sp =>
+            new AgentsModule(
+                sp.GetRequiredService<IActivityHub>(),
+                sp.GetRequiredService<ILoggerFactory>()));
         _services = collection.BuildServiceProvider();
+
+        foreach (var module in modules.OfType<ToolsModule>())
+        {
+            module.AttachServices(_services);
+        }
     }
 
     /// <inheritdoc />
@@ -40,7 +72,12 @@ public partial class App : Application, IDisposable
         _singleInstanceGuard = SingleInstanceGuard.Acquire();
         if (!_singleInstanceGuard.IsPrimaryInstance)
         {
-            SingleInstanceGuard.NotifyPrimaryInstance();
+            // A sign-in launch while the app already runs must stay silent instead of popping the flyout.
+            if (!AutostartCommand.IsAutostartLaunch(Environment.GetCommandLineArgs()))
+            {
+                SingleInstanceGuard.NotifyPrimaryInstance();
+            }
+
             _singleInstanceGuard.Dispose();
             _singleInstanceGuard = null;
             await _services.DisposeAsync();
@@ -51,13 +88,22 @@ public partial class App : Application, IDisposable
         var logger = _services.GetRequiredService<ILogger<App>>();
         LogAppLaunching(logger);
 
+        var localizationService = _services.GetRequiredService<ILocalizationService>();
+        AppStrings.Configure(localizationService);
+        await localizationService.InitializeAsync();
+
+        var themeService = _services.GetRequiredService<ThemeService>();
+        await themeService.InitializeAsync();
+
+        _services.GetRequiredService<IAutostartService>().RepairIfMoved();
+
         var moduleManager = _services.GetRequiredService<IModuleManager>();
         await moduleManager.InitializeAsync();
 
         var trayHost = _services.GetRequiredService<ITrayHost>();
         trayHost.SettingsRequested += OnSettingsRequested;
 
-        _trayFlyoutWindow = new TrayFlyoutWindow(trayHost);
+        _trayFlyoutWindow = new TrayFlyoutWindow(trayHost, localizationService, themeService);
         _trayIconHost = new TrayIconHost(
             AppStrings.Get("TrayTooltip", "WindowsTools"),
             AppStrings.Get("TrayMenu_Settings", "Settings"),
@@ -67,9 +113,22 @@ public partial class App : Application, IDisposable
         _trayIconHost.SecondInstanceActivated += OnSecondInstanceActivated;
         _trayIconHost.SettingsClicked += OnTraySettingsClicked;
         _trayIconHost.ExitClicked += OnTrayExitClicked;
+        localizationService.LanguageChanged += OnLanguageChanged;
     }
 
-    private static IReadOnlyList<IModule> CreateModules() => [];
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        _trayFlyoutWindow?.DispatcherQueue.TryEnqueue(() =>
+        {
+            _trayIconHost?.UpdateLabels(
+                AppStrings.Get("TrayTooltip", "WindowsTools"),
+                AppStrings.Get("TrayMenu_Settings", "Settings"),
+                AppStrings.Get("TrayMenu_Exit", "Exit"));
+        });
+    }
+
+    private static IReadOnlyList<IModule> CreateModules() =>
+        (IModule[])[new ToolsModule()];
 
     private void OnTrayPrimaryClicked(object? sender, (int X, int Y) anchor)
     {
@@ -106,7 +165,12 @@ public partial class App : Application, IDisposable
     {
         if (_settingsWindow is null)
         {
-            _settingsWindow = new MainWindow();
+            _settingsWindow = new MainWindow(
+                _services.GetRequiredService<ILocalizationService>(),
+                _services.GetRequiredService<ThemeService>(),
+                _services.GetRequiredService<IAutostartService>(),
+                _services.GetRequiredService<IModuleManager>(),
+                _services.GetRequiredService<ILogger<MainWindow>>());
             _settingsWindow.Closed += OnSettingsWindowClosed;
         }
 
@@ -143,6 +207,12 @@ public partial class App : Application, IDisposable
         if (trayHost is not null)
         {
             trayHost.SettingsRequested -= OnSettingsRequested;
+        }
+
+        var localizationService = _services.GetService<ILocalizationService>();
+        if (localizationService is not null)
+        {
+            localizationService.LanguageChanged -= OnLanguageChanged;
         }
 
         try

@@ -33,7 +33,97 @@
   <data name="SettingsPlaceholder_Title" xml:space="preserve">
     <value>Налаштування WindowsTools</value>
   </data>
-  <data name="SettingsPlaceholder_Body" xml:space="preserve">
-    <value>Налаштування модулів з'являться тут.</value>
+  <data name="Settings_General_Title" xml:space="preserve">
+    <value>Загальні</value>
+  </data>
+  <data name="Settings_Language_Label" xml:space="preserve">
+    <value>Мова</value>
+  </data>
+  <data name="Settings_Language_System" xml:space="preserve">
+    <value>Системна</value>
+  </data>
+  <data name="Settings_Language_Ukrainian" xml:space="preserve">
+    <value>Українська</value>
+  </data>
+  <data name="Settings_Language_English" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Settings_Theme_Label" xml:space="preserve">
+    <value>Тема</value>
+  </data>
+  <data name="Settings_Theme_System" xml:space="preserve">
+    <value>Системна</value>
+  </data>
+  <data name="Settings_Theme_Light" xml:space="preserve">
+    <value>Світла</value>
+  </data>
+  <data name="Settings_Theme_Dark" xml:space="preserve">
+    <value>Темна</value>
+  </data>
+  <data name="Settings_Autostart_Label" xml:space="preserve">
+    <value>Запускати разом із Windows</value>
+  </data>
+  <data name="Settings_Toggle_On" xml:space="preserve">
+    <value>Увімкнено</value>
+  </data>
+  <data name="Settings_Toggle_Off" xml:space="preserve">
+    <value>Вимкнено</value>
+  </data>
+  <data name="Settings_Autostart_DisabledBySystem" xml:space="preserve">
+    <value>Вимкнено в Диспетчері завдань › Автозавантаження. Увімкніть тут, щоб дозволити знову.</value>
+  </data>
+  <data name="Settings_Autostart_Error" xml:space="preserve">
+    <value>Не вдалося змінити автозапуск. Подробиці — в журналі.</value>
+  </data>
+  <data name="Settings_Modules_Title" xml:space="preserve">
+    <value>Модулі</value>
+  </data>
+  <data name="Settings_Modules_Intro" xml:space="preserve">
+    <value>Вимкніть те, чим не користуєтеся. Вимкнений модуль не займає ні пам'яті, ні процесора.</value>
+  </data>
+  <data name="Settings_Modules_Empty" xml:space="preserve">
+    <value>Модулів немає.</value>
+  </data>
+  <data name="Settings_Modules_Experimental" xml:space="preserve">
+    <value>Експериментальний</value>
+  </data>
+  <data name="Settings_Modules_RequiresAdmin" xml:space="preserve">
+    <value>Потрібні права адміністратора</value>
+  </data>
+  <data name="Settings_Modules_ModuleSettings" xml:space="preserve">
+    <value>Налаштування модуля</value>
+  </data>
+  <data name="Settings_Modules_SettingsFailed" xml:space="preserve">
+    <value>Не вдалося показати налаштування цього модуля. Подробиці — в журналі.</value>
+  </data>
+  <data name="Settings_Modules_StartFailed" xml:space="preserve">
+    <value>Не вдалося увімкнути модуль. Подробиці — в журналі.</value>
+  </data>
+  <data name="Settings_About_Title" xml:space="preserve">
+    <value>Про застосунок</value>
+  </data>
+  <data name="Settings_About_Version" xml:space="preserve">
+    <value>Версія {0}</value>
+  </data>
+  <data name="Settings_About_Description" xml:space="preserve">
+    <value>Безкоштовний набір інструментів для Windows 11 з відкритим кодом, що живе в треї.</value>
+  </data>
+  <data name="Settings_About_License" xml:space="preserve">
+    <value>Ліцензія MIT. Без телеметрії: нічого нікуди не надсилається без вашого запиту.</value>
+  </data>
+  <data name="Settings_About_Repository" xml:space="preserve">
+    <value>Код на GitHub</value>
+  </data>
+  <data name="Settings_About_ReportIssue" xml:space="preserve">
+    <value>Повідомити про проблему</value>
+  </data>
+  <data name="Settings_About_Troubleshooting" xml:space="preserve">
+    <value>Якщо щось не так</value>
+  </data>
+  <data name="Settings_About_OpenLogs" xml:space="preserve">
+    <value>Відкрити теку журналів</value>
+  </data>
+  <data name="Settings_About_OpenSettings" xml:space="preserve">
+    <value>Відкрити теку налаштувань</value>
   </data>
 </root>
