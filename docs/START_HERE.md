@@ -2,6 +2,9 @@
 
 Коротка інструкція, як узяти задачу й довести її до кінця. Якщо щось незрозуміло — питай у чаті команди.
 
+> 🤖 **Працюєш з AI-агентом (Claude Code, Codex, Cursor, Copilot)?** Спершу прочитай [STEP_BY_STEP.md](STEP_BY_STEP.md).
+> Там покроково описано, як давати агенту задачу і як **очима** перевіряти, що він зробив.
+
 ## 1. Знайди свою задачу
 
 Відкрий [список своїх задач](https://github.com/greenyarik0505-jpg/windows-tools/issues/assigned/@me).
@@ -31,13 +34,11 @@ dotnet build -c Debug -p:Platform=x64
    git switch -c feat/audio-issue-49
    ```
 2. Подивись [MODULE_GUIDE.md](MODULE_GUIDE.md): там на прикладі keep-awake показано, як влаштований модуль.
-3. Зроби найпростішу версію, яка працює. Запусти програму (F5 у Visual Studio) і **натисни все руками**.
+3. Зроби найпростішу версію, яка працює. Запусти програму (`.\scripts\run.ps1` або F5 у Visual Studio) і **натисни все руками**.
 4. Допиши тест на логіку.
-5. Перевір:
+5. Перевір одною командою (збірка, тести, формат і «червоні прапорці» в змінах):
    ```powershell
-   dotnet build -c Release -p:Platform=x64
-   dotnet test -c Release -p:Platform=x64
-   dotnet format --verify-no-changes
+   .\scripts\check.ps1
    ```
 
 ## 4. Відкрий PR
