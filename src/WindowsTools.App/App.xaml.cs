@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using WindowsTools.App.Services;
 using WindowsTools.Core;
 using WindowsTools.Core.Activities;
+using WindowsTools.Core.Hotkeys;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Startup;
@@ -40,6 +41,10 @@ public partial class App : Application, IDisposable
         var uiDispatcher = DispatcherQueue.GetForCurrentThread();
         var collection = new ServiceCollection();
         var modules = CreateModules();
+
+        // Backends first: the container disposes services in reverse order, so hotkeys
+        // are released before the Win32 backend that owns their thread.
+        collection.AddSingleton<IHotkeyBackend, GlobalHotkeyBackend>();
         collection.AddWindowsToolsCore(modules);
         collection.AddSingleton<ThemeService>();
         collection.AddSingleton<IAutostartStore, RegistryAutostartStore>();

@@ -2,6 +2,7 @@ AppendMenuW
 BI_COMPRESSION
 CallNextHookEx
 CloseHandle
+CREATESTRUCTW
 CreateBitmap
 CreateDIBSection
 CreateIconIndirect
@@ -32,11 +33,13 @@ GetSystemMetricsForDpi
 GetWindowLongPtrW
 GetWindowRect
 HOT_KEY_MODIFIERS
+HWND_MESSAGE
 IsZoomed
 MonitorFromPoint
 MonitorFromWindow
 NIN_SELECT
 PostMessageW
+PostQuitMessage
 QUERY_USER_NOTIFICATION_STATE
 RegisterClassExW
 RegisterHotKey
@@ -68,9 +71,13 @@ WINDOW_STYLE
 WINDOWPOS
 WINDOWS_HOOK_ID
 WM_APP
+WM_CLOSE
 WM_CONTEXTMENU
+WM_DESTROY
 WM_DPICHANGED
+WM_HOTKEY
 WM_LBUTTONUP
+WM_NCCREATE
 WM_NCDESTROY
 WM_NULL
 WM_RBUTTONUP
