@@ -14,6 +14,7 @@ using WindowsTools.Core.Updates;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Agents;
 using WindowsTools.Modules.Island;
+using WindowsTools.Modules.Monitor;
 using WindowsTools.Modules.Tools;
 using WinRT.Interop;
 
@@ -89,9 +90,16 @@ public partial class App : Application, IDisposable
                 sp.GetRequiredService<ILoggerFactory>()));
         _services = collection.BuildServiceProvider();
 
-        foreach (var module in modules.OfType<ToolsModule>())
+        foreach (var module in modules)
         {
-            module.AttachServices(_services);
+            if (module is ToolsModule toolsModule)
+            {
+                toolsModule.AttachServices(_services);
+            }
+            else if (module is MonitorModule monitorModule)
+            {
+                monitorModule.AttachServices(_services);
+            }
         }
     }
 
@@ -160,7 +168,7 @@ public partial class App : Application, IDisposable
     }
 
     private static IReadOnlyList<IModule> CreateModules() =>
-        (IModule[])[new ToolsModule()];
+        (IModule[])[new ToolsModule(), new MonitorModule()];
 
     private void OnTrayPrimaryClicked(object? sender, (int X, int Y) anchor)
     {

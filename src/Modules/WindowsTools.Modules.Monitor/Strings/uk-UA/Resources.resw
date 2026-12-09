@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Module_Name" xml:space="preserve">
+    <value>Системний монітор</value>
+  </data>
+  <data name="Module_Description" xml:space="preserve">
+    <value>Монітор стану живлення, батареї та режиму енергоспоживання.</value>
+  </data>
+  <data name="Power_SectionTitle" xml:space="preserve">
+    <value>Живлення й батарея</value>
+  </data>
+  <data name="Power_State_Charging" xml:space="preserve">
+    <value>Заряджається</value>
+  </data>
+  <data name="Power_State_PluggedIn" xml:space="preserve">
+    <value>Від мережі</value>
+  </data>
+  <data name="Power_State_OnBattery" xml:space="preserve">
+    <value>Від батареї</value>
+  </data>
+  <data name="Power_TimeRemainingLabel" xml:space="preserve">
+    <value>Залишилось часу</value>
+  </data>
+  <data name="Power_TimeToFullLabel" xml:space="preserve">
+    <value>До повного заряду</value>
+  </data>
+  <data name="Power_RateLabel" xml:space="preserve">
+    <value>Потужність</value>
+  </data>
+  <data name="Power_HealthLabel" xml:space="preserve">
+    <value>Стан батареї</value>
+  </data>
+  <data name="Power_ModeLabel" xml:space="preserve">
+    <value>Режим живлення</value>
+  </data>
+  <data name="Power_Mode_Standard" xml:space="preserve">
+    <value>Збалансований</value>
+  </data>
+  <data name="Power_Mode_EnergySaver" xml:space="preserve">
+    <value>Енергозбереження</value>
+  </data>
+  <data name="Power_EnergySaverActive" xml:space="preserve">
+    <value>Увімкнено енергозбереження</value>
+  </data>
+  <data name="Power_RefreshTooltip" xml:space="preserve">
+    <value>Оновити стан живлення</value>
+  </data>
+  <data name="Power_UnknownValue" xml:space="preserve">
+    <value>—</value>
+  </data>
+  <data name="Power_DurationHoursMinutesFormat" xml:space="preserve">
+    <value>{0} год {1} хв</value>
+  </data>
+  <data name="Power_DurationMinutesFormat" xml:space="preserve">
+    <value>{0} хв</value>
+  </data>
+  <data name="Power_WattsFormat" xml:space="preserve">
+    <value>{0:+0.0;-0.0;0.0} Вт</value>
+  </data>
+  <data name="Power_HealthWearFormat" xml:space="preserve">
+    <value>{0:0.#}% (знос {1:0.#}%)</value>
+  </data>
+</root>
