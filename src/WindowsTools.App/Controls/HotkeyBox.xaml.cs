@@ -33,6 +33,8 @@ public sealed partial class HotkeyBox : UserControl
     public HotkeyBox()
     {
         InitializeComponent();
+        ShortcutTextBox.PlaceholderText = AppStrings.Get("HotkeyBox_Placeholder", "Press shortcut...");
+        ClearButton.Content = AppStrings.Get("HotkeyBox_Clear", "Clear");
         UpdateDisplay();
     }
 

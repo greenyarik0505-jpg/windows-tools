@@ -5,20 +5,35 @@ namespace WindowsTools.Modules.Snap;
 /// </summary>
 public enum SnapPreset
 {
+    /// <summary>Left half of the work area.</summary>
     LeftHalf,
+    /// <summary>Right half of the work area.</summary>
     RightHalf,
+    /// <summary>Top half of the work area.</summary>
     TopHalf,
+    /// <summary>Bottom half of the work area.</summary>
     BottomHalf,
+    /// <summary>Left third of the work area.</summary>
     LeftThird,
+    /// <summary>Center third of the work area.</summary>
     CenterThird,
+    /// <summary>Right third of the work area.</summary>
     RightThird,
+    /// <summary>Left two thirds of the work area.</summary>
     LeftTwoThirds,
+    /// <summary>Right two thirds of the work area.</summary>
     RightTwoThirds,
+    /// <summary>Top left quarter of the work area.</summary>
     TopLeftQuarter,
+    /// <summary>Top right quarter of the work area.</summary>
     TopRightQuarter,
+    /// <summary>Bottom left quarter of the work area.</summary>
     BottomLeftQuarter,
+    /// <summary>Bottom right quarter of the work area.</summary>
     BottomRightQuarter,
+    /// <summary>Centered window covering part of the work area.</summary>
     Center,
+    /// <summary>The whole work area.</summary>
     Maximize,
 }
 

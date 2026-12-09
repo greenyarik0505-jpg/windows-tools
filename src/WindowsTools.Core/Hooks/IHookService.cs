@@ -27,6 +27,9 @@ public interface IHookService
     /// </summary>
     /// <param name="handler">The handler invoked asynchronously for each keyboard event.</param>
     /// <returns>A disposable subscription token.</returns>
+    /// <exception cref="System.Exception">
+    /// Rethrows the backend error when the hook could not be installed; the handler is then not subscribed.
+    /// </exception>
     IDisposable SubscribeKeyboard(Action<KeyboardHookEvent> handler);
 
     /// <summary>
@@ -34,6 +37,9 @@ public interface IHookService
     /// </summary>
     /// <param name="handler">The handler invoked asynchronously for each mouse event.</param>
     /// <returns>A disposable subscription token.</returns>
+    /// <exception cref="System.Exception">
+    /// Rethrows the backend error when the hook could not be installed; the handler is then not subscribed.
+    /// </exception>
     IDisposable SubscribeMouse(Action<MouseHookEvent> handler);
 
     /// <summary>
@@ -41,5 +47,8 @@ public interface IHookService
     /// </summary>
     /// <param name="handler">The handler invoked asynchronously for each WinEvent.</param>
     /// <returns>A disposable subscription token.</returns>
+    /// <exception cref="System.Exception">
+    /// Rethrows the backend error when the hook could not be installed; the handler is then not subscribed.
+    /// </exception>
     IDisposable SubscribeWinEvent(Action<WinEventHookEvent> handler);
 }

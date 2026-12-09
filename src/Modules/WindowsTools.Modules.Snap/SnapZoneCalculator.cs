@@ -79,6 +79,25 @@ public static class SnapZoneCalculator
             targetVisual.Height + topMargin + bottomMargin);
     }
 
+    /// <summary>
+    /// Restores the pre-snap size of a window that the user starts dragging, keeping the cursor at the
+    /// same relative horizontal position on the title bar and keeping the current top edge.
+    /// </summary>
+    /// <param name="current">The current (snapped) window rectangle.</param>
+    /// <param name="original">The window rectangle before it was snapped.</param>
+    /// <param name="cursorX">The cursor X coordinate in screen pixels.</param>
+    public static SnapRect RestoreSizeUnderCursor(SnapRect current, SnapRect original, int cursorX)
+    {
+        if (current.Width <= 0)
+        {
+            return current with { Width = original.Width, Height = original.Height };
+        }
+
+        var ratio = Math.Clamp((cursorX - current.Left) / (double)current.Width, 0, 1);
+        var left = cursorX - (int)Math.Round(original.Width * ratio);
+        return new SnapRect(left, current.Top, original.Width, original.Height);
+    }
+
     private static SnapRect CalculateCenter(SnapRect workArea)
     {
         var width = (int)Math.Round(workArea.Width * 0.65);
