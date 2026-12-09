@@ -83,6 +83,8 @@ public partial class App : Application, IDisposable
                 sp.GetRequiredService<IActivityHub>(),
                 uiDispatcher,
                 sp.GetService<ILogger<IslandOverlayWindow>>(),
+                sp.GetService<ISettingsStore>(),
+                sp.GetService<ITrayHost>(),
                 sp.GetService<ILocalizationService>()));
         collection.AddSingleton<IModule>(sp =>
             new AgentsModule(
