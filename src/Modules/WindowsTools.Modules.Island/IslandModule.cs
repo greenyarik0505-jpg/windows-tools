@@ -9,6 +9,7 @@ using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
+using WindowsTools.Modules.Island.Calendar;
 using WindowsTools.Modules.Island.Media;
 using WindowsTools.Modules.Island.Timers;
 
@@ -42,6 +43,8 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
     private bool _ownsMediaSource;
     private MediaActivityPublisher? _mediaPublisher;
     private MediaExpandedView? _mediaExpandedView;
+    private CalendarService? _calendarService;
+    private CalendarExpandedView? _calendarExpandedView;
     private CancellationTokenSource? _mediaCts;
     private Task? _mediaStartTask;
     private EventHandler? _languageChangedHandler;
@@ -137,6 +140,11 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
     /// </summary>
     public IslandTimerService? TimerService => _timerService;
 
+    /// <summary>
+    /// Gets the active calendar reminder and month-grid service while the module is running, or <c>null</c> when stopped.
+    /// </summary>
+    public CalendarService? CalendarService => _calendarService;
+
     /// <inheritdoc />
     public void ConfigureServices(IServiceCollection services)
     {
@@ -179,6 +187,7 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
             }
 
             await _timerService.StartAsync(ct).ConfigureAwait(false);
+            await StartCalendarServiceAsync(ct).ConfigureAwait(false);
 
             if (_trayHost is not null)
             {
@@ -191,6 +200,8 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
                 {
                     _mediaPublisher?.Refresh();
                     _timerService?.EvaluateAndPublish(suppressAlerts: true);
+                    _calendarService?.RefreshLocalization();
+                    _calendarExpandedView?.Refresh();
                     if (_trayHost is not null && _timerService is not null)
                     {
                         RegisterTimerTraySection(_trayHost, _timerService);
@@ -255,6 +266,13 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
         _ownedAlertPlayer?.Dispose();
         _ownedAlertPlayer = null;
 
+        if (_calendarService is not null)
+        {
+            await _calendarService.StopAsync(ct).ConfigureAwait(false);
+            await _calendarService.DisposeAsync().ConfigureAwait(false);
+            _calendarService = null;
+        }
+
         await StopMediaMonitoringAsync(ct).ConfigureAwait(false);
 
         if (_overlayWindow is not null && _dispatcherQueue is not null)
@@ -268,6 +286,7 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
                     _overlayWindow = null;
                     _timerExpandedView = null;
                     _mediaExpandedView = null;
+                    _calendarExpandedView = null;
                     _viewModel?.Dispose();
                     _viewModel = null;
                     tcs.TrySetResult();
@@ -280,6 +299,7 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
             {
                 _timerExpandedView = null;
                 _mediaExpandedView = null;
+                _calendarExpandedView = null;
                 _viewModel?.Dispose();
                 _viewModel = null;
                 tcs.TrySetResult();
@@ -291,6 +311,7 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
 
         _timerExpandedView = null;
         _mediaExpandedView = null;
+        _calendarExpandedView = null;
         _viewModel?.Dispose();
         _viewModel = null;
     }
@@ -358,6 +379,17 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
         };
         stopwatchBtn.Click += async (_, _) => await SafeExecuteAsync(() => timerService.StartOrToggleStopwatchAsync());
         presetRow.Children.Add(stopwatchBtn);
+
+        if (_calendarService is { } calService)
+        {
+            var calBtn = new Button
+            {
+                Content = GetLocalized("Island_Calendar_Title", "Calendar"),
+                Padding = new Thickness(8, 4, 8, 4)
+            };
+            calBtn.Click += (_, _) => calService.TogglePinned();
+            presetRow.Children.Add(calBtn);
+        }
 
         var customMinutesBox = new NumberBox
         {
@@ -503,6 +535,23 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
             await StopAsync(CancellationToken.None).ConfigureAwait(false);
             throw;
         }
+    }
+
+    private async Task StartCalendarServiceAsync(CancellationToken ct)
+    {
+        if (_calendarService is null)
+        {
+            Func<CalendarService, object>? expandedFactory = _dispatcherQueue is null
+                ? null
+                : service => _calendarExpandedView ??= new CalendarExpandedView(service);
+            _calendarService = new CalendarService(
+                _activityHub,
+                new WindowsCalendarSource(),
+                expandedFactory,
+                _timeProvider);
+        }
+
+        await _calendarService.StartAsync(ct).ConfigureAwait(false);
     }
 
     private void StartMediaMonitoring()
