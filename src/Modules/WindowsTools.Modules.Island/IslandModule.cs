@@ -9,6 +9,7 @@ using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
+using WindowsTools.Modules.Island.Companion;
 using WindowsTools.Modules.Island.Media;
 using WindowsTools.Modules.Island.Timers;
 
@@ -17,7 +18,7 @@ namespace WindowsTools.Modules.Island;
 /// <summary>
 /// Optional top-screen Island overlay module displaying prioritized activities from other modules.
 /// </summary>
-public sealed partial class IslandModule : IModule, IAsyncDisposable
+public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAsyncDisposable
 {
     internal const string ModuleId = "island";
 
@@ -35,6 +36,8 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
     private IslandViewModel? _viewModel;
     private IslandOverlayWindow? _overlayWindow;
     private IslandTimerService? _timerService;
+    private IslandCompanionService? _companionService;
+    private CompanionExpandedView? _companionExpandedView;
     private WindowsTimerAlertPlayer? _ownedAlertPlayer;
     private TimerExpandedView? _timerExpandedView;
     private IDisposable? _traySectionRegistration;
@@ -137,6 +140,32 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
     /// </summary>
     public IslandTimerService? TimerService => _timerService;
 
+    /// <summary>
+    /// Gets the active Companion mascot service while the module is running, or <c>null</c> when stopped.
+    /// </summary>
+    public IslandCompanionService? CompanionService => _companionService;
+
+    /// <inheritdoc />
+    public object CreateSettingsContent()
+    {
+        var panel = new StackPanel { Spacing = 8 };
+        var toggle = new ToggleSwitch
+        {
+            Header = GetLocalized("Island_Companion_Toggle", "Island Companion mascot"),
+            IsOn = _companionService?.IsEnabled ?? false,
+            IsEnabled = _companionService is not null
+        };
+        toggle.Toggled += async (_, _) =>
+        {
+            if (_companionService is not null)
+            {
+                await _companionService.SetEnabledAsync(toggle.IsOn);
+            }
+        };
+        panel.Children.Add(toggle);
+        return panel;
+    }
+
     /// <inheritdoc />
     public void ConfigureServices(IServiceCollection services)
     {
@@ -180,6 +209,20 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
 
             await _timerService.StartAsync(ct).ConfigureAwait(false);
 
+            if (_companionService is null)
+            {
+                Func<IslandCompanionService, object>? companionExpandedFactory = _dispatcherQueue is null
+                    ? null
+                    : svc => _companionExpandedView ??= new CompanionExpandedView(svc);
+                _companionService = new IslandCompanionService(
+                    _activityHub,
+                    _settingsStore,
+                    expandedContentFactory: companionExpandedFactory,
+                    timeProvider: _timeProvider);
+            }
+
+            await _companionService.StartAsync(ct).ConfigureAwait(false);
+
             if (_trayHost is not null)
             {
                 RegisterTimerTraySection(_trayHost, _timerService);
@@ -191,6 +234,7 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
                 {
                     _mediaPublisher?.Refresh();
                     _timerService?.EvaluateAndPublish(suppressAlerts: true);
+                    _companionService?.Evaluate();
                     if (_trayHost is not null && _timerService is not null)
                     {
                         RegisterTimerTraySection(_trayHost, _timerService);
@@ -256,6 +300,15 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
         _ownedAlertPlayer = null;
 
         await StopMediaMonitoringAsync(ct).ConfigureAwait(false);
+
+        if (_companionService is not null)
+        {
+            await _companionService.StopAsync(ct).ConfigureAwait(false);
+            await _companionService.DisposeAsync().ConfigureAwait(false);
+            _companionService = null;
+        }
+
+        _companionExpandedView = null;
 
         if (_overlayWindow is not null && _dispatcherQueue is not null)
         {
@@ -469,9 +522,23 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
             timerService.StateChanged -= OnTimerChanged;
         };
 
+        var companionToggle = new ToggleSwitch
+        {
+            Header = GetLocalized("Island_Companion_Toggle", "Island Companion mascot"),
+            IsOn = _companionService?.IsEnabled ?? false
+        };
+        companionToggle.Toggled += async (_, _) =>
+        {
+            if (_companionService is not null)
+            {
+                await _companionService.SetEnabledAsync(companionToggle.IsOn);
+            }
+        };
+
         panel.Children.Add(presetRow);
         panel.Children.Add(customRow);
         panel.Children.Add(activeListPanel);
+        panel.Children.Add(companionToggle);
         panel.Children.Add(hintText);
         RenderActiveTimers();
         return panel;
