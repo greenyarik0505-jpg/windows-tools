@@ -125,14 +125,39 @@ public sealed class DisplayModuleTests
         }
     }
 
+    [Fact]
+    public async Task StoppingTheModuleResetsTheHdrBoostAsync()
+    {
+        var gain = new FakeScreenGain();
+        var time = new ManualTimeProvider();
+        var (module, _, _, _) = await CreateAsync(gain: gain, time: time);
+        using (module)
+        {
+            await module.StartAsync(CancellationToken.None);
+            Assert.False(module.HdrBoost.IsActive);
+            Assert.True(module.HdrBoost.TryStart(150));
+            Assert.Equal(1.5f, gain.CurrentGain);
+
+            await module.StopAsync(CancellationToken.None);
+
+            Assert.False(module.HdrBoost.IsActive);
+            Assert.Equal(1f, gain.CurrentGain);
+            Assert.Equal(0, time.ActiveTimers);
+        }
+    }
+
     private async Task<(DisplayModule Module, TrayHost TrayHost, FakeNotifier Notifier, InMemorySettingsStore Store)> CreateAsync(
-        FakeRadio? radio = null)
+        FakeRadio? radio = null,
+        FakeScreenGain? gain = null,
+        ManualTimeProvider? time = null)
     {
         _localization = new LocalizationService(new InMemorySettingsStore(), () => CultureInfo.GetCultureInfo("en-US"));
         await _localization.InitializeAsync();
         var trayHost = new TrayHost();
         var notifier = new FakeNotifier();
         var store = new InMemorySettingsStore();
+        var hdrDisplays = new FakeHdrDisplays();
+        hdrDisplays.Displays.Add(FakeHdrDisplays.Hdr("hdr"));
         var module = new DisplayModule(
             _localization,
             trayHost,
@@ -140,7 +165,10 @@ public sealed class DisplayModuleTests
             new FakeMonitors(),
             new FakePanel(),
             notifier,
-            radio ?? new FakeRadio());
+            radio ?? new FakeRadio(),
+            hdrDisplays,
+            gain ?? new FakeScreenGain(),
+            time: time ?? new ManualTimeProvider());
         return (module, trayHost, notifier, store);
     }
 }
