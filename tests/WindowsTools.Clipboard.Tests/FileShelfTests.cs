@@ -1,11 +1,18 @@
 using WindowsTools.Modules.Clipboard;
+using Xunit;
 
 namespace WindowsTools.Clipboard.Tests;
 
+/// <summary>
+/// Tests for FileShelf.
+/// </summary>
 public sealed class FileShelfTests
 {
+    /// <summary>
+    /// Verifies: Add files deduplicates case insensitively and removes and clears.
+    /// </summary>
     [Fact]
-    public void AddFiles_DeduplicatesCaseInsensitively_AndRemovesAndClears()
+    public void AddFilesDeduplicatesCaseInsensitivelyAndRemovesAndClears()
     {
         var shelf = new FileShelfStore();
 
