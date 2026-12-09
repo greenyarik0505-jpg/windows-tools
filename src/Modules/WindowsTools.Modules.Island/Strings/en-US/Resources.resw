@@ -126,4 +126,37 @@
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Unknown artist</value>
   </data>
+  <data name="Island_Downloads_Downloading" xml:space="preserve">
+    <value>Downloading...</value>
+  </data>
+  <data name="Island_Downloads_Ready" xml:space="preserve">
+    <value>Downloaded</value>
+  </data>
+  <data name="Island_Downloads_MultipleReady" xml:space="preserve">
+    <value>{0} files downloaded</value>
+  </data>
+  <data name="Island_Downloads_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Island_Downloads_RevealTooltip" xml:space="preserve">
+    <value>Show in Explorer</value>
+  </data>
+  <data name="Island_Downloads_DismissTooltip" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Island_Downloads_SettingsHeader" xml:space="preserve">
+    <value>Downloads folder monitor</value>
+  </data>
+  <data name="Island_Downloads_EnableLabel" xml:space="preserve">
+    <value>Watch folder for new downloads</value>
+  </data>
+  <data name="Island_Downloads_BrowseFolder" xml:space="preserve">
+    <value>Choose folder...</value>
+  </data>
+  <data name="Island_Downloads_ResetFolder" xml:space="preserve">
+    <value>Default (Downloads)</value>
+  </data>
+  <data name="Island_Downloads_FolderMissing" xml:space="preserve">
+    <value>Selected folder does not exist.</value>
+  </data>
 </root>
