@@ -30,6 +30,7 @@ public sealed partial class MainWindow : Window
     /// <param name="autostartService">Service that turns start-with-Windows on and off.</param>
     /// <param name="moduleManager">Manager that starts and stops modules.</param>
     /// <param name="hotkeyService">Service used by the shortcut test field.</param>
+    /// <param name="updateCoordinator">Coordinator handling app update checks and installation.</param>
     /// <param name="logger">Logger for settings window failures.</param>
     public MainWindow(
         ILocalizationService localizationService,
@@ -37,6 +38,7 @@ public sealed partial class MainWindow : Window
         IAutostartService autostartService,
         IModuleManager moduleManager,
         IHotkeyService hotkeyService,
+        AppUpdateCoordinator updateCoordinator,
         ILogger<MainWindow> logger)
     {
         ArgumentNullException.ThrowIfNull(localizationService);
@@ -44,6 +46,7 @@ public sealed partial class MainWindow : Window
         ArgumentNullException.ThrowIfNull(autostartService);
         ArgumentNullException.ThrowIfNull(moduleManager);
         ArgumentNullException.ThrowIfNull(hotkeyService);
+        ArgumentNullException.ThrowIfNull(updateCoordinator);
         ArgumentNullException.ThrowIfNull(logger);
         _localizationService = localizationService;
 
@@ -53,7 +56,7 @@ public sealed partial class MainWindow : Window
 
         GeneralView.Initialize(localizationService, themeService, autostartService, hotkeyService);
         ModulesView.Initialize(moduleManager, logger);
-        AboutView.Initialize(logger);
+        AboutView.Initialize(logger, updateCoordinator);
         ApplyLocalizedStrings();
         Navigation.SelectedItem = GeneralNavItem;
 
@@ -133,6 +136,7 @@ public sealed partial class MainWindow : Window
     {
         _localizationService.LanguageChanged -= OnLanguageChanged;
         ModulesView.Detach();
+        AboutView.Detach();
         Activated -= OnWindowActivated;
         Closed -= OnWindowClosed;
     }

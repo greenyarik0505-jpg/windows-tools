@@ -126,28 +126,37 @@
   <data name="Settings_About_OpenSettings" xml:space="preserve">
     <value>Відкрити теку налаштувань</value>
   </data>
-  <data name="HotkeyBox_Placeholder" xml:space="preserve">
-    <value>Натисніть комбінацію...</value>
+  <data name="Settings_Updates_Title" xml:space="preserve">
+    <value>Оновлення</value>
   </data>
-  <data name="HotkeyBox_Clear" xml:space="preserve">
-    <value>Очистити</value>
+  <data name="Settings_Updates_CurrentVersion" xml:space="preserve">
+    <value>Поточна версія: {0}</value>
   </data>
-  <data name="Settings_Hotkey_Label" xml:space="preserve">
-    <value>Перевірка комбінації</value>
+  <data name="Settings_Updates_AutoCheck" xml:space="preserve">
+    <value>Автоматично перевіряти оновлення</value>
   </data>
-  <data name="Settings_Hotkey_Hint" xml:space="preserve">
-    <value>Натисніть комбінацію, щоб перевірити, чи вона вільна.</value>
+  <data name="Settings_Updates_CheckNow" xml:space="preserve">
+    <value>Перевірити оновлення</value>
   </data>
-  <data name="Settings_Hotkey_Available" xml:space="preserve">
-    <value>Ця комбінація вільна.</value>
+  <data name="Settings_Updates_InstallNow" xml:space="preserve">
+    <value>Встановити оновлення й перезапустити</value>
   </data>
-  <data name="Settings_Hotkey_ModuleConflict" xml:space="preserve">
-    <value>Уже використовується модулем «{0}».</value>
+  <data name="Settings_Updates_Status_Checking" xml:space="preserve">
+    <value>Перевірка оновлень...</value>
   </data>
-  <data name="Settings_Hotkey_SystemConflict" xml:space="preserve">
-    <value>Уже зайнята Windows або іншою програмою.</value>
+  <data name="Settings_Updates_Status_UpToDate" xml:space="preserve">
+    <value>Встановлено найновішу версію.</value>
   </data>
-  <data name="Settings_Hotkey_Invalid" xml:space="preserve">
-    <value>Натисніть модифікатор (Ctrl, Alt, Shift або Win) разом із клавішею.</value>
+  <data name="Settings_Updates_Status_Available" xml:space="preserve">
+    <value>Доступна нова версія: {0}</value>
+  </data>
+  <data name="Settings_Updates_Status_Installing" xml:space="preserve">
+    <value>Завантаження та перевірка оновлення...</value>
+  </data>
+  <data name="Settings_Updates_Status_ReadOnly" xml:space="preserve">
+    <value>Автооновлення потребує теки з правами запису користувача.</value>
+  </data>
+  <data name="Settings_Updates_Status_Error" xml:space="preserve">
+    <value>Не вдалося перевірити або підтвердити оновлення.</value>
   </data>
 </root>
