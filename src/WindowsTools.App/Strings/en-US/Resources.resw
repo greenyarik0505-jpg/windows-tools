@@ -126,6 +126,39 @@
   <data name="Settings_About_OpenSettings" xml:space="preserve">
     <value>Open settings folder</value>
   </data>
+  <data name="Settings_Updates_Title" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="Settings_Updates_CurrentVersion" xml:space="preserve">
+    <value>Current version: {0}</value>
+  </data>
+  <data name="Settings_Updates_AutoCheck" xml:space="preserve">
+    <value>Check for updates automatically</value>
+  </data>
+  <data name="Settings_Updates_CheckNow" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="Settings_Updates_InstallNow" xml:space="preserve">
+    <value>Install update and restart</value>
+  </data>
+  <data name="Settings_Updates_Status_Checking" xml:space="preserve">
+    <value>Checking for updates...</value>
+  </data>
+  <data name="Settings_Updates_Status_UpToDate" xml:space="preserve">
+    <value>You are running the latest version.</value>
+  </data>
+  <data name="Settings_Updates_Status_Available" xml:space="preserve">
+    <value>New version available: {0}</value>
+  </data>
+  <data name="Settings_Updates_Status_Installing" xml:space="preserve">
+    <value>Downloading and verifying update...</value>
+  </data>
+  <data name="Settings_Updates_Status_ReadOnly" xml:space="preserve">
+    <value>Automatic installation requires a user-writable folder.</value>
+  </data>
+  <data name="Settings_Updates_Status_Error" xml:space="preserve">
+    <value>Update check or verification failed.</value>
+  </data>
   <data name="HotkeyBox_Placeholder" xml:space="preserve">
     <value>Press shortcut...</value>
   </data>

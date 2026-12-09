@@ -29,6 +29,11 @@
       <Platform Solution="*|ARM64" Project="ARM64" />
       <Platform Solution="*|x64" Project="x64" />
     </Project>
+    <Project Path="src/Modules/WindowsTools.Modules.Monitor/WindowsTools.Modules.Monitor.csproj">
+      <Platform Solution="*|Any CPU" Project="x64" />
+      <Platform Solution="*|ARM64" Project="ARM64" />
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
     <Project Path="src/Modules/WindowsTools.Modules.Snap/WindowsTools.Modules.Snap.csproj">
       <Platform Solution="*|Any CPU" Project="x64" />
       <Platform Solution="*|ARM64" Project="ARM64" />
@@ -59,6 +64,11 @@
     </Project>
     <Project Path="tests/WindowsTools.Modules.Agents.Tests/WindowsTools.Modules.Agents.Tests.csproj" />
     <Project Path="tests/WindowsTools.Modules.Island.Tests/WindowsTools.Modules.Island.Tests.csproj">
+      <Platform Solution="*|Any CPU" Project="x64" />
+      <Platform Solution="*|ARM64" Project="ARM64" />
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
+    <Project Path="tests/WindowsTools.Modules.Monitor.Tests/WindowsTools.Modules.Monitor.Tests.csproj">
       <Platform Solution="*|Any CPU" Project="x64" />
       <Platform Solution="*|ARM64" Project="ARM64" />
       <Platform Solution="*|x64" Project="x64" />
