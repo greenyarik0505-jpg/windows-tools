@@ -1,3 +1,5 @@
+using WindowsTools.Core.Settings;
+
 namespace WindowsTools.Core.Localization;
 
 /// <summary>
@@ -24,7 +26,7 @@ public enum AppLanguage
 /// <summary>
 /// Persisted localization settings stored under the <c>localization</c> settings section.
 /// </summary>
-public sealed class LocalizationSettings
+public sealed class LocalizationSettings : IVersionedSettings
 {
     /// <summary>
     /// Gets or sets the schema version of the settings payload.
