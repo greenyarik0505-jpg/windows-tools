@@ -26,7 +26,8 @@ public interface IAudioLevelSource
 /// <see cref="LoopDuration"/>, so it can be baked into a looping compositor animation and costs no CPU per frame.
 /// </summary>
 /// <remarks>
-/// Used because the app has no audio meter wrapper yet; it does not react to the actual sound.
+/// It does not react to the actual sound. <see cref="PeakMeterAudioLevelSource"/> uses it when there is no playback
+/// device to meter, and <see cref="MusicBarsView"/> plays it when it has no live source.
 /// </remarks>
 public sealed class SyntheticAudioLevelSource : IAudioLevelSource
 {

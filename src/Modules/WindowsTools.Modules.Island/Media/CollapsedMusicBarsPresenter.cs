@@ -15,12 +15,14 @@ internal sealed class CollapsedMusicBarsPresenter : IDisposable
         IslandViewModel viewModel,
         MediaActivityPublisher publisher,
         MusicBarsPreferences preferences,
-        MusicBarsView bars)
+        MusicBarsView bars,
+        IAudioLevelSource? levelSource = null)
     {
         _viewModel = viewModel;
         _publisher = publisher;
         _preferences = preferences;
         _bars = bars;
+        _bars.LevelSource = levelSource;
 
         _viewModel.StateChanged += OnStateChanged;
         _publisher.StateChanged += OnStateChanged;
@@ -43,6 +45,7 @@ internal sealed class CollapsedMusicBarsPresenter : IDisposable
         _publisher.StateChanged -= OnStateChanged;
         _preferences.Changed -= OnStateChanged;
         _bars.State = MusicBarsState.Hidden;
+        _bars.LevelSource = null;
     }
 
     private void OnStateChanged(object? sender, EventArgs e)

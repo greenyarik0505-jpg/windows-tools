@@ -38,7 +38,10 @@ internal sealed class MediaExpandedView : Grid
     private bool _isUpdatingSlider;
     private CancellationTokenSource? _seekDebounceCts;
 
-    public MediaExpandedView(MediaActivityPublisher publisher, MusicBarsPreferences barsPreferences)
+    public MediaExpandedView(
+        MediaActivityPublisher publisher,
+        MusicBarsPreferences barsPreferences,
+        IAudioLevelSource? barsLevelSource = null)
     {
         _publisher = publisher;
         _barsPreferences = barsPreferences;
@@ -159,7 +162,7 @@ internal sealed class MediaExpandedView : Grid
         controlsRow.Children.Add(_sourceSwitchButton);
 
         // The bars double as the on/off switch, so the setting lives right where its effect is visible.
-        _bars = new MusicBarsView();
+        _bars = new MusicBarsView { LevelSource = barsLevelSource };
         _barsButton = new Button
         {
             Style = subtleStyle,

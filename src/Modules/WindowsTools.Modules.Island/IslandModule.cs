@@ -9,6 +9,7 @@ using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
+using WindowsTools.Interop;
 using WindowsTools.Modules.Island.Media;
 using WindowsTools.Modules.Island.Timers;
 
@@ -44,6 +45,7 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
     private MediaExpandedView? _mediaExpandedView;
     private MusicBarsPreferences? _musicBarsPreferences;
     private CollapsedMusicBarsPresenter? _collapsedMusicBars;
+    private AudioPeakMeter? _audioPeakMeter;
     private CancellationTokenSource? _mediaCts;
     private Task? _mediaStartTask;
     private EventHandler? _languageChangedHandler;
@@ -226,7 +228,8 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
                             _viewModel,
                             _mediaPublisher,
                             _musicBarsPreferences,
-                            _overlayWindow.CollapsedMusicBars);
+                            _overlayWindow.CollapsedMusicBars,
+                            CreateMusicBarsLevelSource());
                     }
 
                     tcs.TrySetResult();
@@ -547,9 +550,15 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
 
         _musicBarsPreferences = new MusicBarsPreferences(_settingsStore);
         var barsPreferences = _musicBarsPreferences;
+
+        // Creating the meter is free; it opens the audio endpoint only when the bars first poll it while media plays.
+        _audioPeakMeter = _dispatcherQueue is null ? null : new AudioPeakMeter();
         Func<MediaActivityPublisher, object>? expandedContentFactory = _dispatcherQueue is null
             ? null
-            : publisher => _mediaExpandedView ??= new MediaExpandedView(publisher, barsPreferences);
+            : publisher => _mediaExpandedView ??= new MediaExpandedView(
+                publisher,
+                barsPreferences,
+                CreateMusicBarsLevelSource());
 
         _mediaPublisher = new MediaActivityPublisher(_activityHub, _mediaSource, expandedContentFactory);
 
@@ -598,6 +607,10 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
         _mediaPublisher?.Dispose();
         _mediaPublisher = null;
 
+        // Bars still polling until the UI tear-down below fall back to the decorative pattern once the meter is gone.
+        _audioPeakMeter?.Dispose();
+        _audioPeakMeter = null;
+
         if (_mediaSource is not null)
         {
             try
@@ -616,6 +629,13 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
             _mediaSource = null;
             _ownsMediaSource = false;
         }
+    }
+
+    private PeakMeterAudioLevelSource? CreateMusicBarsLevelSource()
+    {
+        // Each view gets its own source so the pill and the card keep separate envelopes; they share the one meter.
+        var meter = _audioPeakMeter;
+        return meter is null ? null : new PeakMeterAudioLevelSource(new AudioPeakMeterLevelMeter(meter), _logger);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Media session source failed to start.")]
