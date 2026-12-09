@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Modules;
 using WindowsTools.Modules.Agents.ClaudeCode;
+using WindowsTools.Modules.Agents.Codex;
 
 namespace WindowsTools.Modules.Agents;
 
@@ -47,7 +48,11 @@ public sealed class AgentsModule : IModule, IModuleSettingsProvider, IDisposable
     /// <inheritdoc />
     public Task StartAsync(CancellationToken ct)
     {
-        IAgentProvider[] providers = [new ClaudeCodeProvider(_loggerFactory.CreateLogger<ClaudeCodeProvider>())];
+        IAgentProvider[] providers =
+        [
+            new ClaudeCodeProvider(_loggerFactory.CreateLogger<ClaudeCodeProvider>()),
+            new CodexProvider(_loggerFactory.CreateLogger<CodexProvider>()),
+        ];
 
         var hub = new AgentHub(providers, _activityHub, _loggerFactory.CreateLogger<AgentHub>());
         _hub = hub;
