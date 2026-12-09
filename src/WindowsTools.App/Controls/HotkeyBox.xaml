@@ -13,13 +13,11 @@
             x:Name="ShortcutTextBox"
             Grid.Column="0"
             IsReadOnly="True"
-            PlaceholderText="Press shortcut..."
             PreviewKeyDown="OnPreviewKeyDown" />
 
         <Button
             x:Name="ClearButton"
             Grid.Column="1"
-            Content="Clear"
             Click="OnClearClick" />
     </Grid>
 </UserControl>

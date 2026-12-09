@@ -33,7 +33,17 @@ public sealed partial class HotkeyBox : UserControl
     public HotkeyBox()
     {
         InitializeComponent();
+        ApplyLocalizedStrings();
         UpdateDisplay();
+    }
+
+    /// <summary>
+    /// Updates the placeholder and button text for the current UI language.
+    /// </summary>
+    public void ApplyLocalizedStrings()
+    {
+        ShortcutTextBox.PlaceholderText = AppStrings.Get("HotkeyBox_Placeholder", "Press shortcut...");
+        ClearButton.Content = AppStrings.Get("HotkeyBox_Clear", "Clear");
     }
 
     /// <summary>
