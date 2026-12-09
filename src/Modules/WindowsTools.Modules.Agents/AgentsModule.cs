@@ -8,6 +8,7 @@ using WindowsTools.Modules.Agents.ClaudeCode;
 using WindowsTools.Modules.Agents.Codex;
 using WindowsTools.Modules.Agents.Notifications;
 using WindowsTools.Modules.Agents.OpenCode;
+using WindowsTools.Modules.Agents.Terminal;
 
 namespace WindowsTools.Modules.Agents;
 
@@ -86,7 +87,8 @@ public sealed class AgentsModule : IModule, IModuleSettingsProvider, IDisposable
             new OpenCodeProvider(_loggerFactory.CreateLogger<OpenCodeProvider>()),
         ];
 
-        var hub = new AgentHub(providers, _activityHub, _loggerFactory.CreateLogger<AgentHub>());
+        var hub = new AgentHub(providers, _activityHub, _loggerFactory.CreateLogger<AgentHub>(), activateSession: ActivateSession);
+        _notifier.SessionInvoked += OnToastInvoked;
         _hub = hub;
         hub.Updated += OnHubUpdated;
         _hub.Start();
@@ -112,8 +114,12 @@ public sealed class AgentsModule : IModule, IModuleSettingsProvider, IDisposable
             _hub = null;
         }
 
-        _notifier?.Dispose();
-        _notifier = null;
+        if (_notifier is not null)
+        {
+            _notifier.SessionInvoked -= OnToastInvoked;
+            _notifier.Dispose();
+            _notifier = null;
+        }
     }
 
     /// <summary>Loads the notification toggles, falling back to the defaults.</summary>
@@ -125,6 +131,22 @@ public sealed class AgentsModule : IModule, IModuleSettingsProvider, IDisposable
     {
         _notificationSettings = settings.Clone();
         return _settingsStore.SaveAsync(NotificationSettingsSection, settings);
+    }
+
+    private void OnToastInvoked(object? sender, string key) => ActivateSession(key);
+
+    // Called on the UI thread by the Island or on a COM thread by a toast; process lookups run off the UI thread.
+    // Windows lets this process take the foreground because the user just clicked one of its surfaces.
+    private void ActivateSession(string key)
+    {
+        var session = _hub?.Sessions.FirstOrDefault(s => string.Equals(AgentHub.SessionKey(s), key, StringComparison.OrdinalIgnoreCase));
+        if (session is null)
+        {
+            return;
+        }
+
+        var jump = new TerminalJump(_loggerFactory.CreateLogger<TerminalJump>());
+        _ = Task.Run(() => jump.Activate(session));
     }
 
     private void OnHubUpdated(object? sender, EventArgs e)

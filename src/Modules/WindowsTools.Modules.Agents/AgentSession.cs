@@ -76,6 +76,9 @@ public sealed record AgentSession(
     /// model of the session has no known price. An estimate, not a bill: subscriptions are priced differently.
     /// </summary>
     public decimal? EstimatedCostUsd { get; init; }
+
+    /// <summary>Gets the process id of the agent, when the agent reports it (Claude Code's session registry).</summary>
+    public int? ProcessId { get; init; }
 }
 
 /// <summary>

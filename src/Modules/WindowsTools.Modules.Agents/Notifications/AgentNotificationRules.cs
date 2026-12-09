@@ -170,11 +170,7 @@ public sealed class AgentNotificationRules
     }
 
     /// <summary>Gets the key that identifies a session in toast arguments.</summary>
-    public static string Key(AgentSession session)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        return $"{session.Agent}:{session.SessionId}";
-    }
+    public static string Key(AgentSession session) => AgentHub.SessionKey(session);
 
     // Caller holds _gate.
     private bool Allow(string key, AgentNotificationKind kind, DateTimeOffset now)

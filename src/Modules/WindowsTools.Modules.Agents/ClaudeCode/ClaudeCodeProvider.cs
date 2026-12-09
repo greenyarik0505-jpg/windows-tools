@@ -107,6 +107,7 @@ public sealed partial class ClaudeCodeProvider : IAgentProvider
             LastActivity(entry, transcript))
         {
             EstimatedCostUsd = transcript?.EstimatedCostUsd,
+            ProcessId = entry.Pid,
         };
     }
 
