@@ -7,6 +7,7 @@ using WindowsTools.Core;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
+using WindowsTools.Core.Settings;
 using WindowsTools.Core.Startup;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
@@ -53,6 +54,8 @@ public partial class App : Application, IDisposable
                 sp.GetRequiredService<IActivityHub>(),
                 uiDispatcher,
                 sp.GetService<ILogger<IslandOverlayWindow>>(),
+                sp.GetService<ISettingsStore>(),
+                sp.GetService<ITrayHost>(),
                 sp.GetService<ILocalizationService>()));
         collection.AddSingleton<IModule>(sp =>
             new AgentsModule(

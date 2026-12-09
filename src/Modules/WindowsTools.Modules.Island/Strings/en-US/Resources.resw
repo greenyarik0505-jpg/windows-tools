@@ -33,4 +33,79 @@
   <data name="Island_CollapseTooltip" xml:space="preserve">
     <value>Collapse</value>
   </data>
+  <data name="Island_Timer_DefaultLabel" xml:space="preserve">
+    <value>Timer</value>
+  </data>
+  <data name="Island_Timer_StopwatchLabel" xml:space="preserve">
+    <value>Stopwatch</value>
+  </data>
+  <data name="Island_Timer_FocusWorkLabel" xml:space="preserve">
+    <value>Focus</value>
+  </data>
+  <data name="Island_Timer_FocusBreakLabel" xml:space="preserve">
+    <value>Break</value>
+  </data>
+  <data name="Island_Timer_FocusWorkSubtitle" xml:space="preserve">
+    <value>Focus session</value>
+  </data>
+  <data name="Island_Timer_FocusBreakSubtitle" xml:space="preserve">
+    <value>Short break</value>
+  </data>
+  <data name="Island_Timer_CompletedPrefix" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Island_Timer_CompletedSubtitle" xml:space="preserve">
+    <value>Click to dismiss or continue</value>
+  </data>
+  <data name="Island_Timer_NotificationBody" xml:space="preserve">
+    <value>Timer completed.</value>
+  </data>
+  <data name="Island_Timer_MoreActiveFormat" xml:space="preserve">
+    <value>+{0} active</value>
+  </data>
+  <data name="Island_Timer_PausedLabel" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="Island_Timer_PlusOneMin" xml:space="preserve">
+    <value>+1m</value>
+  </data>
+  <data name="Island_Timer_NextPhase" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Island_Timer_DismissTooltip" xml:space="preserve">
+    <value>Remove timer</value>
+  </data>
+  <data name="Island_Timer_StartBreak" xml:space="preserve">
+    <value>Start break</value>
+  </data>
+  <data name="Island_Timer_StartFocus" xml:space="preserve">
+    <value>Focus</value>
+  </data>
+  <data name="Island_Timer_DoneAction" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Island_Timer_PauseAction" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="Island_Timer_ResumeAction" xml:space="preserve">
+    <value>Resume</value>
+  </data>
+  <data name="Island_Timer_TraySectionTitle" xml:space="preserve">
+    <value>Timers &amp; Focus</value>
+  </data>
+  <data name="Island_Timer_Preset5m" xml:space="preserve">
+    <value>5m</value>
+  </data>
+  <data name="Island_Timer_Preset15m" xml:space="preserve">
+    <value>15m</value>
+  </data>
+  <data name="Island_Timer_Preset25m" xml:space="preserve">
+    <value>25m</value>
+  </data>
+  <data name="Island_Timer_StartCustom" xml:space="preserve">
+    <value>Start timer</value>
+  </data>
+  <data name="Island_Timer_HotkeyHint" xml:space="preserve">
+    <value>Click an active item to pause, resume, or dismiss.</value>
+  </data>
 </root>
