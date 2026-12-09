@@ -7,8 +7,10 @@ using WindowsTools.Core;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
+using WindowsTools.Core.Settings;
 using WindowsTools.Core.Startup;
 using WindowsTools.Core.Tray;
+using WindowsTools.Core.Updates;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Agents;
 using WindowsTools.Modules.Island;
@@ -48,6 +50,33 @@ public partial class App : Application, IDisposable
                 sp.GetRequiredService<IAutostartStore>(),
                 Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "WindowsTools.App.exe"),
                 sp.GetRequiredService<ILogger<AutostartService>>()));
+        collection.AddSingleton<AppUpdateCoordinator>(sp =>
+            new AppUpdateCoordinator(
+                sp.GetRequiredService<IUpdateService>(),
+                sp.GetRequiredService<ISettingsStore>(),
+                sp.GetRequiredService<ILogger<AppUpdateCoordinator>>(),
+                () =>
+                {
+                    var tcs = new TaskCompletionSource();
+                    uiDispatcher.TryEnqueue(async () =>
+                    {
+                        try
+                        {
+                            if (!_isExiting)
+                            {
+                                _isExiting = true;
+                                await ShutdownApplicationAsync();
+                            }
+
+                            tcs.TrySetResult();
+                        }
+                        catch (Exception ex)
+                        {
+                            tcs.TrySetException(ex);
+                        }
+                    });
+                    return tcs.Task;
+                }));
         collection.AddSingleton<IModule>(sp =>
             new IslandModule(
                 sp.GetRequiredService<IActivityHub>(),
@@ -96,6 +125,9 @@ public partial class App : Application, IDisposable
         await themeService.InitializeAsync();
 
         _services.GetRequiredService<IAutostartService>().RepairIfMoved();
+
+        var updateCoordinator = _services.GetRequiredService<AppUpdateCoordinator>();
+        await updateCoordinator.InitializeAsync();
 
         var moduleManager = _services.GetRequiredService<IModuleManager>();
         await moduleManager.InitializeAsync();
@@ -170,6 +202,7 @@ public partial class App : Application, IDisposable
                 _services.GetRequiredService<ThemeService>(),
                 _services.GetRequiredService<IAutostartService>(),
                 _services.GetRequiredService<IModuleManager>(),
+                _services.GetRequiredService<AppUpdateCoordinator>(),
                 _services.GetRequiredService<ILogger<MainWindow>>());
             _settingsWindow.Closed += OnSettingsWindowClosed;
         }
