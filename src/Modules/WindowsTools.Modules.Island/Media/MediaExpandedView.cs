@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
@@ -16,6 +17,9 @@ namespace WindowsTools.Modules.Island.Media;
 internal sealed class MediaExpandedView : Grid
 {
     private readonly MediaActivityPublisher _publisher;
+    private readonly MusicBarsPreferences _barsPreferences;
+    private readonly MusicBarsView _bars;
+    private readonly Button _barsButton;
     private readonly Image _artworkImage;
     private readonly FontIcon _artworkFallbackIcon;
     private readonly Button _previousButton;
@@ -34,9 +38,10 @@ internal sealed class MediaExpandedView : Grid
     private bool _isUpdatingSlider;
     private CancellationTokenSource? _seekDebounceCts;
 
-    public MediaExpandedView(MediaActivityPublisher publisher)
+    public MediaExpandedView(MediaActivityPublisher publisher, MusicBarsPreferences barsPreferences)
     {
         _publisher = publisher;
+        _barsPreferences = barsPreferences;
 
         RowSpacing = 4;
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -45,6 +50,7 @@ internal sealed class MediaExpandedView : Grid
         var controlsRow = new Grid { ColumnSpacing = 8 };
         controlsRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         controlsRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        controlsRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         controlsRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         _artworkImage = new Image
@@ -149,8 +155,21 @@ internal sealed class MediaExpandedView : Grid
             _sourceSwitchButton,
             IslandStrings.Get("Island_Media_SwitchSourceTooltip", "Switch media source"));
         _sourceSwitchButton.Click += OnSwitchSourceClicked;
-        SetColumn(_sourceSwitchButton, 2);
+        SetColumn(_sourceSwitchButton, 3);
         controlsRow.Children.Add(_sourceSwitchButton);
+
+        // The bars double as the on/off switch, so the setting lives right where its effect is visible.
+        _bars = new MusicBarsView();
+        _barsButton = new Button
+        {
+            Style = subtleStyle,
+            Padding = new Thickness(8, 6, 8, 6),
+            VerticalAlignment = VerticalAlignment.Center,
+            Content = _bars
+        };
+        _barsButton.Click += OnBarsClicked;
+        SetColumn(_barsButton, 2);
+        controlsRow.Children.Add(_barsButton);
 
         SetRow(controlsRow, 0);
         Children.Add(controlsRow);
@@ -209,12 +228,14 @@ internal sealed class MediaExpandedView : Grid
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         _publisher.StateChanged += OnPublisherStateChanged;
+        _barsPreferences.Changed += OnPublisherStateChanged;
         UpdateFromPublisher();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         _publisher.StateChanged -= OnPublisherStateChanged;
+        _barsPreferences.Changed -= OnPublisherStateChanged;
         _tickTimer.Stop();
         _seekDebounceCts?.Cancel();
         _seekDebounceCts?.Dispose();
@@ -234,6 +255,7 @@ internal sealed class MediaExpandedView : Grid
     private void UpdateFromPublisher()
     {
         var track = _publisher.CurrentTrack;
+        UpdateBars(track);
         if (track is null)
         {
             _tickTimer.Stop();
@@ -272,6 +294,20 @@ internal sealed class MediaExpandedView : Grid
         {
             _tickTimer.Stop();
         }
+    }
+
+    private void UpdateBars(MediaTrackInfo? track)
+    {
+        var enabled = _barsPreferences.IsEnabled;
+        _bars.State = MusicBarsMotion.ResolveCard(track?.PlaybackState, enabled, MusicBarsView.AnimationsEnabled);
+        _barsButton.Visibility = _bars.Visibility;
+        _barsButton.Opacity = enabled ? 1.0 : 0.45;
+
+        var label = enabled
+            ? IslandStrings.Get("Island_Media_BarsOnTooltip", "Music bars: on. Click to turn off")
+            : IslandStrings.Get("Island_Media_BarsOffTooltip", "Music bars: off. Click to turn on");
+        ToolTipService.SetToolTip(_barsButton, label);
+        AutomationProperties.SetName(_barsButton, label);
     }
 
     private void UpdateTimeline(MediaTrackInfo? track)
@@ -374,6 +410,23 @@ internal sealed class MediaExpandedView : Grid
     private void OnNextClicked(object sender, RoutedEventArgs e)
     {
         _ = _publisher.NextAsync();
+    }
+
+    private void OnBarsClicked(object sender, RoutedEventArgs e)
+    {
+        _ = ToggleBarsAsync();
+    }
+
+    private async Task ToggleBarsAsync()
+    {
+        try
+        {
+            await _barsPreferences.SetEnabledAsync(!_barsPreferences.IsEnabled);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            // The switch still applies for this session; only saving it failed.
+        }
     }
 
     private void OnSwitchSourceClicked(object sender, RoutedEventArgs e)

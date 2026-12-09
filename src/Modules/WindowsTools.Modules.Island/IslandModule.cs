@@ -42,6 +42,8 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
     private bool _ownsMediaSource;
     private MediaActivityPublisher? _mediaPublisher;
     private MediaExpandedView? _mediaExpandedView;
+    private MusicBarsPreferences? _musicBarsPreferences;
+    private CollapsedMusicBarsPresenter? _collapsedMusicBars;
     private CancellationTokenSource? _mediaCts;
     private Task? _mediaStartTask;
     private EventHandler? _languageChangedHandler;
@@ -180,6 +182,11 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
 
             await _timerService.StartAsync(ct).ConfigureAwait(false);
 
+            if (_musicBarsPreferences is not null)
+            {
+                await _musicBarsPreferences.LoadAsync(ct).ConfigureAwait(false);
+            }
+
             if (_trayHost is not null)
             {
                 RegisterTimerTraySection(_trayHost, _timerService);
@@ -213,6 +220,15 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
                 try
                 {
                     _overlayWindow ??= new IslandOverlayWindow(_viewModel, _logger, _localization);
+                    if (_collapsedMusicBars is null && _mediaPublisher is not null && _musicBarsPreferences is not null)
+                    {
+                        _collapsedMusicBars = new CollapsedMusicBarsPresenter(
+                            _viewModel,
+                            _mediaPublisher,
+                            _musicBarsPreferences,
+                            _overlayWindow.CollapsedMusicBars);
+                    }
+
                     tcs.TrySetResult();
                 }
                 catch (Exception ex)
@@ -264,6 +280,8 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
             {
                 try
                 {
+                    _collapsedMusicBars?.Dispose();
+                    _collapsedMusicBars = null;
                     _overlayWindow?.Shutdown();
                     _overlayWindow = null;
                     _timerExpandedView = null;
@@ -527,9 +545,11 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
             return;
         }
 
+        _musicBarsPreferences = new MusicBarsPreferences(_settingsStore);
+        var barsPreferences = _musicBarsPreferences;
         Func<MediaActivityPublisher, object>? expandedContentFactory = _dispatcherQueue is null
             ? null
-            : publisher => _mediaExpandedView ??= new MediaExpandedView(publisher);
+            : publisher => _mediaExpandedView ??= new MediaExpandedView(publisher, barsPreferences);
 
         _mediaPublisher = new MediaActivityPublisher(_activityHub, _mediaSource, expandedContentFactory);
 
