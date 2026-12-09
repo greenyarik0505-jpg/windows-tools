@@ -95,6 +95,7 @@ public partial class App : Application, IDisposable
             new DisplayModule(
                 sp.GetRequiredService<ILocalizationService>(),
                 sp.GetRequiredService<ITrayHost>(),
+                sp.GetRequiredService<ISettingsStore>(),
                 sp.GetRequiredService<ILogger<DisplayModule>>()));
         _services = collection.BuildServiceProvider();
 

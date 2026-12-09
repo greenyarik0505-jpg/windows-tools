@@ -16,7 +16,7 @@
     <value>Displays</value>
   </data>
   <data name="Module_Description" xml:space="preserve">
-    <value>Brightness and power of each monitor.</value>
+    <value>Brightness and power of each monitor, and Bluetooth during sleep.</value>
   </data>
   <data name="Flyout_Title" xml:space="preserve">
     <value>Displays</value>
@@ -47,5 +47,14 @@
   </data>
   <data name="Monitor_Power_OnlyScreen" xml:space="preserve">
     <value>Not available for your only screen: you would have no way to turn it back on from here.</value>
+  </data>
+  <data name="Bluetooth_Sleep_Toggle" xml:space="preserve">
+    <value>Turn off Bluetooth while the PC sleeps</value>
+  </data>
+  <data name="Bluetooth_Sleep_Description" xml:space="preserve">
+    <value>Headphones in your bag will not connect to a sleeping laptop. After wake, Bluetooth turns back on only if it was on before sleep.</value>
+  </data>
+  <data name="Bluetooth_NoRadio" xml:space="preserve">
+    <value>This PC has no Bluetooth.</value>
   </data>
 </root>
