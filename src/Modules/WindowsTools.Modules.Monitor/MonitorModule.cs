@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Media;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Tray;
+using WindowsTools.Modules.Monitor.NetworkDisk;
 using WindowsTools.Modules.Monitor.Power;
 
 namespace WindowsTools.Modules.Monitor;
@@ -43,6 +44,8 @@ public sealed class MonitorModule : IModule, IDisposable
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<IPowerTelemetrySource, WindowsPowerTelemetrySource>();
         services.TryAddSingleton<PowerMonitorService>();
+        services.TryAddSingleton<INetworkDiskSource, WindowsNetworkDiskSource>();
+        services.TryAddSingleton<NetworkDiskService>();
     }
 
     /// <inheritdoc />
@@ -59,11 +62,12 @@ public sealed class MonitorModule : IModule, IDisposable
 
         var monitorService = _services.GetRequiredService<PowerMonitorService>();
         await monitorService.StartAsync(ct).ConfigureAwait(false);
+        var netDiskService = _services.GetService<NetworkDiskService>();
 
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterPowerSection(trayHost, monitorService, localization);
+        RegisterPowerSection(trayHost, monitorService, netDiskService, localization);
 
-        _languageChangedHandler = (_, _) => RegisterPowerSection(trayHost, monitorService, localization);
+        _languageChangedHandler = (_, _) => RegisterPowerSection(trayHost, monitorService, netDiskService, localization);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -84,6 +88,7 @@ public sealed class MonitorModule : IModule, IDisposable
         }
 
         _services?.GetService<PowerMonitorService>()?.Stop();
+        _services?.GetService<NetworkDiskService>()?.Stop();
         return Task.CompletedTask;
     }
 
@@ -109,6 +114,7 @@ public sealed class MonitorModule : IModule, IDisposable
     private void RegisterPowerSection(
         ITrayHost trayHost,
         PowerMonitorService monitorService,
+        NetworkDiskService? netDiskService,
         ILocalizationService localization)
     {
         lock (_trayGate)
@@ -118,12 +124,13 @@ public sealed class MonitorModule : IModule, IDisposable
                 ModuleId,
                 localization.GetString(ModuleId, "Power_SectionTitle"),
                 Order: 20,
-                () => BuildFlyoutContent(monitorService, localization)));
+                () => BuildFlyoutContent(monitorService, netDiskService, localization)));
         }
     }
 
     private static StackPanel BuildFlyoutContent(
         PowerMonitorService service,
+        NetworkDiskService? netDiskService,
         ILocalizationService localization)
     {
         var panel = new StackPanel { Spacing = 8 };
@@ -326,6 +333,17 @@ public sealed class MonitorModule : IModule, IDisposable
         panel.Children.Add(batteryPanel);
         panel.Children.Add(energySaverBadge);
         panel.Children.Add(modeRow);
+        if (netDiskService is not null)
+        {
+            panel.Children.Add(new Border
+            {
+                Height = 1,
+                Margin = new Thickness(0, 2, 0, 2),
+                Background = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"]
+            });
+            panel.Children.Add(BuildNetworkDiskPanel(netDiskService, localization));
+        }
+
         return panel;
     }
 
@@ -386,5 +404,193 @@ public sealed class MonitorModule : IModule, IDisposable
 
         var format = CompositeFormat.Parse(localization.GetString(ModuleId, "Power_HealthWearFormat"));
         return string.Format(CultureInfo.CurrentCulture, format, health, wear);
+    }
+
+    private static StackPanel BuildNetworkDiskPanel(
+        NetworkDiskService service,
+        ILocalizationService localization)
+    {
+        var panel = new StackPanel { Spacing = 8 };
+
+        var adapterBox = new ComboBox { MinWidth = 140, HorizontalAlignment = HorizontalAlignment.Right };
+        var speedText = new TextBlock { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var refreshBtn = new Button
+        {
+            Padding = new Thickness(6, 4, 6, 4),
+            Content = new FontIcon { Glyph = "\uE72C", FontSize = 13 }
+        };
+        ToolTipService.SetToolTip(refreshBtn, localization.GetString(ModuleId, "NetDisk_RefreshTooltip"));
+
+        var netHeader = new Grid { ColumnSpacing = 8 };
+        netHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        netHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        netHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var netLabel = new TextBlock
+        {
+            Text = localization.GetString(ModuleId, "NetDisk_NetworkLabel"),
+            Opacity = 0.75,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(netLabel, 0);
+        Grid.SetColumn(adapterBox, 1);
+        Grid.SetColumn(refreshBtn, 2);
+        netHeader.Children.Add(netLabel);
+        netHeader.Children.Add(adapterBox);
+        netHeader.Children.Add(refreshBtn);
+
+        var drivesLabel = new TextBlock { Text = localization.GetString(ModuleId, "NetDisk_DisksLabel"), Opacity = 0.75 };
+        var drivesPanel = new StackPanel { Spacing = 6 };
+        var syncingAdapters = false;
+        string? lastAdapterSignature = null;
+
+        void ApplySnapshot(NetworkDiskSnapshot snap)
+        {
+            var speedFmt = CompositeFormat.Parse(localization.GetString(ModuleId, "NetDisk_SpeedFormat"));
+            speedText.Text = string.Format(
+                CultureInfo.CurrentCulture,
+                speedFmt,
+                NetworkDiskCalculator.FormatThroughput(snap.DownloadBytesPerSec),
+                NetworkDiskCalculator.FormatThroughput(snap.UploadBytesPerSec));
+
+            var signature = string.Join("|", snap.Adapters.Select(a => $"{a.Id}:{a.Name}"));
+            if (!string.Equals(signature, lastAdapterSignature, StringComparison.Ordinal))
+            {
+                lastAdapterSignature = signature;
+                syncingAdapters = true;
+                try
+                {
+                    adapterBox.Items.Clear();
+                    adapterBox.Items.Add(new ComboBoxItem
+                    {
+                        Content = localization.GetString(ModuleId, "NetDisk_AllAdapters"),
+                        Tag = string.Empty
+                    });
+
+                    var selectedIndex = 0;
+                    for (var i = 0; i < snap.Adapters.Count; i++)
+                    {
+                        var adapter = snap.Adapters[i];
+                        adapterBox.Items.Add(new ComboBoxItem { Content = adapter.Name, Tag = adapter.Id });
+                        if (string.Equals(adapter.Id, snap.SelectedAdapterId, StringComparison.Ordinal))
+                        {
+                            selectedIndex = i + 1;
+                        }
+                    }
+
+                    adapterBox.SelectedIndex = selectedIndex;
+                }
+                finally
+                {
+                    syncingAdapters = false;
+                }
+            }
+
+            drivesPanel.Children.Clear();
+            var driveFmt = CompositeFormat.Parse(localization.GetString(ModuleId, "NetDisk_DriveFreeFormat"));
+            var removableSuffix = localization.GetString(ModuleId, "NetDisk_RemovableSuffix");
+            foreach (var d in snap.Drives)
+            {
+                var rootName = d.RootPath.TrimEnd('\\');
+                var title = string.IsNullOrWhiteSpace(d.Label) ? rootName : $"{d.Label} ({rootName})";
+                if (d.DriveType == DriveType.Removable)
+                {
+                    title += removableSuffix;
+                }
+
+                var freeText = string.Format(
+                    CultureInfo.CurrentCulture,
+                    driveFmt,
+                    NetworkDiskCalculator.FormatStorageSize(d.FreeBytes),
+                    NetworkDiskCalculator.FormatStorageSize(d.TotalBytes));
+
+                var rowPanel = new StackPanel { Spacing = 2 };
+                rowPanel.Children.Add(CreateMetricRow(
+                    new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis },
+                    new TextBlock { Text = freeText, Opacity = 0.8, HorizontalAlignment = HorizontalAlignment.Right }));
+                rowPanel.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = d.UsedPercent });
+                drivesPanel.Children.Add(rowPanel);
+            }
+        }
+
+        adapterBox.SelectionChanged += (_, _) =>
+        {
+            if (syncingAdapters || adapterBox.SelectedItem is not ComboBoxItem item)
+            {
+                return;
+            }
+
+            var tag = item.Tag as string;
+            service.SelectAdapter(string.IsNullOrEmpty(tag) ? null : tag);
+        };
+
+        void OnChanged(object? sender, EventArgs e)
+        {
+            if (panel.XamlRoot?.IsHostVisible != true)
+            {
+                return;
+            }
+
+            panel.DispatcherQueue?.TryEnqueue(() => ApplySnapshot(service.LatestSnapshot));
+        }
+
+        XamlRoot? trackedRoot = null;
+        var viewerRegistered = false;
+
+        void UpdateViewerState(bool isVisible)
+        {
+            if (isVisible == viewerRegistered)
+            {
+                return;
+            }
+
+            viewerRegistered = isVisible;
+            service.SetViewerActive(isVisible);
+        }
+
+        void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
+        {
+            UpdateViewerState(sender.IsHostVisible);
+            if (sender.IsHostVisible)
+            {
+                ApplySnapshot(service.LatestSnapshot);
+            }
+        }
+
+        refreshBtn.Click += (_, _) => service.SampleNow();
+
+        panel.Loaded += (_, _) =>
+        {
+            service.SnapshotChanged += OnChanged;
+            if (panel.XamlRoot is not null)
+            {
+                trackedRoot = panel.XamlRoot;
+                trackedRoot.Changed += OnRootChanged;
+                UpdateViewerState(trackedRoot.IsHostVisible);
+            }
+            else
+            {
+                UpdateViewerState(true);
+            }
+
+            ApplySnapshot(service.LatestSnapshot);
+        };
+
+        panel.Unloaded += (_, _) =>
+        {
+            service.SnapshotChanged -= OnChanged;
+            if (trackedRoot is not null)
+            {
+                trackedRoot.Changed -= OnRootChanged;
+                trackedRoot = null;
+            }
+
+            UpdateViewerState(false);
+        };
+
+        panel.Children.Add(netHeader);
+        panel.Children.Add(speedText);
+        panel.Children.Add(drivesLabel);
+        panel.Children.Add(drivesPanel);
+        return panel;
     }
 }

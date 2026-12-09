@@ -72,4 +72,25 @@
   <data name="Power_HealthWearFormat" xml:space="preserve">
     <value>{0:0.#}% (знос {1:0.#}%)</value>
   </data>
+  <data name="NetDisk_NetworkLabel" xml:space="preserve">
+    <value>Мережа</value>
+  </data>
+  <data name="NetDisk_AllAdapters" xml:space="preserve">
+    <value>Усі адаптери</value>
+  </data>
+  <data name="NetDisk_SpeedFormat" xml:space="preserve">
+    <value>↓ {0}  ↑ {1}</value>
+  </data>
+  <data name="NetDisk_DisksLabel" xml:space="preserve">
+    <value>Диски</value>
+  </data>
+  <data name="NetDisk_DriveFreeFormat" xml:space="preserve">
+    <value>Вільно {0} з {1}</value>
+  </data>
+  <data name="NetDisk_RemovableSuffix" xml:space="preserve">
+    <value> (Знімний)</value>
+  </data>
+  <data name="NetDisk_RefreshTooltip" xml:space="preserve">
+    <value>Оновити мережу й диски</value>
+  </data>
 </root>
