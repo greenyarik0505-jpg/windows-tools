@@ -6,6 +6,11 @@ namespace WindowsTools.Core.Hotkeys;
 /// Default implementation of <see cref="IHotkeyService"/> with module/system conflict detection
 /// and UI-thread callback dispatch.
 /// </summary>
+/// <remarks>
+/// The backend may marshal <c>Register</c>/<c>Unregister</c> to its message thread and wait for it,
+/// while that same thread raises <see cref="IHotkeyBackend.HotkeyPressed"/>. The press path therefore
+/// never takes <c>_gate</c>: it reads an immutable id-to-entry snapshot that is republished under the lock.
+/// </remarks>
 public sealed partial class HotkeyService : IHotkeyService, IDisposable
 {
     private readonly IHotkeyBackend _backend;
@@ -13,9 +18,9 @@ public sealed partial class HotkeyService : IHotkeyService, IDisposable
     private readonly SynchronizationContext? _uiContext;
     private readonly Lock _gate = new();
     private readonly Dictionary<(string ModuleId, string ActionId), RegistrationEntry> _byKey = [];
-    private readonly Dictionary<int, RegistrationEntry> _byId = [];
+    private Dictionary<int, RegistrationEntry> _byId = [];
     private int _nextId = 1;
-    private bool _disposed;
+    private volatile bool _disposed;
 
     /// <summary>
     /// Initializes a new instance of <see cref="HotkeyService"/>.
@@ -66,12 +71,12 @@ public sealed partial class HotkeyService : IHotkeyService, IDisposable
                 if (existing.Gesture == gesture)
                 {
                     _byKey[key] = existing with { Callback = callback };
-                    _byId[existing.Id] = _byKey[key];
+                    SetById(existing.Id, _byKey[key]);
                     return HotkeyRegistrationResult.Ok();
                 }
 
                 _backend.Unregister(existing.Id);
-                _byId.Remove(existing.Id);
+                RemoveById(existing.Id);
                 _byKey.Remove(key);
             }
 
@@ -84,7 +89,7 @@ public sealed partial class HotkeyService : IHotkeyService, IDisposable
 
             var entry = new RegistrationEntry(id, moduleId, actionId, gesture, callback);
             _byKey[key] = entry;
-            _byId[id] = entry;
+            SetById(id, entry);
             LogRegistered(_logger, gesture, moduleId, actionId);
             return HotkeyRegistrationResult.Ok();
         }
@@ -103,7 +108,7 @@ public sealed partial class HotkeyService : IHotkeyService, IDisposable
                 return false;
             }
 
-            _byId.Remove(entry.Id);
+            RemoveById(entry.Id);
             _backend.Unregister(entry.Id);
             LogUnregistered(_logger, entry.Gesture, moduleId, actionId);
             return true;
@@ -125,7 +130,7 @@ public sealed partial class HotkeyService : IHotkeyService, IDisposable
             foreach (var entry in toRemove)
             {
                 _byKey.Remove((entry.ModuleId, entry.ActionId));
-                _byId.Remove(entry.Id);
+                RemoveById(entry.Id);
                 _backend.Unregister(entry.Id);
             }
 
@@ -205,7 +210,7 @@ public sealed partial class HotkeyService : IHotkeyService, IDisposable
             }
 
             _byKey.Clear();
-            _byId.Clear();
+            Volatile.Write(ref _byId, []);
         }
     }
 
@@ -224,26 +229,49 @@ public sealed partial class HotkeyService : IHotkeyService, IDisposable
         return null;
     }
 
+    // Copy-on-write so OnBackendHotkeyPressed can read without the lock. Callers hold _gate.
+    private void SetById(int id, RegistrationEntry entry) =>
+        Volatile.Write(ref _byId, new Dictionary<int, RegistrationEntry>(_byId) { [id] = entry });
+
+    private void RemoveById(int id)
+    {
+        if (!_byId.ContainsKey(id))
+        {
+            return;
+        }
+
+        var next = new Dictionary<int, RegistrationEntry>(_byId);
+        next.Remove(id);
+        Volatile.Write(ref _byId, next);
+    }
+
     private void OnBackendHotkeyPressed(int id)
     {
-        Action? callback;
-        lock (_gate)
+        if (_disposed || !Volatile.Read(ref _byId).TryGetValue(id, out var entry))
         {
-            if (!_byId.TryGetValue(id, out var entry))
-            {
-                return;
-            }
-
-            callback = entry.Callback;
+            return;
         }
 
         if (_uiContext is not null)
         {
-            _uiContext.Post(static state => ((Action)state!)(), callback);
+            _uiContext.Post(static state => ((InvocationState)state!).Invoke(), new InvocationState(this, entry));
         }
         else
         {
-            callback();
+            InvokeCallback(entry);
+        }
+    }
+
+    // A throwing module callback must not crash the UI thread or the backend message loop.
+    private void InvokeCallback(RegistrationEntry entry)
+    {
+        try
+        {
+            entry.Callback();
+        }
+        catch (Exception ex)
+        {
+            LogCallbackFailed(_logger, entry.Gesture, entry.ModuleId, entry.ActionId, ex);
         }
     }
 
@@ -261,6 +289,14 @@ public sealed partial class HotkeyService : IHotkeyService, IDisposable
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Unregistered {Count} hotkeys for module {ModuleId}.")]
     private static partial void LogModuleUnregistered(ILogger logger, int count, string moduleId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Hotkey callback for {Gesture} ({ModuleId}.{ActionId}) threw an exception.")]
+    private static partial void LogCallbackFailed(ILogger logger, HotkeyGesture gesture, string moduleId, string actionId, Exception exception);
+
+    private sealed record InvocationState(HotkeyService Service, RegistrationEntry Entry)
+    {
+        public void Invoke() => Service.InvokeCallback(Entry);
+    }
 
     private sealed record RegistrationEntry(
         int Id,

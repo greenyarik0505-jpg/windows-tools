@@ -5,8 +5,11 @@ namespace WindowsTools.Modules.Switcher;
 /// </summary>
 public enum SwitcherMode
 {
+    /// <summary>Every eligible window, one entry per window.</summary>
     AllWindows = 0,
+    /// <summary>Only the windows of the foreground application.</summary>
     CurrentAppWindows = 1,
+    /// <summary>One entry per application, its windows grouped together.</summary>
     GroupedByApp = 2,
 }
 
