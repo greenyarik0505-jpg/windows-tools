@@ -17,7 +17,7 @@ namespace WindowsTools.Modules.Island;
 /// <summary>
 /// Optional top-screen Island overlay module displaying prioritized activities from other modules.
 /// </summary>
-public sealed partial class IslandModule : IModule, IAsyncDisposable
+public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAsyncDisposable
 {
     internal const string ModuleId = "island";
 
@@ -41,6 +41,7 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
     private IMediaSessionSource? _mediaSource;
     private bool _ownsMediaSource;
     private MediaActivityPublisher? _mediaPublisher;
+    private MediaLyricsService? _lyricsService;
     private MediaExpandedView? _mediaExpandedView;
     private CancellationTokenSource? _mediaCts;
     private Task? _mediaStartTask;
@@ -136,6 +137,24 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
     /// Gets the active timer/stopwatch/focus service while the module is running, or <c>null</c> when stopped.
     /// </summary>
     public IslandTimerService? TimerService => _timerService;
+
+    /// <summary>Gets the active lyrics service while the module is running, or <c>null</c> when stopped.</summary>
+    public MediaLyricsService? LyricsService => _lyricsService;
+
+    /// <inheritdoc />
+    public object CreateSettingsContent()
+    {
+        var panel = new StackPanel { Spacing = 8 };
+        var toggle = new ToggleSwitch
+        {
+            Header = GetLocalized("Island_Lyrics_Toggle", "Show synced lyrics (lrclib.net)"),
+            IsOn = _lyricsService?.IsEnabled ?? false,
+            IsEnabled = _lyricsService is not null
+        };
+        toggle.Toggled += async (_, _) => { if (_lyricsService is not null) { await _lyricsService.SetEnabledAsync(toggle.IsOn); } };
+        panel.Children.Add(toggle);
+        return panel;
+    }
 
     /// <inheritdoc />
     public void ConfigureServices(IServiceCollection services)
@@ -529,9 +548,11 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
 
         Func<MediaActivityPublisher, object>? expandedContentFactory = _dispatcherQueue is null
             ? null
-            : publisher => _mediaExpandedView ??= new MediaExpandedView(publisher);
+            : publisher => _mediaExpandedView ??= new MediaExpandedView(publisher, _lyricsService);
 
+        _lyricsService ??= new MediaLyricsService(settingsStore: _settingsStore);
         _mediaPublisher = new MediaActivityPublisher(_activityHub, _mediaSource, expandedContentFactory);
+        _ = _lyricsService.StartAsync(_mediaPublisher, CancellationToken.None);
 
         _mediaCts = new CancellationTokenSource();
         _mediaStartTask = StartMediaSourceAsync(_mediaSource, _mediaCts.Token);
@@ -577,6 +598,12 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
 
         _mediaPublisher?.Dispose();
         _mediaPublisher = null;
+
+        if (_lyricsService is not null)
+        {
+            await _lyricsService.DisposeAsync().ConfigureAwait(false);
+            _lyricsService = null;
+        }
 
         if (_mediaSource is not null)
         {

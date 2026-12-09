@@ -126,4 +126,7 @@
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Unknown artist</value>
   </data>
+  <data name="Island_Lyrics_Toggle" xml:space="preserve">
+    <value>Show synced lyrics (lrclib.net)</value>
+  </data>
 </root>

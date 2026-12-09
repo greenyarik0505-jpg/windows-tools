@@ -16,6 +16,7 @@ namespace WindowsTools.Modules.Island.Media;
 internal sealed class MediaExpandedView : Grid
 {
     private readonly MediaActivityPublisher _publisher;
+    private readonly MediaLyricsService? _lyricsService;
     private readonly Image _artworkImage;
     private readonly FontIcon _artworkFallbackIcon;
     private readonly Button _previousButton;
@@ -28,17 +29,20 @@ internal sealed class MediaExpandedView : Grid
     private readonly TextBlock _elapsedText;
     private readonly Slider _seekSlider;
     private readonly TextBlock _durationText;
+    private readonly TextBlock _lyricLineText;
     private readonly DispatcherTimer _tickTimer;
 
     private byte[]? _lastThumbnailBytes;
     private bool _isUpdatingSlider;
     private CancellationTokenSource? _seekDebounceCts;
 
-    public MediaExpandedView(MediaActivityPublisher publisher)
+    public MediaExpandedView(MediaActivityPublisher publisher, MediaLyricsService? lyricsService = null)
     {
         _publisher = publisher;
+        _lyricsService = lyricsService;
 
         RowSpacing = 4;
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
@@ -197,6 +201,18 @@ internal sealed class MediaExpandedView : Grid
         SetRow(_timelineRow, 1);
         Children.Add(_timelineRow);
 
+        _lyricLineText = new TextBlock
+        {
+            FontSize = 11.5,
+            FontStyle = Windows.UI.Text.FontStyle.Italic,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Opacity = 0.85,
+            Visibility = Visibility.Collapsed
+        };
+        SetRow(_lyricLineText, 2);
+        Children.Add(_lyricLineText);
+
         _tickTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _tickTimer.Tick += OnTickTimerTick;
 
@@ -209,12 +225,14 @@ internal sealed class MediaExpandedView : Grid
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         _publisher.StateChanged += OnPublisherStateChanged;
+        if (_lyricsService is not null) { _lyricsService.LyricsChanged += OnPublisherStateChanged; }
         UpdateFromPublisher();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         _publisher.StateChanged -= OnPublisherStateChanged;
+        if (_lyricsService is not null) { _lyricsService.LyricsChanged -= OnPublisherStateChanged; }
         _tickTimer.Stop();
         _seekDebounceCts?.Cancel();
         _seekDebounceCts?.Dispose();
@@ -302,6 +320,18 @@ internal sealed class MediaExpandedView : Grid
             {
                 _isUpdatingSlider = false;
             }
+        }
+
+        var lyricLine = _lyricsService?.CurrentLyrics?.GetActiveLine(position);
+        if (!string.IsNullOrWhiteSpace(lyricLine))
+        {
+            _lyricLineText.Text = lyricLine;
+            _lyricLineText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _lyricLineText.Text = string.Empty;
+            _lyricLineText.Visibility = Visibility.Collapsed;
         }
     }
 
