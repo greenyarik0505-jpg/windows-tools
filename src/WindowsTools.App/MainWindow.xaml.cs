@@ -1,21 +1,25 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.Graphics;
 using WindowsTools.App.Services;
 using WindowsTools.Core.Localization;
+using WindowsTools.Core.Modules;
 using WindowsTools.Core.Startup;
+using WindowsTools.Interop;
+using WinRT.Interop;
 
 namespace WindowsTools.App;
 
 /// <summary>
-/// Application settings window opened on demand from the tray.
+/// Settings window opened from the tray: General, Modules and About pages.
 /// </summary>
 public sealed partial class MainWindow : Window
 {
+    private const int _defaultWidth = 960;
+    private const int _defaultHeight = 680;
+
     private readonly ILocalizationService _localizationService;
-    private readonly ThemeService _themeService;
-    private readonly IAutostartService _autostartService;
-    private bool _autostartFailed;
-    private bool _isUpdatingSelections;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MainWindow"/> class.
@@ -23,24 +27,44 @@ public sealed partial class MainWindow : Window
     /// <param name="localizationService">Localization service managing UI language.</param>
     /// <param name="themeService">Theme service managing light/dark/system appearance.</param>
     /// <param name="autostartService">Service that turns start-with-Windows on and off.</param>
-    public MainWindow(ILocalizationService localizationService, ThemeService themeService, IAutostartService autostartService)
+    /// <param name="moduleManager">Manager that starts and stops modules.</param>
+    /// <param name="updateCoordinator">Coordinator handling app update checks and installation.</param>
+    /// <param name="logger">Logger for settings window failures.</param>
+    public MainWindow(
+        ILocalizationService localizationService,
+        ThemeService themeService,
+        IAutostartService autostartService,
+        IModuleManager moduleManager,
+        AppUpdateCoordinator updateCoordinator,
+        ILogger<MainWindow> logger)
     {
         ArgumentNullException.ThrowIfNull(localizationService);
         ArgumentNullException.ThrowIfNull(themeService);
         ArgumentNullException.ThrowIfNull(autostartService);
+        ArgumentNullException.ThrowIfNull(moduleManager);
+        ArgumentNullException.ThrowIfNull(updateCoordinator);
+        ArgumentNullException.ThrowIfNull(logger);
         _localizationService = localizationService;
-        _themeService = themeService;
-        _autostartService = autostartService;
 
         InitializeComponent();
-        _themeService.RegisterWindow(this, useAcrylicBackdrop: false);
+        themeService.RegisterWindow(this, useAcrylicBackdrop: false);
+        ResizeForCurrentDpi();
+
+        GeneralView.Initialize(localizationService, themeService, autostartService);
+        ModulesView.Initialize(moduleManager, logger);
+        AboutView.Initialize(logger, updateCoordinator);
         ApplyLocalizedStrings();
-        SyncSelections();
+        Navigation.SelectedItem = GeneralNavItem;
 
         _localizationService.LanguageChanged += OnLanguageChanged;
         Activated += OnWindowActivated;
         Closed += OnWindowClosed;
     }
+
+    /// <summary>
+    /// Shows the "Modules" page, for example when the user opens settings from a module.
+    /// </summary>
+    public void ShowModulesPage() => Navigation.SelectedItem = ModulesNavItem;
 
     private void ApplyLocalizedStrings()
     {
@@ -51,150 +75,38 @@ public sealed partial class MainWindow : Window
             AppWindow.Title = title;
         }
 
-        HeaderText.Text = title;
-        GeneralSectionHeader.Text = AppStrings.Get("Settings_General_Title", "General");
-        LanguageLabel.Text = AppStrings.Get("Settings_Language_Label", "Language");
-        LanguageSystemItem.Content = AppStrings.Get("Settings_Language_System", "System default");
-        LanguageUkItem.Content = AppStrings.Get("Settings_Language_Ukrainian", "Українська");
-        LanguageEnItem.Content = AppStrings.Get("Settings_Language_English", "English");
-        ThemeLabel.Text = AppStrings.Get("Settings_Theme_Label", "Theme");
-        ThemeSystemItem.Content = AppStrings.Get("Settings_Theme_System", "System default");
-        ThemeLightItem.Content = AppStrings.Get("Settings_Theme_Light", "Light");
-        ThemeDarkItem.Content = AppStrings.Get("Settings_Theme_Dark", "Dark");
-        AutostartLabel.Text = AppStrings.Get("Settings_Autostart_Label", "Start with Windows");
-        AutostartToggle.OnContent = AppStrings.Get("Settings_Toggle_On", "On");
-        AutostartToggle.OffContent = AppStrings.Get("Settings_Toggle_Off", "Off");
-        BodyText.Text = AppStrings.Get("SettingsPlaceholder_Body", "Module settings will appear here once configured.");
+        GeneralNavItem.Content = AppStrings.Get("Settings_General_Title", "General");
+        ModulesNavItem.Content = AppStrings.Get("Settings_Modules_Title", "Modules");
+        AboutNavItem.Content = AppStrings.Get("Settings_About_Title", "About");
+        GeneralView.ApplyLocalizedStrings();
+        ModulesView.ApplyLocalizedStrings();
+        AboutView.ApplyLocalizedStrings();
     }
 
-    private void SyncSelections()
+    private void ResizeForCurrentDpi()
     {
-        _isUpdatingSelections = true;
-        try
-        {
-            var langIndex = _localizationService.CurrentLanguage switch
-            {
-                AppLanguage.UkUa => 1,
-                AppLanguage.EnUs => 2,
-                _ => 0
-            };
-
-            // Toggle index once so WinUI ComboBox redraws updated ComboBoxItem text while closed.
-            LanguageComboBox.SelectedIndex = -1;
-            LanguageComboBox.SelectedIndex = langIndex;
-
-            var themeIndex = _themeService.CurrentTheme switch
-            {
-                AppTheme.Light => 1,
-                AppTheme.Dark => 2,
-                _ => 0
-            };
-
-            ThemeComboBox.SelectedIndex = -1;
-            ThemeComboBox.SelectedIndex = themeIndex;
-
-            SyncAutostart();
-        }
-        finally
-        {
-            _isUpdatingSelections = false;
-        }
-    }
-
-    // Reads the real system state, so an entry removed in Task Manager or regedit shows as off.
-    private void SyncAutostart()
-    {
-        var state = _autostartService.GetState();
-        AutostartToggle.IsOn = state == AutostartState.Enabled;
-
-        string? hint = null;
-        if (_autostartFailed)
-        {
-            hint = AppStrings.Get("Settings_Autostart_Error", "Couldn't change the startup setting. Details are in the log.");
-        }
-        else if (state == AutostartState.DisabledBySystem)
-        {
-            hint = AppStrings.Get("Settings_Autostart_DisabledBySystem", "Turned off in Task Manager › Startup apps. Turn it on here to allow it again.");
-        }
-
-        AutostartHint.Text = hint ?? string.Empty;
-        AutostartHint.Visibility = hint is null ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private void OnAutostartToggled(object sender, RoutedEventArgs e)
-    {
-        if (_isUpdatingSelections)
+        if (AppWindow is null)
         {
             return;
         }
 
-        _autostartFailed = !_autostartService.TrySetEnabled(AutostartToggle.IsOn);
-        _isUpdatingSelections = true;
-        try
-        {
-            SyncAutostart();
-        }
-        finally
-        {
-            _isUpdatingSelections = false;
-        }
+        // AppWindow sizes are physical pixels; scale so the window looks the same at 100 % and 200 %.
+        var dpi = WindowPlacementInterop.GetWindowDpi(WindowNative.GetWindowHandle(this));
+        var scale = dpi == 0 ? 1.0 : dpi / 96.0;
+        AppWindow.Resize(new SizeInt32((int)(_defaultWidth * scale), (int)(_defaultHeight * scale)));
     }
 
-    private void OnWindowActivated(object sender, WindowActivatedEventArgs args)
+    private void OnNavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (args.WindowActivationState == WindowActivationState.Deactivated)
-        {
-            return;
-        }
+        var tag = (args.SelectedItem as NavigationViewItem)?.Tag as string;
+        GeneralView.Visibility = tag is "General" or null ? Visibility.Visible : Visibility.Collapsed;
+        ModulesView.Visibility = tag == "Modules" ? Visibility.Visible : Visibility.Collapsed;
+        AboutView.Visibility = tag == "About" ? Visibility.Visible : Visibility.Collapsed;
+        PageScroller.ChangeView(null, 0, null, disableAnimation: true);
 
-        _isUpdatingSelections = true;
-        try
+        if (tag == "Modules")
         {
-            SyncAutostart();
-        }
-        finally
-        {
-            _isUpdatingSelections = false;
-        }
-    }
-
-    private async void OnLanguageSelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isUpdatingSelections)
-        {
-            return;
-        }
-
-        var selected = LanguageComboBox.SelectedIndex switch
-        {
-            1 => AppLanguage.UkUa,
-            2 => AppLanguage.EnUs,
-            _ => AppLanguage.System
-        };
-
-        if (selected != _localizationService.CurrentLanguage)
-        {
-            await _localizationService.SetLanguageAsync(selected);
-        }
-    }
-
-    private async void OnThemeSelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isUpdatingSelections)
-        {
-            return;
-        }
-
-        var selected = ThemeComboBox.SelectedIndex switch
-        {
-            1 => AppTheme.Light,
-            2 => AppTheme.Dark,
-            _ => AppTheme.System
-        };
-
-        if (selected != _themeService.CurrentTheme)
-        {
-            await _themeService.SetThemeAsync(selected);
+            ModulesView.Rebuild();
         }
     }
 
@@ -203,13 +115,24 @@ public sealed partial class MainWindow : Window
         DispatcherQueue.TryEnqueue(() =>
         {
             ApplyLocalizedStrings();
-            SyncSelections();
+            GeneralView.Refresh();
         });
+    }
+
+    // Windows state can change while the window is in the background (Task Manager, regedit), so re-read it.
+    private void OnWindowActivated(object sender, WindowActivatedEventArgs args)
+    {
+        if (args.WindowActivationState != WindowActivationState.Deactivated)
+        {
+            GeneralView.Refresh();
+        }
     }
 
     private void OnWindowClosed(object sender, WindowEventArgs args)
     {
         _localizationService.LanguageChanged -= OnLanguageChanged;
+        ModulesView.Detach();
+        AboutView.Detach();
         Activated -= OnWindowActivated;
         Closed -= OnWindowClosed;
     }

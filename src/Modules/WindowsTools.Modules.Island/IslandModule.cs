@@ -9,6 +9,7 @@ using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
+using WindowsTools.Modules.Island.Media;
 using WindowsTools.Modules.Island.Timers;
 
 namespace WindowsTools.Modules.Island;
@@ -16,7 +17,7 @@ namespace WindowsTools.Modules.Island;
 /// <summary>
 /// Optional top-screen Island overlay module displaying prioritized activities from other modules.
 /// </summary>
-public sealed class IslandModule : IModule, IAsyncDisposable
+public sealed partial class IslandModule : IModule, IAsyncDisposable
 {
     internal const string ModuleId = "island";
 
@@ -28,6 +29,7 @@ public sealed class IslandModule : IModule, IAsyncDisposable
     private readonly ILocalizationService? _localization;
     private readonly ITimerAlertPlayer? _injectedAlertPlayer;
     private readonly TimeProvider? _timeProvider;
+    private readonly IMediaSessionSource? _injectedMediaSource;
     private readonly Lock _trayGate = new();
 
     private IslandViewModel? _viewModel;
@@ -36,11 +38,25 @@ public sealed class IslandModule : IModule, IAsyncDisposable
     private WindowsTimerAlertPlayer? _ownedAlertPlayer;
     private TimerExpandedView? _timerExpandedView;
     private IDisposable? _traySectionRegistration;
+    private IMediaSessionSource? _mediaSource;
+    private bool _ownsMediaSource;
+    private MediaActivityPublisher? _mediaPublisher;
+    private MediaExpandedView? _mediaExpandedView;
+    private CancellationTokenSource? _mediaCts;
+    private Task? _mediaStartTask;
     private EventHandler? _languageChangedHandler;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="IslandModule"/> class.
     /// </summary>
+    /// <param name="activityHub">Shared activity hub.</param>
+    /// <param name="dispatcherQueue">Optional UI dispatcher queue; pass <c>null</c> in headless unit tests.</param>
+    /// <param name="logger">Optional logger for overlay diagnostics.</param>
+    /// <param name="settingsStore">Optional settings store used to persist timer state.</param>
+    /// <param name="trayHost">Optional tray host for the timers section.</param>
+    /// <param name="localization">Optional localization service for live language updates.</param>
+    /// <param name="alertPlayer">Optional timer alert player; a Windows player is created when omitted and a UI dispatcher is available.</param>
+    /// <param name="timeProvider">Optional time provider; defaults to the system clock.</param>
     [ActivatorUtilitiesConstructor]
     public IslandModule(
         IActivityHub activityHub,
@@ -51,9 +67,45 @@ public sealed class IslandModule : IModule, IAsyncDisposable
         ILocalizationService? localization = null,
         ITimerAlertPlayer? alertPlayer = null,
         TimeProvider? timeProvider = null)
+        : this(
+            activityHub,
+            mediaSessionSource: null,
+            dispatcherQueue,
+            logger,
+            settingsStore,
+            trayHost,
+            localization,
+            alertPlayer,
+            timeProvider)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="IslandModule"/> class with an explicit media session source.
+    /// </summary>
+    /// <param name="activityHub">Shared activity hub.</param>
+    /// <param name="mediaSessionSource">Media session source; when <c>null</c> a Windows source is created if a UI dispatcher is available.</param>
+    /// <param name="dispatcherQueue">Optional UI dispatcher queue; pass <c>null</c> in headless unit tests.</param>
+    /// <param name="logger">Optional logger for overlay diagnostics.</param>
+    /// <param name="settingsStore">Optional settings store used to persist timer state.</param>
+    /// <param name="trayHost">Optional tray host for the timers section.</param>
+    /// <param name="localization">Optional localization service for live language updates.</param>
+    /// <param name="alertPlayer">Optional timer alert player; a Windows player is created when omitted and a UI dispatcher is available.</param>
+    /// <param name="timeProvider">Optional time provider; defaults to the system clock.</param>
+    public IslandModule(
+        IActivityHub activityHub,
+        IMediaSessionSource? mediaSessionSource,
+        DispatcherQueue? dispatcherQueue = null,
+        ILogger<IslandOverlayWindow>? logger = null,
+        ISettingsStore? settingsStore = null,
+        ITrayHost? trayHost = null,
+        ILocalizationService? localization = null,
+        ITimerAlertPlayer? alertPlayer = null,
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(activityHub);
         _activityHub = activityHub;
+        _injectedMediaSource = mediaSessionSource;
         _dispatcherQueue = dispatcherQueue;
         _logger = logger;
         _settingsStore = settingsStore;
@@ -92,6 +144,7 @@ public sealed class IslandModule : IModule, IAsyncDisposable
         services.AddSingleton(this);
     }
 
+
     /// <inheritdoc />
     public async Task StartAsync(CancellationToken ct)
     {
@@ -99,47 +152,57 @@ public sealed class IslandModule : IModule, IAsyncDisposable
 
         IslandStrings.Configure(_localization);
         _viewModel ??= new IslandViewModel(_activityHub);
+        StartMediaMonitoring();
 
-        if (_timerService is null)
+        try
         {
-            ITimerAlertPlayer? alertPlayer = _injectedAlertPlayer;
-            if (alertPlayer is null && _dispatcherQueue is not null)
+            if (_timerService is null)
             {
-                _ownedAlertPlayer = new WindowsTimerAlertPlayer();
-                alertPlayer = _ownedAlertPlayer;
+                ITimerAlertPlayer? alertPlayer = _injectedAlertPlayer;
+                if (alertPlayer is null && _dispatcherQueue is not null)
+                {
+                    _ownedAlertPlayer = new WindowsTimerAlertPlayer();
+                    alertPlayer = _ownedAlertPlayer;
+                }
+
+                Func<IslandTimerService, object>? expandedFactory = _dispatcherQueue is null
+                    ? null
+                    : service => _timerExpandedView ??= new TimerExpandedView(service);
+
+                _timerService = new IslandTimerService(
+                    _activityHub,
+                    _settingsStore,
+                    alertPlayer,
+                    _timeProvider,
+                    _localization,
+                    expandedFactory);
             }
 
-            Func<IslandTimerService, object>? expandedFactory = _dispatcherQueue is null
-                ? null
-                : service => _timerExpandedView ??= new TimerExpandedView(service);
+            await _timerService.StartAsync(ct).ConfigureAwait(false);
 
-            _timerService = new IslandTimerService(
-                _activityHub,
-                _settingsStore,
-                alertPlayer,
-                _timeProvider,
-                _localization,
-                expandedFactory);
-        }
-
-        await _timerService.StartAsync(ct).ConfigureAwait(false);
-
-        if (_trayHost is not null)
-        {
-            RegisterTimerTraySection(_trayHost, _timerService);
-        }
-
-        if (_localization is not null && _languageChangedHandler is null)
-        {
-            _languageChangedHandler = (_, _) =>
+            if (_trayHost is not null)
             {
-                _timerService?.EvaluateAndPublish(suppressAlerts: true);
-                if (_trayHost is not null && _timerService is not null)
+                RegisterTimerTraySection(_trayHost, _timerService);
+            }
+
+            if (_localization is not null && _languageChangedHandler is null)
+            {
+                _languageChangedHandler = (_, _) =>
                 {
-                    RegisterTimerTraySection(_trayHost, _timerService);
-                }
-            };
-            _localization.LanguageChanged += _languageChangedHandler;
+                    _mediaPublisher?.Refresh();
+                    _timerService?.EvaluateAndPublish(suppressAlerts: true);
+                    if (_trayHost is not null && _timerService is not null)
+                    {
+                        RegisterTimerTraySection(_trayHost, _timerService);
+                    }
+                };
+                _localization.LanguageChanged += _languageChangedHandler;
+            }
+        }
+        catch
+        {
+            await StopAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
         }
 
         if (_dispatcherQueue is not null)
@@ -161,15 +224,7 @@ public sealed class IslandModule : IModule, IAsyncDisposable
                 tcs.TrySetCanceled(ct);
             }
 
-            try
-            {
-                await tcs.Task.ConfigureAwait(false);
-            }
-            catch
-            {
-                await StopAsync(CancellationToken.None).ConfigureAwait(false);
-                throw;
-            }
+            await CleanupOnFailureAsync(tcs.Task).ConfigureAwait(false);
         }
     }
 
@@ -200,7 +255,9 @@ public sealed class IslandModule : IModule, IAsyncDisposable
         _ownedAlertPlayer?.Dispose();
         _ownedAlertPlayer = null;
 
-        if (_dispatcherQueue is not null && _overlayWindow is not null)
+        await StopMediaMonitoringAsync(ct).ConfigureAwait(false);
+
+        if (_overlayWindow is not null && _dispatcherQueue is not null)
         {
             var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             if (!_dispatcherQueue.TryEnqueue(() =>
@@ -210,6 +267,7 @@ public sealed class IslandModule : IModule, IAsyncDisposable
                     _overlayWindow?.Shutdown();
                     _overlayWindow = null;
                     _timerExpandedView = null;
+                    _mediaExpandedView = null;
                     _viewModel?.Dispose();
                     _viewModel = null;
                     tcs.TrySetResult();
@@ -221,6 +279,7 @@ public sealed class IslandModule : IModule, IAsyncDisposable
             }))
             {
                 _timerExpandedView = null;
+                _mediaExpandedView = null;
                 _viewModel?.Dispose();
                 _viewModel = null;
                 tcs.TrySetResult();
@@ -231,6 +290,7 @@ public sealed class IslandModule : IModule, IAsyncDisposable
         }
 
         _timerExpandedView = null;
+        _mediaExpandedView = null;
         _viewModel?.Dispose();
         _viewModel = null;
     }
@@ -430,4 +490,114 @@ public sealed class IslandModule : IModule, IAsyncDisposable
 
         return IslandStrings.Get(key, fallback);
     }
+
+    private async Task CleanupOnFailureAsync(Task uiStartTask)
+    {
+        try
+        {
+            await uiStartTask.ConfigureAwait(false);
+        }
+        catch
+        {
+            // Overlay creation failed: tear down timers, tray, media and the view model so a retry starts clean.
+            await StopAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private void StartMediaMonitoring()
+    {
+        if (_mediaPublisher is not null)
+        {
+            return;
+        }
+
+        if (_injectedMediaSource is not null)
+        {
+            _mediaSource = _injectedMediaSource;
+            _ownsMediaSource = false;
+        }
+        else if (_dispatcherQueue is not null)
+        {
+            _mediaSource = new WindowsMediaSessionSource(_logger);
+            _ownsMediaSource = true;
+        }
+        else
+        {
+            return;
+        }
+
+        Func<MediaActivityPublisher, object>? expandedContentFactory = _dispatcherQueue is null
+            ? null
+            : publisher => _mediaExpandedView ??= new MediaExpandedView(publisher);
+
+        _mediaPublisher = new MediaActivityPublisher(_activityHub, _mediaSource, expandedContentFactory);
+
+        _mediaCts = new CancellationTokenSource();
+        _mediaStartTask = StartMediaSourceAsync(_mediaSource, _mediaCts.Token);
+    }
+
+    private async Task StartMediaSourceAsync(IMediaSessionSource source, CancellationToken ct)
+    {
+        try
+        {
+            await source.StartAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            if (_logger is not null)
+            {
+                LogMediaStartFailed(_logger, ex);
+            }
+        }
+    }
+
+    private async Task StopMediaMonitoringAsync(CancellationToken ct)
+    {
+        _mediaCts?.Cancel();
+
+        if (_mediaStartTask is not null)
+        {
+            try
+            {
+                await _mediaStartTask.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+
+            _mediaStartTask = null;
+        }
+
+        _mediaCts?.Dispose();
+        _mediaCts = null;
+
+        _mediaPublisher?.Dispose();
+        _mediaPublisher = null;
+
+        if (_mediaSource is not null)
+        {
+            try
+            {
+                await _mediaSource.StopAsync(ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+
+            if (_ownsMediaSource)
+            {
+                await _mediaSource.DisposeAsync().ConfigureAwait(false);
+            }
+
+            _mediaSource = null;
+            _ownsMediaSource = false;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Media session source failed to start.")]
+    private static partial void LogMediaStartFailed(ILogger logger, Exception ex);
 }

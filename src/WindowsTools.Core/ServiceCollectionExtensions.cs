@@ -7,6 +7,7 @@ using WindowsTools.Core.Logging;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
+using WindowsTools.Core.Updates;
 
 namespace WindowsTools.Core;
 
@@ -54,6 +55,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<ILocalizationService, LocalizationService>();
         services.TryAddSingleton<ITrayHost, TrayHost>();
         services.TryAddSingleton<IActivityHub, ActivityHub>();
+        services.TryAddSingleton<IUpdateService>(_ => new GitHubUpdateService());
 
         var moduleList = modules.ToList();
         foreach (var module in moduleList)
