@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
+using WindowsTools.Modules.Agents.Pricing;
 
 namespace WindowsTools.Modules.Agents.OpenCode;
 
@@ -120,7 +121,10 @@ public sealed partial class OpenCodeProvider : IAgentProvider
             row.Model,
             row.Tokens,
             row.CreatedAt,
-            row.UpdatedAt);
+            row.UpdatedAt)
+        {
+            EstimatedCostUsd = ModelPrices.Estimate(row.Model, row.Tokens),
+        };
     }
 
     private static string FolderName(string directory)

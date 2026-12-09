@@ -24,6 +24,14 @@
   <data name="Metric_Tokens" xml:space="preserve">
     <value>{0} tokens</value>
   </data>
+  <data name="Metric_Cost" xml:space="preserve">
+    <value>≈ ${0} at API prices</value>
+    <comment>Estimated cost of the session's tokens at pay-as-you-go API prices, in US dollars. {0} is the number.</comment>
+  </data>
+  <data name="Metric_CostUnknown" xml:space="preserve">
+    <value>price unknown</value>
+    <comment>Shown instead of a cost when the session's model is not in the price table.</comment>
+  </data>
   <data name="Hooks_StatusOff" xml:space="preserve">
     <value>Instant status is off. "Needs you" is detected from Claude Code logs, which can take a while.</value>
   </data>
