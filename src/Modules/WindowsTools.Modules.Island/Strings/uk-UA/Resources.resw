@@ -126,4 +126,19 @@
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Невідомий виконавець</value>
   </data>
+  <data name="Island_Accessory_Connected" xml:space="preserve">
+    <value>Підключено</value>
+  </data>
+  <data name="Island_Accessory_LowBattery" xml:space="preserve">
+    <value>Низький заряд: {0}%</value>
+  </data>
+  <data name="Island_Accessory_DismissTooltip" xml:space="preserve">
+    <value>Сховати</value>
+  </data>
+  <data name="Island_Accessory_NoneConnected" xml:space="preserve">
+    <value>Аксесуари: немає підключених</value>
+  </data>
+  <data name="Island_Accessory_TrayPrefix" xml:space="preserve">
+    <value>Аксесуари: </value>
+  </data>
 </root>
