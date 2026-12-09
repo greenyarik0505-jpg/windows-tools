@@ -126,4 +126,13 @@
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Unknown artist</value>
   </data>
+  <data name="Island_Gestures_Header" xml:space="preserve">
+    <value>Touchpad and scroll gestures</value>
+  </data>
+  <data name="Island_Gestures_ScrollLabel" xml:space="preserve">
+    <value>Scroll wheel over Island to open or collapse</value>
+  </data>
+  <data name="Island_Gestures_SwipeLabel" xml:space="preserve">
+    <value>Swipe horizontally over Island to switch tracks</value>
+  </data>
 </root>

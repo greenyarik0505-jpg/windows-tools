@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using WindowsTools.Core.Activities;
@@ -9,6 +10,7 @@ using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
+using WindowsTools.Modules.Island.Gestures;
 using WindowsTools.Modules.Island.Media;
 using WindowsTools.Modules.Island.Timers;
 
@@ -17,9 +19,10 @@ namespace WindowsTools.Modules.Island;
 /// <summary>
 /// Optional top-screen Island overlay module displaying prioritized activities from other modules.
 /// </summary>
-public sealed partial class IslandModule : IModule, IAsyncDisposable
+public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAsyncDisposable
 {
     internal const string ModuleId = "island";
+    private const string _gestureSettingsKey = "island.gestures";
 
     private readonly IActivityHub _activityHub;
     private readonly DispatcherQueue? _dispatcherQueue;
@@ -42,6 +45,8 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
     private bool _ownsMediaSource;
     private MediaActivityPublisher? _mediaPublisher;
     private MediaExpandedView? _mediaExpandedView;
+    private IslandGestureEvaluator? _gestureEvaluator;
+    private IslandGestureSettings _gestureSettings = new();
     private CancellationTokenSource? _mediaCts;
     private Task? _mediaStartTask;
     private EventHandler? _languageChangedHandler;
@@ -152,6 +157,8 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
 
         IslandStrings.Configure(_localization);
         _viewModel ??= new IslandViewModel(_activityHub);
+        await LoadGestureSettingsAsync(ct).ConfigureAwait(false);
+        _gestureEvaluator = new IslandGestureEvaluator(_gestureSettings, _timeProvider);
         StartMediaMonitoring();
 
         try
@@ -212,7 +219,12 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
             {
                 try
                 {
-                    _overlayWindow ??= new IslandOverlayWindow(_viewModel, _logger, _localization);
+                    _overlayWindow ??= new IslandOverlayWindow(
+                        _viewModel,
+                        _logger,
+                        _localization,
+                        _gestureEvaluator,
+                        HandleGestureActionAsync);
                     tcs.TrySetResult();
                 }
                 catch (Exception ex)
@@ -291,12 +303,102 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
 
         _timerExpandedView = null;
         _mediaExpandedView = null;
+        _gestureEvaluator = null;
         _viewModel?.Dispose();
         _viewModel = null;
     }
 
     /// <inheritdoc />
     public ValueTask DisposeAsync() => new(StopAsync(CancellationToken.None));
+
+    /// <inheritdoc />
+    public object CreateSettingsContent()
+    {
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = GetLocalized("Island_Gestures_Header", "Touchpad and scroll gestures"),
+            FontWeight = FontWeights.SemiBold
+        });
+
+        var scrollToggle = new ToggleSwitch
+        {
+            Header = GetLocalized("Island_Gestures_ScrollLabel", "Scroll wheel over Island to open or collapse"),
+            IsOn = _gestureSettings.ScrollToToggleEnabled
+        };
+        var swipeToggle = new ToggleSwitch
+        {
+            Header = GetLocalized("Island_Gestures_SwipeLabel", "Swipe horizontally over Island to switch media tracks"),
+            IsOn = _gestureSettings.SwipeTracksEnabled
+        };
+
+        async Task SaveGesturesAsync()
+        {
+            var next = new IslandGestureSettings
+            {
+                SchemaVersion = 1,
+                ScrollToToggleEnabled = scrollToggle.IsOn,
+                SwipeTracksEnabled = swipeToggle.IsOn
+            };
+            _gestureSettings = next;
+            if (_gestureEvaluator is not null)
+            {
+                _gestureEvaluator.Settings = next;
+            }
+
+            try
+            {
+                if (_settingsStore is not null)
+                {
+                    await _settingsStore.SaveAsync(_gestureSettingsKey, next);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (_logger is not null)
+                {
+                    LogMediaStartFailed(_logger, ex);
+                }
+            }
+        }
+
+        scrollToggle.Toggled += async (_, _) => await SaveGesturesAsync();
+        swipeToggle.Toggled += async (_, _) => await SaveGesturesAsync();
+
+        panel.Children.Add(scrollToggle);
+        panel.Children.Add(swipeToggle);
+        return panel;
+    }
+
+    private async Task LoadGestureSettingsAsync(CancellationToken ct)
+    {
+        if (_settingsStore is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _gestureSettings = await _settingsStore
+                .LoadAsync(_gestureSettingsKey, new IslandGestureSettings(), ct)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _gestureSettings = new IslandGestureSettings();
+        }
+    }
+
+    private Task HandleGestureActionAsync(IslandGestureAction action) => action switch
+    {
+        IslandGestureAction.NextTrack when _mediaPublisher is not null => _mediaPublisher.NextAsync(),
+        IslandGestureAction.PreviousTrack when _mediaPublisher is not null => _mediaPublisher.PreviousAsync(),
+        _ => Task.CompletedTask
+    };
 
     private void RegisterTimerTraySection(ITrayHost trayHost, IslandTimerService timerService)
     {

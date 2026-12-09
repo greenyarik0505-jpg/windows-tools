@@ -12,6 +12,7 @@ using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
+using WindowsTools.Modules.Island.Gestures;
 using WinRT.Interop;
 
 namespace WindowsTools.Modules.Island;
@@ -30,6 +31,8 @@ public sealed partial class IslandOverlayWindow : Window
     private readonly IslandViewModel _viewModel;
     private readonly ILogger? _logger;
     private readonly ILocalizationService? _localization;
+    private readonly IslandGestureEvaluator? _gestureEvaluator;
+    private readonly Func<IslandGestureAction, Task>? _gestureHandler;
     private readonly nint _hwnd;
     private readonly Visual _pillVisual;
     private readonly Compositor _compositor;
@@ -37,6 +40,7 @@ public sealed partial class IslandOverlayWindow : Window
     private readonly DispatcherQueueTimer _fullscreenTimer;
     private readonly DispatcherQueueTimer _collapseDelayTimer;
 
+    private bool _swipeHandledInManipulation;
     private bool _lastExpanded;
     private string? _lastFeaturedId;
     private string _lastIndicatorSignature = string.Empty;
@@ -48,15 +52,21 @@ public sealed partial class IslandOverlayWindow : Window
     /// <param name="viewModel">Island presentation state.</param>
     /// <param name="logger">Optional logger for window placement diagnostics.</param>
     /// <param name="localization">Optional localization service for live language updates.</param>
+    /// <param name="gestureEvaluator">Optional evaluator handling wheel and swipe gestures inside Island.</param>
+    /// <param name="gestureHandler">Optional callback handling track-switch gesture actions.</param>
     public IslandOverlayWindow(
         IslandViewModel viewModel,
         ILogger? logger = null,
-        ILocalizationService? localization = null)
+        ILocalizationService? localization = null,
+        IslandGestureEvaluator? gestureEvaluator = null,
+        Func<IslandGestureAction, Task>? gestureHandler = null)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         _viewModel = viewModel;
         _logger = logger;
         _localization = localization;
+        _gestureEvaluator = gestureEvaluator;
+        _gestureHandler = gestureHandler;
 
         InitializeComponent();
         _hwnd = WindowNative.GetWindowHandle(this);
@@ -268,6 +278,73 @@ public sealed partial class IslandOverlayWindow : Window
     {
         _collapseDelayTimer.Stop();
         _viewModel.Collapse();
+    }
+
+    private void OnPointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        if (_disposed || _gestureEvaluator is null)
+        {
+            return;
+        }
+
+        var props = e.GetCurrentPoint(RootGrid).Properties;
+        var action = _gestureEvaluator.EvaluateWheel(props.MouseWheelDelta, props.IsHorizontalMouseWheel);
+        if (action == IslandGestureAction.None)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        ExecuteGestureAction(action);
+    }
+
+    private void OnManipulationDelta(object sender, ManipulationDeltaRoutedEventArgs e)
+    {
+        if (_disposed || _gestureEvaluator is null || _swipeHandledInManipulation)
+        {
+            return;
+        }
+
+        var action = _gestureEvaluator.EvaluateHorizontalSwipe(e.Cumulative.Translation.X, e.Cumulative.Translation.Y);
+        if (action == IslandGestureAction.None)
+        {
+            return;
+        }
+
+        _swipeHandledInManipulation = true;
+        e.Handled = true;
+        ExecuteGestureAction(action);
+    }
+
+    private void OnManipulationCompleted(object sender, ManipulationCompletedRoutedEventArgs e) =>
+        _swipeHandledInManipulation = false;
+
+    private async void ExecuteGestureAction(IslandGestureAction action)
+    {
+        _collapseDelayTimer.Stop();
+        switch (action)
+        {
+            case IslandGestureAction.Expand:
+                _viewModel.Expand();
+                return;
+            case IslandGestureAction.Collapse:
+                _viewModel.Collapse();
+                return;
+            case IslandGestureAction.NextTrack or IslandGestureAction.PreviousTrack when _gestureHandler is not null:
+                try
+                {
+                    await _gestureHandler(action);
+                }
+                catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException or ObjectDisposedException)
+                {
+                    if (_logger is not null)
+                    {
+                        LogTopMostFailed(_logger);
+                    }
+                }
+
+                break;
+        }
     }
 
     private void RenderState()
