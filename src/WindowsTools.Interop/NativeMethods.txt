@@ -16,6 +16,9 @@ DestroyPhysicalMonitors
 DestroyWindow
 DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS
 DispatchMessageW
+DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO
+DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2
+DISPLAYCONFIG_SDR_WHITE_LEVEL
 DISPLAYCONFIG_SOURCE_DEVICE_NAME
 DISPLAYCONFIG_TARGET_DEVICE_NAME
 DisplayConfigGetDeviceInfo
@@ -43,6 +46,10 @@ GetWindowLongPtrW
 GetWindowRect
 HOT_KEY_MODIFIERS
 IsZoomed
+MagGetFullscreenColorEffect
+MagInitialize
+MagSetFullscreenColorEffect
+MagUninitialize
 MonitorFromPoint
 MonitorFromWindow
 MONITORINFOEXW
