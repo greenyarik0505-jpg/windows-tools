@@ -126,4 +126,28 @@
   <data name="Settings_About_OpenSettings" xml:space="preserve">
     <value>Відкрити теку налаштувань</value>
   </data>
+  <data name="HotkeyBox_Placeholder" xml:space="preserve">
+    <value>Натисніть комбінацію...</value>
+  </data>
+  <data name="HotkeyBox_Clear" xml:space="preserve">
+    <value>Очистити</value>
+  </data>
+  <data name="Settings_Hotkey_Label" xml:space="preserve">
+    <value>Перевірка комбінації</value>
+  </data>
+  <data name="Settings_Hotkey_Hint" xml:space="preserve">
+    <value>Натисніть комбінацію, щоб перевірити, чи вона вільна.</value>
+  </data>
+  <data name="Settings_Hotkey_Available" xml:space="preserve">
+    <value>Ця комбінація вільна.</value>
+  </data>
+  <data name="Settings_Hotkey_ModuleConflict" xml:space="preserve">
+    <value>Уже використовується модулем «{0}».</value>
+  </data>
+  <data name="Settings_Hotkey_SystemConflict" xml:space="preserve">
+    <value>Уже зайнята Windows або іншою програмою.</value>
+  </data>
+  <data name="Settings_Hotkey_Invalid" xml:space="preserve">
+    <value>Натисніть модифікатор (Ctrl, Alt, Shift або Win) разом із клавішею.</value>
+  </data>
 </root>

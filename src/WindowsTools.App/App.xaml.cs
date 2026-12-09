@@ -175,6 +175,7 @@ public partial class App : Application, IDisposable
                 _services.GetRequiredService<ThemeService>(),
                 _services.GetRequiredService<IAutostartService>(),
                 _services.GetRequiredService<IModuleManager>(),
+                _services.GetRequiredService<IHotkeyService>(),
                 _services.GetRequiredService<ILogger<MainWindow>>());
             _settingsWindow.Closed += OnSettingsWindowClosed;
         }
