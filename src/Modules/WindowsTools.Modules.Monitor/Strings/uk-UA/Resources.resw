@@ -72,4 +72,25 @@
   <data name="Power_HealthWearFormat" xml:space="preserve">
     <value>{0:0.#}% (знос {1:0.#}%)</value>
   </data>
+  <data name="Gpu_Header" xml:space="preserve">
+    <value>Відеокарта (GPU)</value>
+  </data>
+  <data name="Gpu_IntegratedTag" xml:space="preserve">
+    <value>Інтегрована</value>
+  </data>
+  <data name="Gpu_DiscreteTag" xml:space="preserve">
+    <value>Дискретна</value>
+  </data>
+  <data name="Gpu_VramFormat" xml:space="preserve">
+    <value>Пам'ять {0} / {1} · Спільна {2}</value>
+  </data>
+  <data name="Gpu_SharedOnlyVramFormat" xml:space="preserve">
+    <value>Пам'ять {0} · Спільна {1}</value>
+  </data>
+  <data name="Gpu_NoneDetected" xml:space="preserve">
+    <value>Відеоадаптери не виявлені.</value>
+  </data>
+  <data name="Gpu_RefreshTooltip" xml:space="preserve">
+    <value>Оновити дані GPU</value>
+  </data>
 </root>

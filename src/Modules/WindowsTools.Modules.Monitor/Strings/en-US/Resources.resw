@@ -72,4 +72,25 @@
   <data name="Power_HealthWearFormat" xml:space="preserve">
     <value>{0:0.#}% ({1:0.#}% wear)</value>
   </data>
+  <data name="Gpu_Header" xml:space="preserve">
+    <value>Graphics (GPU)</value>
+  </data>
+  <data name="Gpu_IntegratedTag" xml:space="preserve">
+    <value>Integrated</value>
+  </data>
+  <data name="Gpu_DiscreteTag" xml:space="preserve">
+    <value>Discrete</value>
+  </data>
+  <data name="Gpu_VramFormat" xml:space="preserve">
+    <value>VRAM {0} / {1} · Shared {2}</value>
+  </data>
+  <data name="Gpu_SharedOnlyVramFormat" xml:space="preserve">
+    <value>VRAM {0} · Shared {1}</value>
+  </data>
+  <data name="Gpu_NoneDetected" xml:space="preserve">
+    <value>No active GPU adapters detected.</value>
+  </data>
+  <data name="Gpu_RefreshTooltip" xml:space="preserve">
+    <value>Refresh GPU metrics</value>
+  </data>
 </root>

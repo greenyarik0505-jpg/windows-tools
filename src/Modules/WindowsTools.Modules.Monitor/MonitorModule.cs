@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Media;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Tray;
+using WindowsTools.Modules.Monitor.Gpu;
 using WindowsTools.Modules.Monitor.Power;
 
 namespace WindowsTools.Modules.Monitor;
@@ -43,6 +44,8 @@ public sealed class MonitorModule : IModule, IDisposable
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<IPowerTelemetrySource, WindowsPowerTelemetrySource>();
         services.TryAddSingleton<PowerMonitorService>();
+        services.TryAddSingleton<IGpuMetricsSource, WindowsGpuMetricsSource>();
+        services.TryAddSingleton<GpuMonitorService>();
     }
 
     /// <inheritdoc />
@@ -59,11 +62,12 @@ public sealed class MonitorModule : IModule, IDisposable
 
         var monitorService = _services.GetRequiredService<PowerMonitorService>();
         await monitorService.StartAsync(ct).ConfigureAwait(false);
+        var gpuService = _services.GetService<GpuMonitorService>();
 
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterPowerSection(trayHost, monitorService, localization);
+        RegisterPowerSection(trayHost, monitorService, gpuService, localization);
 
-        _languageChangedHandler = (_, _) => RegisterPowerSection(trayHost, monitorService, localization);
+        _languageChangedHandler = (_, _) => RegisterPowerSection(trayHost, monitorService, gpuService, localization);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -84,6 +88,7 @@ public sealed class MonitorModule : IModule, IDisposable
         }
 
         _services?.GetService<PowerMonitorService>()?.Stop();
+        _services?.GetService<GpuMonitorService>()?.Stop();
         return Task.CompletedTask;
     }
 
@@ -109,6 +114,7 @@ public sealed class MonitorModule : IModule, IDisposable
     private void RegisterPowerSection(
         ITrayHost trayHost,
         PowerMonitorService monitorService,
+        GpuMonitorService? gpuService,
         ILocalizationService localization)
     {
         lock (_trayGate)
@@ -118,12 +124,13 @@ public sealed class MonitorModule : IModule, IDisposable
                 ModuleId,
                 localization.GetString(ModuleId, "Power_SectionTitle"),
                 Order: 20,
-                () => BuildFlyoutContent(monitorService, localization)));
+                () => BuildFlyoutContent(monitorService, gpuService, localization)));
         }
     }
 
     private static StackPanel BuildFlyoutContent(
         PowerMonitorService service,
+        GpuMonitorService? gpuService,
         ILocalizationService localization)
     {
         var panel = new StackPanel { Spacing = 8 };
@@ -326,6 +333,17 @@ public sealed class MonitorModule : IModule, IDisposable
         panel.Children.Add(batteryPanel);
         panel.Children.Add(energySaverBadge);
         panel.Children.Add(modeRow);
+        if (gpuService is not null)
+        {
+            panel.Children.Add(new Border
+            {
+                Height = 1,
+                Margin = new Thickness(0, 2, 0, 2),
+                Background = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"]
+            });
+            panel.Children.Add(BuildGpuPanel(gpuService, localization));
+        }
+
         return panel;
     }
 
@@ -386,5 +404,121 @@ public sealed class MonitorModule : IModule, IDisposable
 
         var format = CompositeFormat.Parse(localization.GetString(ModuleId, "Power_HealthWearFormat"));
         return string.Format(CultureInfo.CurrentCulture, format, health, wear);
+    }
+
+    private static StackPanel BuildGpuPanel(GpuMonitorService gpuService, ILocalizationService localization)
+    {
+        var panel = new StackPanel { Spacing = 6 };
+        var headerText = new TextBlock { Text = localization.GetString(ModuleId, "Gpu_Header"), Opacity = 0.75, VerticalAlignment = VerticalAlignment.Center };
+        var refreshBtn = new Button
+        {
+            Padding = new Thickness(6, 4, 6, 4),
+            Content = new FontIcon { Glyph = "\uE72C", FontSize = 13 }
+        };
+        ToolTipService.SetToolTip(refreshBtn, localization.GetString(ModuleId, "Gpu_RefreshTooltip"));
+
+        var headerRow = new Grid { ColumnSpacing = 8 };
+        headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        headerRow.Children.Add(headerText);
+        Grid.SetColumn(refreshBtn, 1);
+        headerRow.Children.Add(refreshBtn);
+
+        var adaptersPanel = new StackPanel { Spacing = 6 };
+
+        void ApplyGpu(GpuSnapshot snap)
+        {
+            adaptersPanel.Children.Clear();
+            if (snap.Adapters.Count == 0)
+            {
+                adaptersPanel.Children.Add(new TextBlock { Text = localization.GetString(ModuleId, "Gpu_NoneDetected"), Opacity = 0.65 });
+                return;
+            }
+
+            var vramFmt = CompositeFormat.Parse(localization.GetString(ModuleId, "Gpu_VramFormat"));
+            var sharedFmt = CompositeFormat.Parse(localization.GetString(ModuleId, "Gpu_SharedOnlyVramFormat"));
+            foreach (var gpu in snap.Adapters)
+            {
+                var kind = gpu.IsIntegrated
+                    ? localization.GetString(ModuleId, "Gpu_IntegratedTag")
+                    : localization.GetString(ModuleId, "Gpu_DiscreteTag");
+                var titleText = new TextBlock { Text = $"{gpu.Name} ({kind})", TextTrimming = TextTrimming.CharacterEllipsis };
+                var utilText = new TextBlock
+                {
+                    Text = string.Create(CultureInfo.CurrentCulture, $"{gpu.UtilizationPercent:0.#}%"),
+                    FontWeight = FontWeights.SemiBold,
+                    HorizontalAlignment = HorizontalAlignment.Right
+                };
+
+                var vramText = gpu.DedicatedTotalBytes > 0
+                    ? string.Format(
+                        CultureInfo.CurrentCulture,
+                        vramFmt,
+                        GpuMetricsCalculator.FormatVramSize(gpu.DedicatedUsedBytes),
+                        GpuMetricsCalculator.FormatVramSize(gpu.DedicatedTotalBytes),
+                        GpuMetricsCalculator.FormatVramSize(gpu.SharedUsedBytes))
+                    : string.Format(
+                        CultureInfo.CurrentCulture,
+                        sharedFmt,
+                        GpuMetricsCalculator.FormatVramSize(gpu.DedicatedUsedBytes),
+                        GpuMetricsCalculator.FormatVramSize(gpu.SharedUsedBytes));
+
+                var card = new StackPanel { Spacing = 2 };
+                card.Children.Add(CreateMetricRow(titleText, utilText));
+                card.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = gpu.UtilizationPercent });
+                card.Children.Add(new TextBlock { Text = vramText, Opacity = 0.72, TextWrapping = TextWrapping.Wrap });
+                adaptersPanel.Children.Add(card);
+            }
+        }
+
+        void OnGpuChanged(object? sender, EventArgs e)
+        {
+            if (panel.XamlRoot?.IsHostVisible != true) { return; }
+            panel.DispatcherQueue?.TryEnqueue(() => ApplyGpu(gpuService.LatestSnapshot));
+        }
+
+        XamlRoot? trackedRoot = null;
+        var viewerRegistered = false;
+        void UpdateViewer(bool visible)
+        {
+            if (visible == viewerRegistered) { return; }
+            viewerRegistered = visible;
+            gpuService.SetViewerActive(visible);
+        }
+
+        void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
+        {
+            UpdateViewer(sender.IsHostVisible);
+            if (sender.IsHostVisible) { ApplyGpu(gpuService.LatestSnapshot); }
+        }
+
+        refreshBtn.Click += (_, _) => gpuService.SampleNow();
+        panel.Loaded += (_, _) =>
+        {
+            gpuService.SnapshotChanged += OnGpuChanged;
+            if (panel.XamlRoot is not null)
+            {
+                trackedRoot = panel.XamlRoot;
+                trackedRoot.Changed += OnRootChanged;
+                UpdateViewer(trackedRoot.IsHostVisible);
+            }
+            else
+            {
+                UpdateViewer(true);
+            }
+
+            ApplyGpu(gpuService.LatestSnapshot);
+        };
+
+        panel.Unloaded += (_, _) =>
+        {
+            gpuService.SnapshotChanged -= OnGpuChanged;
+            if (trackedRoot is not null) { trackedRoot.Changed -= OnRootChanged; trackedRoot = null; }
+            UpdateViewer(false);
+        };
+
+        panel.Children.Add(headerRow);
+        panel.Children.Add(adaptersPanel);
+        return panel;
     }
 }
