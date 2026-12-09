@@ -126,6 +126,39 @@
   <data name="Settings_About_OpenSettings" xml:space="preserve">
     <value>Відкрити теку налаштувань</value>
   </data>
+  <data name="Settings_Updates_Title" xml:space="preserve">
+    <value>Оновлення</value>
+  </data>
+  <data name="Settings_Updates_CurrentVersion" xml:space="preserve">
+    <value>Поточна версія: {0}</value>
+  </data>
+  <data name="Settings_Updates_AutoCheck" xml:space="preserve">
+    <value>Автоматично перевіряти оновлення</value>
+  </data>
+  <data name="Settings_Updates_CheckNow" xml:space="preserve">
+    <value>Перевірити оновлення</value>
+  </data>
+  <data name="Settings_Updates_InstallNow" xml:space="preserve">
+    <value>Встановити оновлення й перезапустити</value>
+  </data>
+  <data name="Settings_Updates_Status_Checking" xml:space="preserve">
+    <value>Перевірка оновлень...</value>
+  </data>
+  <data name="Settings_Updates_Status_UpToDate" xml:space="preserve">
+    <value>Встановлено найновішу версію.</value>
+  </data>
+  <data name="Settings_Updates_Status_Available" xml:space="preserve">
+    <value>Доступна нова версія: {0}</value>
+  </data>
+  <data name="Settings_Updates_Status_Installing" xml:space="preserve">
+    <value>Завантаження та перевірка оновлення...</value>
+  </data>
+  <data name="Settings_Updates_Status_ReadOnly" xml:space="preserve">
+    <value>Автооновлення потребує теки з правами запису користувача.</value>
+  </data>
+  <data name="Settings_Updates_Status_Error" xml:space="preserve">
+    <value>Не вдалося перевірити або підтвердити оновлення.</value>
+  </data>
   <data name="HotkeyBox_Placeholder" xml:space="preserve">
     <value>Натисніть комбінацію клавіш...</value>
   </data>
