@@ -72,4 +72,25 @@
   <data name="Power_HealthWearFormat" xml:space="preserve">
     <value>{0:0.#}% (знос {1:0.#}%)</value>
   </data>
+  <data name="Widget_SectionHeader" xml:space="preserve">
+    <value>Закріплені міні-графіки</value>
+  </data>
+  <data name="Widget_Metric_Memory" xml:space="preserve">
+    <value>ОЗП</value>
+  </data>
+  <data name="Widget_Metric_AppRam" xml:space="preserve">
+    <value>Пам'ять</value>
+  </data>
+  <data name="Widget_Metric_Battery" xml:space="preserve">
+    <value>Батарея</value>
+  </data>
+  <data name="Widget_Metric_Power" xml:space="preserve">
+    <value>Потужність</value>
+  </data>
+  <data name="Widget_PinToIslandToggle" xml:space="preserve">
+    <value>Закріпити показник в Island</value>
+  </data>
+  <data name="Widget_Island_Subtitle" xml:space="preserve">
+    <value>Закріплений віджет монітора</value>
+  </data>
 </root>

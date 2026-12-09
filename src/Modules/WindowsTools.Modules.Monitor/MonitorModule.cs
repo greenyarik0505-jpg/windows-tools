@@ -6,10 +6,13 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
+using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
 using WindowsTools.Modules.Monitor.Power;
+using WindowsTools.Modules.Monitor.Widgets;
 
 namespace WindowsTools.Modules.Monitor;
 
@@ -43,6 +46,12 @@ public sealed class MonitorModule : IModule, IDisposable
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<IPowerTelemetrySource, WindowsPowerTelemetrySource>();
         services.TryAddSingleton<PowerMonitorService>();
+        services.TryAddSingleton(sp => new MonitorWidgetsService(
+            sp.GetRequiredService<PowerMonitorService>(),
+            sp.GetRequiredService<ILocalizationService>(),
+            sp.GetService<ISettingsStore>(),
+            sp.GetService<IActivityHub>(),
+            expandedFactory: svc => new MonitorWidgetsPanel(svc, sp.GetRequiredService<ILocalizationService>())));
     }
 
     /// <inheritdoc />
@@ -60,15 +69,21 @@ public sealed class MonitorModule : IModule, IDisposable
         var monitorService = _services.GetRequiredService<PowerMonitorService>();
         await monitorService.StartAsync(ct).ConfigureAwait(false);
 
-        var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterPowerSection(trayHost, monitorService, localization);
+        var widgetsService = _services.GetService<MonitorWidgetsService>();
+        if (widgetsService is not null)
+        {
+            await widgetsService.StartAsync(ct).ConfigureAwait(false);
+        }
 
-        _languageChangedHandler = (_, _) => RegisterPowerSection(trayHost, monitorService, localization);
+        var trayHost = _services.GetRequiredService<ITrayHost>();
+        RegisterPowerSection(trayHost, monitorService, widgetsService, localization);
+
+        _languageChangedHandler = (_, _) => RegisterPowerSection(trayHost, monitorService, widgetsService, localization);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
     /// <inheritdoc />
-    public Task StopAsync(CancellationToken ct)
+    public async Task StopAsync(CancellationToken ct)
     {
         if (_languageChangedHandler is not null &&
             _services?.GetService<ILocalizationService>() is { } localization)
@@ -83,8 +98,12 @@ public sealed class MonitorModule : IModule, IDisposable
             _traySectionRegistration = null;
         }
 
+        if (_services?.GetService<MonitorWidgetsService>() is { } widgetsService)
+        {
+            await widgetsService.StopAsync().ConfigureAwait(false);
+        }
+
         _services?.GetService<PowerMonitorService>()?.Stop();
-        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -109,6 +128,7 @@ public sealed class MonitorModule : IModule, IDisposable
     private void RegisterPowerSection(
         ITrayHost trayHost,
         PowerMonitorService monitorService,
+        MonitorWidgetsService? widgetsService,
         ILocalizationService localization)
     {
         lock (_trayGate)
@@ -118,12 +138,13 @@ public sealed class MonitorModule : IModule, IDisposable
                 ModuleId,
                 localization.GetString(ModuleId, "Power_SectionTitle"),
                 Order: 20,
-                () => BuildFlyoutContent(monitorService, localization)));
+                () => BuildFlyoutContent(monitorService, widgetsService, localization)));
         }
     }
 
     private static StackPanel BuildFlyoutContent(
         PowerMonitorService service,
+        MonitorWidgetsService? widgetsService,
         ILocalizationService localization)
     {
         var panel = new StackPanel { Spacing = 8 };
@@ -326,6 +347,11 @@ public sealed class MonitorModule : IModule, IDisposable
         panel.Children.Add(batteryPanel);
         panel.Children.Add(energySaverBadge);
         panel.Children.Add(modeRow);
+        if (widgetsService is not null)
+        {
+            panel.Children.Add(new MonitorWidgetsPanel(widgetsService, localization));
+        }
+
         return panel;
     }
 
