@@ -126,4 +126,46 @@
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Невідомий виконавець</value>
   </data>
+  <data name="Island_Notifications_GrantAccess" xml:space="preserve">
+    <value>Надати дозвіл</value>
+  </data>
+  <data name="Island_Notifications_Dismiss" xml:space="preserve">
+    <value>Приховати</value>
+  </data>
+  <data name="Island_Notifications_MuteAppPrefix" xml:space="preserve">
+    <value>Сховати</value>
+  </data>
+  <data name="Island_Notifications_Empty" xml:space="preserve">
+    <value>Нових сповіщень немає</value>
+  </data>
+  <data name="Island_Notifications_DeniedHelp" xml:space="preserve">
+    <value>Доступ до сповіщень заборонено. Відкрийте Налаштування Windows &gt; Конфіденційність і безпека &gt; Сповіщення та дозвольте WindowsTools.</value>
+  </data>
+  <data name="Island_Notifications_PromptHelp" xml:space="preserve">
+    <value>Надайте дозвіл на сповіщення Windows, щоб показувати вхідні повідомлення в Island.</value>
+  </data>
+  <data name="Island_Notifications_DeniedShort" xml:space="preserve">
+    <value>Сповіщення заблоковано</value>
+  </data>
+  <data name="Island_Notifications_PromptShort" xml:space="preserve">
+    <value>Дозволити сповіщення</value>
+  </data>
+  <data name="Island_Notifications_SettingsHeader" xml:space="preserve">
+    <value>Системні сповіщення в Island</value>
+  </data>
+  <data name="Island_Notifications_ShowToggle" xml:space="preserve">
+    <value>Показувати вхідні сповіщення Windows</value>
+  </data>
+  <data name="Island_Notifications_DndToggle" xml:space="preserve">
+    <value>Поважати режим «Не турбувати» / Фокус</value>
+  </data>
+  <data name="Island_Notifications_FilterHeader" xml:space="preserve">
+    <value>Виключені застосунки (через кому)</value>
+  </data>
+  <data name="Island_Notifications_ApplyFilter" xml:space="preserve">
+    <value>Зберегти фільтр</value>
+  </data>
+  <data name="Island_Notifications_StatusAllowed" xml:space="preserve">
+    <value>Доступ до сповіщень Windows: Надано.</value>
+  </data>
 </root>

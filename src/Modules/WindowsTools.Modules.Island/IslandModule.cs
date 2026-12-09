@@ -10,6 +10,7 @@ using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
 using WindowsTools.Modules.Island.Media;
+using WindowsTools.Modules.Island.Notifications;
 using WindowsTools.Modules.Island.Timers;
 
 namespace WindowsTools.Modules.Island;
@@ -17,7 +18,7 @@ namespace WindowsTools.Modules.Island;
 /// <summary>
 /// Optional top-screen Island overlay module displaying prioritized activities from other modules.
 /// </summary>
-public sealed partial class IslandModule : IModule, IAsyncDisposable
+public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAsyncDisposable
 {
     internal const string ModuleId = "island";
 
@@ -30,11 +31,15 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
     private readonly ITimerAlertPlayer? _injectedAlertPlayer;
     private readonly TimeProvider? _timeProvider;
     private readonly IMediaSessionSource? _injectedMediaSource;
+    private readonly ISystemNotificationSource? _injectedNotificationSource;
     private readonly Lock _trayGate = new();
 
     private IslandViewModel? _viewModel;
     private IslandOverlayWindow? _overlayWindow;
     private IslandTimerService? _timerService;
+    private IslandNotificationService? _notificationService;
+    private WindowsSystemNotificationSource? _ownedNotificationSource;
+    private NotificationExpandedView? _notificationExpandedView;
     private WindowsTimerAlertPlayer? _ownedAlertPlayer;
     private TimerExpandedView? _timerExpandedView;
     private IDisposable? _traySectionRegistration;
@@ -92,6 +97,7 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
     /// <param name="localization">Optional localization service for live language updates.</param>
     /// <param name="alertPlayer">Optional timer alert player; a Windows player is created when omitted and a UI dispatcher is available.</param>
     /// <param name="timeProvider">Optional time provider; defaults to the system clock.</param>
+    /// <param name="notificationSource"></param>
     public IslandModule(
         IActivityHub activityHub,
         IMediaSessionSource? mediaSessionSource,
@@ -101,11 +107,13 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
         ITrayHost? trayHost = null,
         ILocalizationService? localization = null,
         ITimerAlertPlayer? alertPlayer = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        ISystemNotificationSource? notificationSource = null)
     {
         ArgumentNullException.ThrowIfNull(activityHub);
         _activityHub = activityHub;
         _injectedMediaSource = mediaSessionSource;
+        _injectedNotificationSource = notificationSource;
         _dispatcherQueue = dispatcherQueue;
         _logger = logger;
         _settingsStore = settingsStore;
@@ -136,6 +144,14 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
     /// Gets the active timer/stopwatch/focus service while the module is running, or <c>null</c> when stopped.
     /// </summary>
     public IslandTimerService? TimerService => _timerService;
+
+    /// <summary>
+    /// Gets the active system notifications service while the module is running, or <c>null</c> when stopped.
+    /// </summary>
+    public IslandNotificationService? NotificationService => _notificationService;
+
+    /// <inheritdoc />
+    public object CreateSettingsContent() => new NotificationSettingsPanel(_notificationService);
 
     /// <inheritdoc />
     public void ConfigureServices(IServiceCollection services)
@@ -179,6 +195,27 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
             }
 
             await _timerService.StartAsync(ct).ConfigureAwait(false);
+
+            ISystemNotificationSource? notifSource = _injectedNotificationSource;
+            if (notifSource is null && _dispatcherQueue is not null)
+            {
+                _ownedNotificationSource = new WindowsSystemNotificationSource();
+                notifSource = _ownedNotificationSource;
+            }
+
+            if (notifSource is not null && _notificationService is null)
+            {
+                Func<IslandNotificationService, object>? notifExpandedFactory = _dispatcherQueue is null
+                    ? null
+                    : svc => _notificationExpandedView ??= new NotificationExpandedView(svc);
+                _notificationService = new IslandNotificationService(
+                    _activityHub,
+                    notifSource,
+                    _settingsStore,
+                    notifExpandedFactory,
+                    _timeProvider);
+                await _notificationService.StartAsync(ct).ConfigureAwait(false);
+            }
 
             if (_trayHost is not null)
             {
@@ -256,6 +293,21 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
         _ownedAlertPlayer = null;
 
         await StopMediaMonitoringAsync(ct).ConfigureAwait(false);
+
+        if (_notificationService is not null)
+        {
+            await _notificationService.StopAsync(ct).ConfigureAwait(false);
+            await _notificationService.DisposeAsync().ConfigureAwait(false);
+            _notificationService = null;
+        }
+
+        if (_ownedNotificationSource is not null)
+        {
+            await _ownedNotificationSource.DisposeAsync().ConfigureAwait(false);
+            _ownedNotificationSource = null;
+        }
+
+        _notificationExpandedView = null;
 
         if (_overlayWindow is not null && _dispatcherQueue is not null)
         {
