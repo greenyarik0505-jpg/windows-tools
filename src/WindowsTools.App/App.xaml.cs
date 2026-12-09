@@ -7,6 +7,7 @@ using WindowsTools.Core;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
+using WindowsTools.Core.Settings;
 using WindowsTools.Core.Startup;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
@@ -57,7 +58,9 @@ public partial class App : Application, IDisposable
         collection.AddSingleton<IModule>(sp =>
             new AgentsModule(
                 sp.GetRequiredService<IActivityHub>(),
-                sp.GetRequiredService<ILoggerFactory>()));
+                sp.GetRequiredService<ILoggerFactory>(),
+                settingsStore: sp.GetRequiredService<ISettingsStore>(),
+                trayHost: sp.GetRequiredService<ITrayHost>()));
         _services = collection.BuildServiceProvider();
 
         foreach (var module in modules.OfType<ToolsModule>())
