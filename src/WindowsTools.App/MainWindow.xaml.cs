@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Graphics;
 using WindowsTools.App.Services;
+using WindowsTools.Core.Installing;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Startup;
@@ -30,13 +31,17 @@ public sealed partial class MainWindow : Window
     /// <param name="moduleManager">Manager that starts and stops modules.</param>
     /// <param name="updateCoordinator">Coordinator handling app update checks and installation.</param>
     /// <param name="logger">Logger for settings window failures.</param>
+    /// <param name="installerService">Optional per-user installer and uninstaller service.</param>
+    /// <param name="shutdownAppAsync">Optional shutdown callback invoked after interactive uninstallation.</param>
     public MainWindow(
         ILocalizationService localizationService,
         ThemeService themeService,
         IAutostartService autostartService,
         IModuleManager moduleManager,
         AppUpdateCoordinator updateCoordinator,
-        ILogger<MainWindow> logger)
+        ILogger<MainWindow> logger,
+        AppInstallerService? installerService = null,
+        Func<Task>? shutdownAppAsync = null)
     {
         ArgumentNullException.ThrowIfNull(localizationService);
         ArgumentNullException.ThrowIfNull(themeService);
@@ -52,7 +57,7 @@ public sealed partial class MainWindow : Window
 
         GeneralView.Initialize(localizationService, themeService, autostartService);
         ModulesView.Initialize(moduleManager, logger);
-        AboutView.Initialize(logger, updateCoordinator);
+        AboutView.Initialize(logger, updateCoordinator, installerService, shutdownAppAsync);
         ApplyLocalizedStrings();
         Navigation.SelectedItem = GeneralNavItem;
 

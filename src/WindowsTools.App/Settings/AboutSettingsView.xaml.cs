@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using WindowsTools.App.Services;
+using WindowsTools.Core.Installing;
 
 namespace WindowsTools.App.Settings;
 
@@ -20,6 +21,8 @@ public sealed partial class AboutSettingsView : UserControl
 
     private ILogger? _logger;
     private AppUpdateCoordinator? _updateCoordinator;
+    private AppInstallerService? _installerService;
+    private Func<Task>? _shutdownAppAsync;
     private bool _isSyncing;
 
     /// <summary>
@@ -35,11 +38,19 @@ public sealed partial class AboutSettingsView : UserControl
     /// </summary>
     /// <param name="logger">Logger for failures when opening folders or updating.</param>
     /// <param name="updateCoordinator">Coordinator handling app update checks and installation.</param>
-    public void Initialize(ILogger logger, AppUpdateCoordinator updateCoordinator)
+    /// <param name="installerService">Optional per-user installer and uninstaller service.</param>
+    /// <param name="shutdownAppAsync">Optional callback shutting down the application after uninstall.</param>
+    public void Initialize(
+        ILogger logger,
+        AppUpdateCoordinator updateCoordinator,
+        AppInstallerService? installerService = null,
+        Func<Task>? shutdownAppAsync = null)
     {
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(updateCoordinator);
         _logger = logger;
+        _installerService = installerService;
+        _shutdownAppAsync = shutdownAppAsync;
         if (_updateCoordinator is not null)
         {
             _updateCoordinator.StateChanged -= OnUpdateStateChanged;
@@ -96,7 +107,49 @@ public sealed partial class AboutSettingsView : UserControl
         TroubleshootingHeader.Text = AppStrings.Get("Settings_About_Troubleshooting", "Troubleshooting");
         OpenLogsButton.Content = AppStrings.Get("Settings_About_OpenLogs", "Open logs folder");
         OpenSettingsFolderButton.Content = AppStrings.Get("Settings_About_OpenSettings", "Open settings folder");
+        InstallAppButton.Content = AppStrings.Get("Install_Action_Install", "Install to user profile");
+        UninstallAppButton.Content = AppStrings.Get("Install_Action_Uninstall", "Uninstall...");
+        SyncInstallState();
         SyncUpdateState();
+    }
+
+    private void SyncInstallState()
+    {
+        var installed = _installerService?.IsInstalled() == true;
+        InstallAppButton.Visibility = _installerService is null || installed ? Visibility.Collapsed : Visibility.Visible;
+        UninstallAppButton.Visibility = _installerService is not null && installed ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void OnInstallAppClicked(object sender, RoutedEventArgs e)
+    {
+        if (_installerService is null)
+        {
+            return;
+        }
+
+        await _installerService.InstallAsync(
+            AppContext.BaseDirectory,
+            "WindowsTools.App.exe",
+            GetVersion());
+        InstallStatusText.Text = AppStrings.Get("Install_Status_Installed", "Installed to your user profile and registered in Apps & Features.");
+        SyncInstallState();
+    }
+
+    private async void OnUninstallAppClicked(object sender, RoutedEventArgs e)
+    {
+        if (_installerService is null || XamlRoot is null)
+        {
+            return;
+        }
+
+        var removed = await InstallerDialogHelper.RunUninstallFlowAsync(
+            XamlRoot,
+            _installerService,
+            _shutdownAppAsync);
+        if (removed)
+        {
+            SyncInstallState();
+        }
     }
 
     private static string GetVersion()

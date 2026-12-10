@@ -159,4 +159,28 @@
   <data name="Settings_Updates_Status_Error" xml:space="preserve">
     <value>Update check or verification failed.</value>
   </data>
+  <data name="Install_Action_Install" xml:space="preserve">
+    <value>Install to user profile</value>
+  </data>
+  <data name="Install_Action_Uninstall" xml:space="preserve">
+    <value>Uninstall...</value>
+  </data>
+  <data name="Install_Status_Installed" xml:space="preserve">
+    <value>Installed to your user profile and registered in Apps &amp; Features.</value>
+  </data>
+  <data name="Install_UninstallDialog_Title" xml:space="preserve">
+    <value>Uninstall WindowsTools</value>
+  </data>
+  <data name="Install_UninstallDialog_Body" xml:space="preserve">
+    <value>Remove WindowsTools from your user profile and Apps &amp; Features. Choose whether to keep your saved settings:</value>
+  </data>
+  <data name="Install_UninstallDialog_Keep" xml:space="preserve">
+    <value>Keep settings</value>
+  </data>
+  <data name="Install_UninstallDialog_Erase" xml:space="preserve">
+    <value>Erase settings</value>
+  </data>
+  <data name="Install_UninstallDialog_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
 </root>
