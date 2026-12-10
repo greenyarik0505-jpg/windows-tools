@@ -11,6 +11,7 @@ using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
 using WindowsTools.Modules.Island.Media;
 using WindowsTools.Modules.Island.Timers;
+using WindowsTools.Modules.Island.Watch;
 
 namespace WindowsTools.Modules.Island;
 
@@ -35,6 +36,7 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
     private IslandViewModel? _viewModel;
     private IslandOverlayWindow? _overlayWindow;
     private IslandTimerService? _timerService;
+    private IslandWatchService? _watchService;
     private WindowsTimerAlertPlayer? _ownedAlertPlayer;
     private TimerExpandedView? _timerExpandedView;
     private IDisposable? _traySectionRegistration;
@@ -135,7 +137,13 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
     /// <summary>
     /// Gets the active timer/stopwatch/focus service while the module is running, or <c>null</c> when stopped.
     /// </summary>
+    /// <summary>
+    /// Gets the active timer/stopwatch/focus service while the module is running, or <c>null</c> when stopped.
+    /// </summary>
     public IslandTimerService? TimerService => _timerService;
+
+    /// <summary>Gets the active window watch service while the module is running, or <c>null</c> when stopped.</summary>
+    public IslandWatchService? WatchService => _watchService;
 
     /// <inheritdoc />
     public void ConfigureServices(IServiceCollection services)
@@ -179,6 +187,8 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
             }
 
             await _timerService.StartAsync(ct).ConfigureAwait(false);
+
+            _watchService ??= new IslandWatchService(_activityHub, _timeProvider);
 
             if (_trayHost is not null)
             {
@@ -256,6 +266,12 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
         _ownedAlertPlayer = null;
 
         await StopMediaMonitoringAsync(ct).ConfigureAwait(false);
+
+        if (_watchService is not null)
+        {
+            await _watchService.DisposeAsync().ConfigureAwait(false);
+            _watchService = null;
+        }
 
         if (_overlayWindow is not null && _dispatcherQueue is not null)
         {
@@ -469,9 +485,57 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
             timerService.StateChanged -= OnTimerChanged;
         };
 
+        var watchWinBox = new ComboBox { PlaceholderText = GetLocalized("Island_Watch_PickWindow", "Select window"), MinWidth = 140 };
+        var watchModeBox = new ComboBox
+        {
+            ItemsSource = new[]
+            {
+                GetLocalized("Island_Watch_ModeChange", "Any change"),
+                GetLocalized("Island_Watch_ModeSettled", "Stopped changing"),
+                GetLocalized("Island_Watch_ModeText", "Text appears")
+            },
+            SelectedIndex = 0
+        };
+        var watchTextBox = new TextBox { PlaceholderText = GetLocalized("Island_Watch_TargetText", "Text to match..."), Visibility = Visibility.Collapsed };
+        watchModeBox.SelectionChanged += (_, _) => watchTextBox.Visibility = watchModeBox.SelectedIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
+
+        var watchToggle = new Button
+        {
+            Content = GetLocalized("Island_Watch_StartFirst", "Watch window"),
+            Padding = new Thickness(8, 4, 8, 4)
+        };
+        watchToggle.Click += async (_, _) =>
+        {
+            if (_watchService is null) { return; }
+            if (_watchService.IsWatching)
+            {
+                _watchService.StopWatch();
+                watchToggle.Content = GetLocalized("Island_Watch_StartFirst", "Watch window");
+                return;
+            }
+
+            if (watchWinBox.SelectedItem is WatchCandidateWindow picked)
+            {
+                var mode = (WatchTriggerMode)Math.Clamp(watchModeBox.SelectedIndex, 0, 2);
+                if (await _watchService.StartWatchAsync(new WatchConfig(picked.Hwnd, picked.Title, mode, watchTextBox.Text, WatchRegion.Full, TimeSpan.FromSeconds(5))))
+                {
+                    watchToggle.Content = GetLocalized("Island_Watch_Stop", "Stop watch");
+                }
+            }
+        };
+
+        var watchRow = new StackPanel { Spacing = 4, Children = { watchWinBox, watchModeBox, watchTextBox, watchToggle } };
+        panel.Loaded += (_, _) =>
+        {
+            watchWinBox.ItemsSource = IslandWatchService.ListCandidateWindows();
+            watchWinBox.DisplayMemberPath = nameof(WatchCandidateWindow.Title);
+            if (watchWinBox.SelectedIndex < 0 && watchWinBox.Items.Count > 0) { watchWinBox.SelectedIndex = 0; }
+        };
+
         panel.Children.Add(presetRow);
         panel.Children.Add(customRow);
         panel.Children.Add(activeListPanel);
+        panel.Children.Add(watchRow);
         panel.Children.Add(hintText);
         RenderActiveTimers();
         return panel;
