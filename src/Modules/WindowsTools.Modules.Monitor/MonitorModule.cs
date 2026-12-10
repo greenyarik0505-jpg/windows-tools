@@ -8,8 +8,11 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
+using WindowsTools.Core.Settings;
+using WindowsTools.Core.Telemetry;
 using WindowsTools.Core.Tray;
 using WindowsTools.Modules.Monitor.Power;
+using WindowsTools.Modules.Monitor.Thermal;
 
 namespace WindowsTools.Modules.Monitor;
 
@@ -43,6 +46,11 @@ public sealed class MonitorModule : IModule, IDisposable
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<IPowerTelemetrySource, WindowsPowerTelemetrySource>();
         services.TryAddSingleton<PowerMonitorService>();
+        services.TryAddSingleton(sp => new ThermalMonitorService(
+            sp.GetService<ISystemThermalSource>() ?? new NamedPipeThermalSource(),
+            sp.GetRequiredService<PowerMonitorService>(),
+            sp.GetService<ITrayHost>(),
+            sp.GetService<ISettingsStore>()));
     }
 
     /// <inheritdoc />
@@ -60,15 +68,21 @@ public sealed class MonitorModule : IModule, IDisposable
         var monitorService = _services.GetRequiredService<PowerMonitorService>();
         await monitorService.StartAsync(ct).ConfigureAwait(false);
 
-        var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterPowerSection(trayHost, monitorService, localization);
+        var thermalService = _services.GetService<ThermalMonitorService>();
+        if (thermalService is not null)
+        {
+            await thermalService.StartAsync(ct).ConfigureAwait(false);
+        }
 
-        _languageChangedHandler = (_, _) => RegisterPowerSection(trayHost, monitorService, localization);
+        var trayHost = _services.GetRequiredService<ITrayHost>();
+        RegisterPowerSection(trayHost, monitorService, thermalService, localization);
+
+        _languageChangedHandler = (_, _) => RegisterPowerSection(trayHost, monitorService, thermalService, localization);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
     /// <inheritdoc />
-    public Task StopAsync(CancellationToken ct)
+    public async Task StopAsync(CancellationToken ct)
     {
         if (_languageChangedHandler is not null &&
             _services?.GetService<ILocalizationService>() is { } localization)
@@ -83,8 +97,12 @@ public sealed class MonitorModule : IModule, IDisposable
             _traySectionRegistration = null;
         }
 
+        if (_services?.GetService<ThermalMonitorService>() is { } thermalService)
+        {
+            await thermalService.StopAsync().ConfigureAwait(false);
+        }
+
         _services?.GetService<PowerMonitorService>()?.Stop();
-        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -109,6 +127,7 @@ public sealed class MonitorModule : IModule, IDisposable
     private void RegisterPowerSection(
         ITrayHost trayHost,
         PowerMonitorService monitorService,
+        ThermalMonitorService? thermalService,
         ILocalizationService localization)
     {
         lock (_trayGate)
@@ -118,12 +137,13 @@ public sealed class MonitorModule : IModule, IDisposable
                 ModuleId,
                 localization.GetString(ModuleId, "Power_SectionTitle"),
                 Order: 20,
-                () => BuildFlyoutContent(monitorService, localization)));
+                () => BuildFlyoutContent(monitorService, thermalService, localization)));
         }
     }
 
     private static StackPanel BuildFlyoutContent(
         PowerMonitorService service,
+        ThermalMonitorService? thermalService,
         ILocalizationService localization)
     {
         var panel = new StackPanel { Spacing = 8 };
@@ -326,7 +346,103 @@ public sealed class MonitorModule : IModule, IDisposable
         panel.Children.Add(batteryPanel);
         panel.Children.Add(energySaverBadge);
         panel.Children.Add(modeRow);
+        if (thermalService is not null)
+        {
+            panel.Children.Add(BuildThermalAndBadgeSection(thermalService, localization));
+        }
+
         return panel;
+    }
+
+    private static StackPanel BuildThermalAndBadgeSection(ThermalMonitorService thermalService, ILocalizationService localization)
+    {
+        var box = new StackPanel { Spacing = 6 };
+        var badgePicker = new ComboBox
+        {
+            Header = localization.GetString(ModuleId, "Thermal_TrayBadgeHeader"),
+            ItemsSource = new[]
+            {
+                localization.GetString(ModuleId, "Thermal_Badge_Off"),
+                localization.GetString(ModuleId, "Thermal_Badge_Battery"),
+                localization.GetString(ModuleId, "Thermal_Badge_Temp")
+            },
+            SelectedIndex = (int)thermalService.BadgeMetric
+        };
+        badgePicker.SelectionChanged += async (_, _) =>
+        {
+            if (badgePicker.SelectedIndex >= 0)
+            {
+                await thermalService.SetBadgeMetricAsync((TrayBadgeMetric)badgePicker.SelectedIndex);
+            }
+        };
+
+        var sensorsPanel = new StackPanel { Spacing = 3 };
+        var launchHelperBtn = new Button
+        {
+            Content = localization.GetString(ModuleId, "Thermal_LaunchHelper"),
+            Padding = new Thickness(8, 4, 8, 4)
+        };
+        var helperHintText = new TextBlock
+        {
+            Opacity = 0.75,
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed
+        };
+        launchHelperBtn.Click += (_, _) =>
+        {
+            if (!ThermalMonitorService.TryLaunchElevatedHelper())
+            {
+                helperHintText.Text = localization.GetString(ModuleId, "Thermal_HelperMissing");
+                helperHintText.Visibility = Visibility.Visible;
+            }
+        };
+
+        void Render()
+        {
+            sensorsPanel.Children.Clear();
+            var snap = thermalService.LatestSnapshot;
+            if (!snap.HelperAvailable)
+            {
+                sensorsPanel.Children.Add(new TextBlock
+                {
+                    Text = localization.GetString(ModuleId, "Thermal_Unavailable"),
+                    Opacity = 0.75,
+                    TextWrapping = TextWrapping.Wrap
+                });
+                launchHelperBtn.Visibility = Visibility.Visible;
+                return;
+            }
+
+            launchHelperBtn.Visibility = Visibility.Collapsed;
+            helperHintText.Visibility = Visibility.Collapsed;
+            foreach (var r in snap.Readings.Take(4))
+            {
+                sensorsPanel.Children.Add(CreateMetricRow(
+                    new TextBlock { Text = r.Name, Opacity = 0.75 },
+                    new TextBlock { Text = string.Create(CultureInfo.CurrentCulture, $"{r.Value:0.#} {r.Unit}"), HorizontalAlignment = HorizontalAlignment.Right }));
+            }
+        }
+
+        void OnUpdated(object? sender, EventArgs e) => box.DispatcherQueue?.TryEnqueue(Render);
+        box.Loaded += async (_, _) =>
+        {
+            thermalService.Updated += OnUpdated;
+            Render();
+            await thermalService.SetFlyoutVisibleAsync(true);
+        };
+        box.Unloaded += async (_, _) =>
+        {
+            thermalService.Updated -= OnUpdated;
+            await thermalService.SetFlyoutVisibleAsync(false);
+        };
+
+        box.Children.Add(new TextBlock { Text = localization.GetString(ModuleId, "Thermal_Header"), FontWeight = FontWeights.SemiBold, Opacity = 0.8 });
+        box.Children.Add(sensorsPanel);
+        box.Children.Add(launchHelperBtn);
+        box.Children.Add(helperHintText);
+        box.Children.Add(badgePicker);
+        Render();
+        return box;
     }
 
     private static Grid CreateMetricRow(TextBlock label, TextBlock value)
