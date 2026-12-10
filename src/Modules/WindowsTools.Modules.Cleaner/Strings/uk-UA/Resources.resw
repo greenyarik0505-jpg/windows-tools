@@ -123,4 +123,10 @@
   <data name="Winget_Excluded" xml:space="preserve">
     <value>Виключено з оновлень: {0}.</value>
   </data>
+  <data name="Winget_UpdateAll" xml:space="preserve">
+    <value>Оновити все</value>
+  </data>
+  <data name="Winget_OpenStore" xml:space="preserve">
+    <value>Відкрити Microsoft Store</value>
+  </data>
 </root>

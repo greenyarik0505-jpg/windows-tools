@@ -123,4 +123,10 @@
   <data name="Winget_Excluded" xml:space="preserve">
     <value>Excluded {0} app(s) from updates.</value>
   </data>
+  <data name="Winget_UpdateAll" xml:space="preserve">
+    <value>Update all</value>
+  </data>
+  <data name="Winget_OpenStore" xml:space="preserve">
+    <value>Open Microsoft Store</value>
+  </data>
 </root>

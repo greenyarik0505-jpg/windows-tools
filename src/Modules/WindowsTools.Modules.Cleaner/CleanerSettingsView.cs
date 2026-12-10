@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.System;
 using WindowsTools.Core.Localization;
 using WindowsTools.Modules.Cleaner.Cleanup;
 using WindowsTools.Modules.Cleaner.Uninstaller;
@@ -31,6 +32,7 @@ internal sealed class CleanerSettingsView
     private IReadOnlyList<LeftoverCandidate> _leftovers = [];
 
     private readonly StackPanel _wingetList = new() { Spacing = 4 };
+    private readonly StackPanel _wingetResults = new() { Spacing = 2 };
     private readonly TextBlock _wingetStatus = CreateStatus();
     private IReadOnlyList<WingetPackageUpdate> _updates = [];
 
@@ -290,13 +292,18 @@ internal sealed class CleanerSettingsView
         var update = new Button { Content = L("Winget_UpdateSelected") };
         update.Click += OnUpdateSelected;
 
+        var updateAll = new Button { Content = L("Winget_UpdateAll") };
+        updateAll.Click += OnUpdateAll;
+
         var exclude = new Button { Content = L("Winget_ExcludeSelected") };
         exclude.Click += OnExcludeSelected;
 
         panel.Children.Add(check);
         panel.Children.Add(_wingetList);
         panel.Children.Add(update);
+        panel.Children.Add(updateAll);
         panel.Children.Add(exclude);
+        panel.Children.Add(_wingetResults);
         panel.Children.Add(_wingetStatus);
         return CreateExpander(L("Winget_Title"), panel);
     }
@@ -306,9 +313,14 @@ internal sealed class CleanerSettingsView
     private async Task CheckUpdatesAsync()
     {
         _wingetList.Children.Clear();
+        _wingetResults.Children.Clear();
         if (!await WingetUpdateService.IsWingetAvailableAsync())
         {
             _wingetStatus.Text = L("Winget_NotInstalled");
+            var store = new Button { Content = L("Winget_OpenStore") };
+            store.Click += async (_, _) =>
+                await Launcher.LaunchUriAsync(new Uri("ms-windows-store://pdp/?productid=9NBLGGH4NNS1"));
+            _wingetList.Children.Add(store);
             return;
         }
 
@@ -330,6 +342,16 @@ internal sealed class CleanerSettingsView
             StringComparison.Ordinal);
     }
 
+    private void OnUpdateAll(object sender, RoutedEventArgs e)
+    {
+        foreach (var box in _wingetList.Children.OfType<CheckBox>())
+        {
+            box.IsChecked = true;
+        }
+
+        OnUpdateSelected(sender, e);
+    }
+
     private async void OnUpdateSelected(object sender, RoutedEventArgs e)
     {
         var selected = SelectedWingetPackages();
@@ -339,8 +361,16 @@ internal sealed class CleanerSettingsView
             return;
         }
 
+        _wingetResults.Children.Clear();
         var progress = new Progress<WingetUpdateProgress>(p =>
-            _wingetStatus.Text = $"{p.Completed}/{p.Total}: {p.UpdateResult.PackageId} — {p.UpdateResult.Message}");
+        {
+            _wingetStatus.Text = $"{p.Completed}/{p.Total}";
+            _wingetResults.Children.Add(new TextBlock
+            {
+                Text = $"{(p.UpdateResult.Success ? "✔" : "✖")} {p.UpdateResult.PackageId} — {p.UpdateResult.Message}",
+                TextWrapping = TextWrapping.Wrap
+            });
+        });
 
         _wingetStatus.Text = L("Winget_Updating");
         var results = await WingetUpdateService.UpdateManyAsync(selected, progress);
