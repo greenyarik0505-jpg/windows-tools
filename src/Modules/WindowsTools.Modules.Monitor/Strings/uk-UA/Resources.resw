@@ -72,4 +72,22 @@
   <data name="Power_HealthWearFormat" xml:space="preserve">
     <value>{0:0.#}% (знос {1:0.#}%)</value>
   </data>
+  <data name="Fan_SectionHeader" xml:space="preserve">
+    <value>Керування вентиляторами</value>
+  </data>
+  <data name="Fan_UnsupportedHelp" xml:space="preserve">
+    <value>Керування вентиляторами приховано: потрібен сумісний контролер плати та elevated helper.</value>
+  </data>
+  <data name="Fan_Mode_Auto" xml:space="preserve">
+    <value>Авто (система)</value>
+  </data>
+  <data name="Fan_Mode_Manual" xml:space="preserve">
+    <value>Вручну</value>
+  </data>
+  <data name="Fan_Mode_Curve" xml:space="preserve">
+    <value>За кривою температури</value>
+  </data>
+  <data name="Fan_EmergencyAuto" xml:space="preserve">
+    <value>Аварійний захист від перегріву: Авто (100%)</value>
+  </data>
 </root>

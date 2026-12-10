@@ -8,7 +8,10 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
+using WindowsTools.Core.Settings;
+using WindowsTools.Core.Telemetry;
 using WindowsTools.Core.Tray;
+using WindowsTools.Modules.Monitor.Fans;
 using WindowsTools.Modules.Monitor.Power;
 
 namespace WindowsTools.Modules.Monitor;
@@ -43,6 +46,9 @@ public sealed class MonitorModule : IModule, IDisposable
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<IPowerTelemetrySource, WindowsPowerTelemetrySource>();
         services.TryAddSingleton<PowerMonitorService>();
+        services.TryAddSingleton(sp => new FanControlService(
+            sp.GetService<ISystemThermalSource>() ?? new NamedPipeThermalSource(),
+            sp.GetService<ISettingsStore>()));
     }
 
     /// <inheritdoc />
@@ -60,15 +66,21 @@ public sealed class MonitorModule : IModule, IDisposable
         var monitorService = _services.GetRequiredService<PowerMonitorService>();
         await monitorService.StartAsync(ct).ConfigureAwait(false);
 
-        var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterPowerSection(trayHost, monitorService, localization);
+        var fanService = _services.GetService<FanControlService>();
+        if (fanService is not null)
+        {
+            await fanService.StartAsync(ct).ConfigureAwait(false);
+        }
 
-        _languageChangedHandler = (_, _) => RegisterPowerSection(trayHost, monitorService, localization);
+        var trayHost = _services.GetRequiredService<ITrayHost>();
+        RegisterPowerSection(trayHost, monitorService, fanService, localization);
+
+        _languageChangedHandler = (_, _) => RegisterPowerSection(trayHost, monitorService, fanService, localization);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
     /// <inheritdoc />
-    public Task StopAsync(CancellationToken ct)
+    public async Task StopAsync(CancellationToken ct)
     {
         if (_languageChangedHandler is not null &&
             _services?.GetService<ILocalizationService>() is { } localization)
@@ -83,8 +95,12 @@ public sealed class MonitorModule : IModule, IDisposable
             _traySectionRegistration = null;
         }
 
+        if (_services?.GetService<FanControlService>() is { } fanService)
+        {
+            await fanService.StopAsync().ConfigureAwait(false);
+        }
+
         _services?.GetService<PowerMonitorService>()?.Stop();
-        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -109,6 +125,7 @@ public sealed class MonitorModule : IModule, IDisposable
     private void RegisterPowerSection(
         ITrayHost trayHost,
         PowerMonitorService monitorService,
+        FanControlService? fanService,
         ILocalizationService localization)
     {
         lock (_trayGate)
@@ -118,12 +135,13 @@ public sealed class MonitorModule : IModule, IDisposable
                 ModuleId,
                 localization.GetString(ModuleId, "Power_SectionTitle"),
                 Order: 20,
-                () => BuildFlyoutContent(monitorService, localization)));
+                () => BuildFlyoutContent(monitorService, fanService, localization)));
         }
     }
 
     private static StackPanel BuildFlyoutContent(
         PowerMonitorService service,
+        FanControlService? fanService,
         ILocalizationService localization)
     {
         var panel = new StackPanel { Spacing = 8 };
@@ -326,6 +344,11 @@ public sealed class MonitorModule : IModule, IDisposable
         panel.Children.Add(batteryPanel);
         panel.Children.Add(energySaverBadge);
         panel.Children.Add(modeRow);
+        if (fanService is not null)
+        {
+            panel.Children.Add(new FanControlPanel(fanService, localization));
+        }
+
         return panel;
     }
 

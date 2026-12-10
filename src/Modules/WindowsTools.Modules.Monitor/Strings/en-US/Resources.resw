@@ -72,4 +72,22 @@
   <data name="Power_HealthWearFormat" xml:space="preserve">
     <value>{0:0.#}% ({1:0.#}% wear)</value>
   </data>
+  <data name="Fan_SectionHeader" xml:space="preserve">
+    <value>Fan control</value>
+  </data>
+  <data name="Fan_UnsupportedHelp" xml:space="preserve">
+    <value>Fan control is hidden: requires supported motherboard EC hardware and elevated telemetry helper.</value>
+  </data>
+  <data name="Fan_Mode_Auto" xml:space="preserve">
+    <value>System Auto</value>
+  </data>
+  <data name="Fan_Mode_Manual" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="Fan_Mode_Curve" xml:space="preserve">
+    <value>Temperature curve</value>
+  </data>
+  <data name="Fan_EmergencyAuto" xml:space="preserve">
+    <value>Overheat safeguard active: Auto (100%)</value>
+  </data>
 </root>
