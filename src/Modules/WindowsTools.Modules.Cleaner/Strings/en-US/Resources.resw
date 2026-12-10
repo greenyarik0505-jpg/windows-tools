@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Module_Name" xml:space="preserve">
+    <value>Cleaner</value>
+  </data>
+  <data name="Module_Description" xml:space="preserve">
+    <value>System cleanup, app uninstaller with leftovers, and winget updates.</value>
+  </data>
+  <data name="Cleanup_Title" xml:space="preserve">
+    <value>System Cleaner</value>
+  </data>
+  <data name="Uninstaller_Title" xml:space="preserve">
+    <value>App Uninstaller</value>
+  </data>
+  <data name="Winget_Title" xml:space="preserve">
+    <value>App Updates (winget)</value>
+  </data>
+  <data name="Winget_NotInstalled" xml:space="preserve">
+    <value>winget is not installed. Install App Installer from Microsoft Store.</value>
+  </data>
+  <data name="Common_Yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Cleanup_Scan" xml:space="preserve">
+    <value>Scan for junk files</value>
+  </data>
+  <data name="Cleanup_DeleteSelected" xml:space="preserve">
+    <value>Delete selected (to Recycle Bin)</value>
+  </data>
+  <data name="Cleanup_Scanning" xml:space="preserve">
+    <value>Scanning…</value>
+  </data>
+  <data name="Cleanup_Found" xml:space="preserve">
+    <value>Found {0} files. Review them before deleting.</value>
+  </data>
+  <data name="Cleanup_NothingSelected" xml:space="preserve">
+    <value>Select at least one file.</value>
+  </data>
+  <data name="Cleanup_ConfirmTitle" xml:space="preserve">
+    <value>Delete selected files?</value>
+  </data>
+  <data name="Cleanup_ConfirmBody" xml:space="preserve">
+    <value>{0} file(s) will be moved to the Recycle Bin.</value>
+  </data>
+  <data name="Cleanup_Deleted" xml:space="preserve">
+    <value>Moved {0} file(s) to the Recycle Bin. Failed: {1}.</value>
+  </data>
+  <data name="Uninstaller_LoadApps" xml:space="preserve">
+    <value>Load installed apps</value>
+  </data>
+  <data name="Uninstaller_Uninstall" xml:space="preserve">
+    <value>Run uninstaller</value>
+  </data>
+  <data name="Uninstaller_FindLeftovers" xml:space="preserve">
+    <value>Find leftovers</value>
+  </data>
+  <data name="Uninstaller_RemoveSelected" xml:space="preserve">
+    <value>Remove selected leftovers</value>
+  </data>
+  <data name="Uninstaller_AppsLoaded" xml:space="preserve">
+    <value>Loaded {0} installed apps.</value>
+  </data>
+  <data name="Uninstaller_StartFailed" xml:space="preserve">
+    <value>Could not start the uninstaller.</value>
+  </data>
+  <data name="Uninstaller_Started" xml:space="preserve">
+    <value>Uninstaller for {0} started.</value>
+  </data>
+  <data name="Uninstaller_LeftoversFound" xml:space="preserve">
+    <value>Found {0} possible leftovers. Nothing is removed until you confirm.</value>
+  </data>
+  <data name="Uninstaller_NothingSelected" xml:space="preserve">
+    <value>Select at least one leftover.</value>
+  </data>
+  <data name="Uninstaller_ConfirmTitle" xml:space="preserve">
+    <value>Remove selected leftovers?</value>
+  </data>
+  <data name="Uninstaller_ConfirmBody" xml:space="preserve">
+    <value>{0} item(s) will be removed. Registry keys are backed up to: {1}</value>
+  </data>
+  <data name="Uninstaller_Removed" xml:space="preserve">
+    <value>Removed {0} item(s).</value>
+  </data>
+  <data name="Winget_CheckUpdates" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="Winget_UpdateSelected" xml:space="preserve">
+    <value>Update selected</value>
+  </data>
+  <data name="Winget_ExcludeSelected" xml:space="preserve">
+    <value>Exclude selected from updates</value>
+  </data>
+  <data name="Winget_Checking" xml:space="preserve">
+    <value>Checking for updates…</value>
+  </data>
+  <data name="Winget_UpdatesFound" xml:space="preserve">
+    <value>Found {0} updates.</value>
+  </data>
+  <data name="Winget_Updating" xml:space="preserve">
+    <value>Updating…</value>
+  </data>
+  <data name="Winget_UpdateFinished" xml:space="preserve">
+    <value>Updated: {0}. Failed: {1}.</value>
+  </data>
+  <data name="Winget_NothingSelected" xml:space="preserve">
+    <value>Select at least one app.</value>
+  </data>
+  <data name="Winget_Excluded" xml:space="preserve">
+    <value>Excluded {0} app(s) from updates.</value>
+  </data>
+</root>
