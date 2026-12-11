@@ -26,6 +26,11 @@ public sealed class InputSettings
     public bool CloseProtection { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether switch chatter on worn keys and buttons is filtered.
+    /// </summary>
+    public bool Debounce { get; set; }
+
+    /// <summary>
     /// Gets or sets the chord sent by the back thumb button, or an empty string for its native action.
     /// </summary>
     public string MouseBack { get; set; } = string.Empty;

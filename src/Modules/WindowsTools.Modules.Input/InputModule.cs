@@ -25,6 +25,8 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
     private IServiceProvider? _services;
     private InputSettings? _settings;
     private IDisposable? _mouseInterception;
+    private IDisposable? _keyboardInterception;
+    private InputDebounceFilter _debounce = new(TimeSpan.FromMilliseconds(30));
 
     /// <inheritdoc />
     public string Id => ModuleId;
@@ -82,6 +84,9 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
         _mouseInterception?.Dispose();
         _mouseInterception = null;
         _swallowedButtons.Clear();
+        _keyboardInterception?.Dispose();
+        _keyboardInterception = null;
+        _debounce = new InputDebounceFilter(TimeSpan.FromMilliseconds(30));
         return Task.CompletedTask;
     }
 
@@ -137,6 +142,27 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
         }
 
         ApplyMouseButtons(settings);
+
+        if (settings.Debounce)
+        {
+            _keyboardInterception ??= _services.GetRequiredService<IHookService>().SubscribeKeyboardInterception(OnDebounce);
+        }
+        else
+        {
+            _keyboardInterception?.Dispose();
+            _keyboardInterception = null;
+            _debounce = new InputDebounceFilter(TimeSpan.FromMilliseconds(30));
+        }
+    }
+
+    private bool OnDebounce(KeyboardHookEvent args)
+    {
+        if (args.IsInjected)
+        {
+            return false;
+        }
+
+        return !_debounce.ShouldAllow(args.VirtualKey, args.IsKeyDown);
     }
 
     private void ApplyMouseButtons(InputSettings settings)

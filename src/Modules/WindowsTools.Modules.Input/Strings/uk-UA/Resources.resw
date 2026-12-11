@@ -21,6 +21,9 @@
   <data name="Input_CloseProtection" xml:space="preserve">
     <value>Вимагати друге натискання для Alt+F4, Ctrl+W або Ctrl+Q</value>
   </data>
+  <data name="Input_Debounce" xml:space="preserve">
+    <value>Фільтрувати подвійні натискання зношених клавіш і кнопок</value>
+  </data>
   <data name="Input_MouseBack" xml:space="preserve">
     <value>Комбінація для кнопки «назад» (порожньо = назад)</value>
   </data>

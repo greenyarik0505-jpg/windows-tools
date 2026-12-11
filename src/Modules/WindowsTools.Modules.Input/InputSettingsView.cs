@@ -16,6 +16,7 @@ internal sealed class InputSettingsView
     private readonly CheckBox _focusFollowsMouse;
     private readonly CheckBox _disablePointerAcceleration;
     private readonly CheckBox _closeProtection;
+    private readonly CheckBox _debounce;
     private readonly TextBox _mouseBack = new();
     private readonly TextBox _mouseForward = new();
 
@@ -42,6 +43,11 @@ internal sealed class InputSettingsView
             Content = L("Input_CloseProtection"),
             IsChecked = settings.CloseProtection
         };
+        _debounce = new CheckBox
+        {
+            Content = L("Input_Debounce"),
+            IsChecked = settings.Debounce
+        };
         _mouseBack.Header = L("Input_MouseBack");
         _mouseBack.Text = settings.MouseBack;
         _mouseForward.Header = L("Input_MouseForward");
@@ -56,6 +62,8 @@ internal sealed class InputSettingsView
         _disablePointerAcceleration.Unchecked += OnChanged;
         _closeProtection.Checked += OnChanged;
         _closeProtection.Unchecked += OnChanged;
+        _debounce.Checked += OnChanged;
+        _debounce.Unchecked += OnChanged;
         _mouseBack.LostFocus += OnMouseMappingChanged;
         _mouseForward.LostFocus += OnMouseMappingChanged;
 
@@ -63,6 +71,7 @@ internal sealed class InputSettingsView
         panel.Children.Add(_focusFollowsMouse);
         panel.Children.Add(_disablePointerAcceleration);
         panel.Children.Add(_closeProtection);
+        panel.Children.Add(_debounce);
         panel.Children.Add(_mouseBack);
         panel.Children.Add(_mouseForward);
         panel.Children.Add(new TextBlock
@@ -81,6 +90,7 @@ internal sealed class InputSettingsView
         _settings.FocusFollowsMouse = _focusFollowsMouse.IsChecked == true;
         _settings.DisablePointerAcceleration = _disablePointerAcceleration.IsChecked == true;
         _settings.CloseProtection = _closeProtection.IsChecked == true;
+        _settings.Debounce = _debounce.IsChecked == true;
         await _apply(_settings);
     }
 

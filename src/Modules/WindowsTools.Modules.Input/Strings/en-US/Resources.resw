@@ -21,6 +21,9 @@
   <data name="Input_CloseProtection" xml:space="preserve">
     <value>Require a second press for Alt+F4, Ctrl+W or Ctrl+Q</value>
   </data>
+  <data name="Input_Debounce" xml:space="preserve">
+    <value>Filter double presses from worn keys and buttons</value>
+  </data>
   <data name="Input_MouseBack" xml:space="preserve">
     <value>Back button chord (empty = Back)</value>
   </data>
