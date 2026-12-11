@@ -51,4 +51,30 @@ public interface IHookService
     /// Rethrows the backend error when the hook could not be installed; the handler is then not subscribed.
     /// </exception>
     IDisposable SubscribeWinEvent(Action<WinEventHookEvent> handler);
+
+    /// <summary>
+    /// Subscribes to keyboard events synchronously, before they reach the focused application.
+    /// </summary>
+    /// <param name="interceptor">
+    /// Runs on the hook thread and must return within milliseconds. Return <see langword="true"/>
+    /// to swallow the event; it is then not passed to the application.
+    /// </param>
+    /// <returns>A disposable subscription token.</returns>
+    /// <exception cref="System.Exception">
+    /// Rethrows the backend error when the hook could not be installed; the handler is then not subscribed.
+    /// </exception>
+    IDisposable SubscribeKeyboardInterception(Func<KeyboardHookEvent, bool> interceptor);
+
+    /// <summary>
+    /// Subscribes to mouse events synchronously, before they reach the focused application.
+    /// </summary>
+    /// <param name="interceptor">
+    /// Runs on the hook thread and must return within milliseconds. Return <see langword="true"/>
+    /// to swallow the event; it is then not passed to the application.
+    /// </param>
+    /// <returns>A disposable subscription token.</returns>
+    /// <exception cref="System.Exception">
+    /// Rethrows the backend error when the hook could not be installed; the handler is then not subscribed.
+    /// </exception>
+    IDisposable SubscribeMouseInterception(Func<MouseHookEvent, bool> interceptor);
 }
