@@ -5,6 +5,8 @@ using WindowsTools.Core.Activities;
 using WindowsTools.Core.Modules;
 using WindowsTools.Modules.Agents.Antigravity;
 using WindowsTools.Modules.Agents.ClaudeCode;
+using WindowsTools.Modules.Agents.OpenCode;
+using WindowsTools.Modules.Agents.ZCode;
 
 namespace WindowsTools.Modules.Agents;
 
@@ -51,7 +53,9 @@ public sealed class AgentsModule : IModule, IModuleSettingsProvider, IDisposable
         IAgentProvider[] providers =
         [
             new ClaudeCodeProvider(_loggerFactory.CreateLogger<ClaudeCodeProvider>()),
+            new OpenCodeProvider(_loggerFactory.CreateLogger<OpenCodeProvider>()),
             new AntigravityProvider(_loggerFactory.CreateLogger<AntigravityProvider>()),
+            new ZCodeProvider(_loggerFactory.CreateLogger<ZCodeProvider>()),
         ];
 
         var hub = new AgentHub(providers, _activityHub, _loggerFactory.CreateLogger<AgentHub>());
