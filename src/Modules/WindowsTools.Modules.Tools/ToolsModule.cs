@@ -14,6 +14,7 @@ using WindowsTools.Modules.Tools.KillProcess;
 using WindowsTools.Modules.Tools.PortManager;
 using WindowsTools.Modules.Tools.QuickPanel;
 using WindowsTools.Modules.Tools.Scratchpad;
+using WindowsTools.Modules.Tools.Wallpaper;
 
 namespace WindowsTools.Modules.Tools;
 
@@ -63,6 +64,8 @@ public sealed class ToolsModule : IModule
         services.TryAddSingleton<KillProcessController>();
         services.TryAddSingleton<IPortService, SystemPortService>();
         services.TryAddSingleton<PortManagerController>();
+        services.TryAddSingleton<IWallpaperService, SystemWallpaperService>();
+        services.TryAddSingleton<WallpaperController>();
     }
 
     /// <inheritdoc />
@@ -203,6 +206,7 @@ public sealed class ToolsModule : IModule
         var quickPanel = services.GetRequiredService<QuickPanelController>();
         var killProcess = services.GetRequiredService<KillProcessController>();
         var portManager = services.GetRequiredService<PortManagerController>();
+        var wallpaper = services.GetRequiredService<WallpaperController>();
 
         lock (_trayGate)
         {
@@ -249,6 +253,12 @@ public sealed class ToolsModule : IModule
                 localization.GetString(ModuleId, "PortManager_Title"),
                 Order: 16,
                 () => PortManagerFlyoutBuilder.Build(portManager, localization))));
+
+            _traySectionRegistrations.Add(trayHost.RegisterSection(new TraySectionDescriptor(
+                $"{ModuleId}.wallpaper",
+                localization.GetString(ModuleId, "Wallpaper_Title"),
+                Order: 17,
+                () => WallpaperFlyoutBuilder.Build(wallpaper, localization))));
         }
     }
 

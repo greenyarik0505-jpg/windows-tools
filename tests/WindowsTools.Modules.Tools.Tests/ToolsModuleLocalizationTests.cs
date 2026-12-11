@@ -31,7 +31,7 @@ public sealed class ToolsModuleLocalizationTests
         module.AttachServices(provider);
 
         await module.StartAsync(CancellationToken.None);
-        Assert.Equal(7, trayHost.Sections.Count);
+        Assert.Equal(8, trayHost.Sections.Count);
         Assert.Equal("Keep Awake", trayHost.Sections[0].Title);
         Assert.Equal("Cleaning Mode", trayHost.Sections[1].Title);
         Assert.Equal("Scratchpad", trayHost.Sections[2].Title);
@@ -40,9 +40,10 @@ public sealed class ToolsModuleLocalizationTests
         Assert.Equal("Quick Panel", trayHost.Sections[4].Title);
         Assert.Equal("Kill Process", trayHost.Sections[5].Title);
         Assert.Equal("Port Manager", trayHost.Sections[6].Title);
+        Assert.Equal("Wallpapers", trayHost.Sections[7].Title);
 
         await localization.SetLanguageAsync(AppLanguage.UkUa);
-        Assert.Equal(7, trayHost.Sections.Count);
+        Assert.Equal(8, trayHost.Sections.Count);
         Assert.Equal("Не засинати", trayHost.Sections[0].Title);
         Assert.Equal("Режим прибирання", trayHost.Sections[1].Title);
         Assert.Equal("Нотатки", trayHost.Sections[2].Title);
@@ -50,9 +51,10 @@ public sealed class ToolsModuleLocalizationTests
         Assert.Equal("Швидка панель", trayHost.Sections[4].Title);
         Assert.Equal("Завершення процесів", trayHost.Sections[5].Title);
         Assert.Equal("Менеджер портів", trayHost.Sections[6].Title);
+        Assert.Equal("Шпалери", trayHost.Sections[7].Title);
 
         await localization.SetLanguageAsync(AppLanguage.EnUs);
-        Assert.Equal(7, trayHost.Sections.Count);
+        Assert.Equal(8, trayHost.Sections.Count);
         Assert.Equal("Keep Awake", trayHost.Sections[0].Title);
         Assert.Equal("Cleaning Mode", trayHost.Sections[1].Title);
         Assert.Equal("Scratchpad", trayHost.Sections[2].Title);
@@ -60,6 +62,7 @@ public sealed class ToolsModuleLocalizationTests
         Assert.Equal("Quick Panel", trayHost.Sections[4].Title);
         Assert.Equal("Kill Process", trayHost.Sections[5].Title);
         Assert.Equal("Port Manager", trayHost.Sections[6].Title);
+        Assert.Equal("Wallpapers", trayHost.Sections[7].Title);
 
         await module.StopAsync(CancellationToken.None);
         Assert.Empty(trayHost.Sections);
