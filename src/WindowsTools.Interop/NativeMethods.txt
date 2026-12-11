@@ -2,6 +2,7 @@ AppendMenuW
 BI_COMPRESSION
 CallNextHookEx
 CloseHandle
+CompareObjectHandles
 CLSCTX
 CREATESTRUCTW
 CreateBitmap
