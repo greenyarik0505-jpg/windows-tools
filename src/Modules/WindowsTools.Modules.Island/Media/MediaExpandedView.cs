@@ -20,6 +20,7 @@ internal sealed class MediaExpandedView : Grid
     private readonly MusicBarsPreferences _barsPreferences;
     private readonly MusicBarsView _bars;
     private readonly Button _barsButton;
+    private readonly MediaLyricsService? _lyricsService;
     private readonly Image _artworkImage;
     private readonly FontIcon _artworkFallbackIcon;
     private readonly Button _previousButton;
@@ -32,6 +33,7 @@ internal sealed class MediaExpandedView : Grid
     private readonly TextBlock _elapsedText;
     private readonly Slider _seekSlider;
     private readonly TextBlock _durationText;
+    private readonly TextBlock _lyricLineText;
     private readonly StackPanel _upNextPanel;
     private readonly TextBlock _upNextListText;
     private readonly DispatcherTimer _tickTimer;
@@ -43,12 +45,15 @@ internal sealed class MediaExpandedView : Grid
     public MediaExpandedView(
         MediaActivityPublisher publisher,
         MusicBarsPreferences barsPreferences,
-        IAudioLevelSource? barsLevelSource = null)
+        IAudioLevelSource? barsLevelSource = null,
+        MediaLyricsService? lyricsService = null)
     {
         _publisher = publisher;
         _barsPreferences = barsPreferences;
+        _lyricsService = lyricsService;
 
         RowSpacing = 4;
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -222,6 +227,18 @@ internal sealed class MediaExpandedView : Grid
         SetRow(_timelineRow, 1);
         Children.Add(_timelineRow);
 
+        _lyricLineText = new TextBlock
+        {
+            FontSize = 11.5,
+            FontStyle = Windows.UI.Text.FontStyle.Italic,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Opacity = 0.85,
+            Visibility = Visibility.Collapsed
+        };
+        SetRow(_lyricLineText, 2);
+        Children.Add(_lyricLineText);
+
         _upNextListText = new TextBlock
         {
             FontSize = 11,
@@ -247,7 +264,7 @@ internal sealed class MediaExpandedView : Grid
             }
         };
 
-        SetRow(_upNextPanel, 2);
+        SetRow(_upNextPanel, 3);
         Children.Add(_upNextPanel);
 
         _tickTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -263,6 +280,7 @@ internal sealed class MediaExpandedView : Grid
     {
         _publisher.StateChanged += OnPublisherStateChanged;
         _barsPreferences.Changed += OnPublisherStateChanged;
+        if (_lyricsService is not null) { _lyricsService.LyricsChanged += OnPublisherStateChanged; }
         UpdateFromPublisher();
     }
 
@@ -270,6 +288,7 @@ internal sealed class MediaExpandedView : Grid
     {
         _publisher.StateChanged -= OnPublisherStateChanged;
         _barsPreferences.Changed -= OnPublisherStateChanged;
+        if (_lyricsService is not null) { _lyricsService.LyricsChanged -= OnPublisherStateChanged; }
         _tickTimer.Stop();
         _seekDebounceCts?.Cancel();
         _seekDebounceCts?.Dispose();
@@ -383,6 +402,18 @@ internal sealed class MediaExpandedView : Grid
             {
                 _isUpdatingSlider = false;
             }
+        }
+
+        var lyricLine = _lyricsService?.CurrentLyrics?.GetActiveLine(position);
+        if (!string.IsNullOrWhiteSpace(lyricLine))
+        {
+            _lyricLineText.Text = lyricLine;
+            _lyricLineText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _lyricLineText.Text = string.Empty;
+            _lyricLineText.Visibility = Visibility.Collapsed;
         }
     }
 

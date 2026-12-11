@@ -13,6 +13,7 @@ using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Island.Accessories;
 using WindowsTools.Modules.Island.Calendar;
+using WindowsTools.Modules.Island.Companion;
 using WindowsTools.Modules.Island.Downloads;
 using WindowsTools.Modules.Island.Gestures;
 using WindowsTools.Modules.Island.Media;
@@ -47,6 +48,8 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     private IslandViewModel? _viewModel;
     private IslandOverlayWindow? _overlayWindow;
     private IslandTimerService? _timerService;
+    private IslandCompanionService? _companionService;
+    private CompanionExpandedView? _companionExpandedView;
     private IslandNotificationService? _notificationService;
     private WindowsSystemNotificationSource? _ownedNotificationSource;
     private NotificationExpandedView? _notificationExpandedView;
@@ -57,6 +60,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     private IMediaSessionSource? _mediaSource;
     private bool _ownsMediaSource;
     private MediaActivityPublisher? _mediaPublisher;
+    private MediaLyricsService? _lyricsService;
     private MediaExpandedView? _mediaExpandedView;
     private MusicBarsPreferences? _musicBarsPreferences;
     private CollapsedMusicBarsPresenter? _collapsedMusicBars;
@@ -193,6 +197,14 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     /// </summary>
     public IslandNotificationService? NotificationService => _notificationService;
 
+    /// <summary>
+    /// Gets the active Companion mascot service while the module is running, or <c>null</c> when stopped.
+    /// </summary>
+    public IslandCompanionService? CompanionService => _companionService;
+
+    /// <summary>Gets the active lyrics service while the module is running, or <c>null</c> when stopped.</summary>
+    public MediaLyricsService? LyricsService => _lyricsService;
+
     /// <inheritdoc />
     public void ConfigureServices(IServiceCollection services)
     {
@@ -269,6 +281,20 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
                 await _musicBarsPreferences.LoadAsync(ct).ConfigureAwait(false);
             }
 
+            if (_companionService is null)
+            {
+                Func<IslandCompanionService, object>? companionExpandedFactory = _dispatcherQueue is null
+                    ? null
+                    : svc => _companionExpandedView ??= new CompanionExpandedView(svc);
+                _companionService = new IslandCompanionService(
+                    _activityHub,
+                    _settingsStore,
+                    expandedContentFactory: companionExpandedFactory,
+                    timeProvider: _timeProvider);
+            }
+
+            await _companionService.StartAsync(ct).ConfigureAwait(false);
+
             if (_trayHost is not null)
             {
                 RegisterTimerTraySection(_trayHost, _timerService);
@@ -280,6 +306,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
                 {
                     _mediaPublisher?.Refresh();
                     _timerService?.EvaluateAndPublish(suppressAlerts: true);
+                    _companionService?.Evaluate();
                     _calendarService?.RefreshLocalization();
                     _calendarExpandedView?.Refresh();
                     _accessoryService?.RefreshLocalization();
@@ -399,6 +426,15 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
 
         _notificationExpandedView = null;
 
+        if (_companionService is not null)
+        {
+            await _companionService.StopAsync(ct).ConfigureAwait(false);
+            await _companionService.DisposeAsync().ConfigureAwait(false);
+            _companionService = null;
+        }
+
+        _companionExpandedView = null;
+
         if (_watchService is not null)
         {
             await _watchService.DisposeAsync().ConfigureAwait(false);
@@ -466,7 +502,43 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         root.Children.Add(CreateDownloadsSettingsSection());
         root.Children.Add(CreateGestureSettingsSection());
         root.Children.Add(new NotificationSettingsPanel(_notificationService));
+        root.Children.Add(CreateCompanionSettingsSection());
+        root.Children.Add(CreateLyricsSettingsSection());
         return root;
+    }
+
+    private StackPanel CreateLyricsSettingsSection()
+    {
+        var panel = new StackPanel { Spacing = 8 };
+        var toggle = new ToggleSwitch
+        {
+            Header = GetLocalized("Island_Lyrics_Toggle", "Show synced lyrics (lrclib.net)"),
+            IsOn = _lyricsService?.IsEnabled ?? false,
+            IsEnabled = _lyricsService is not null
+        };
+        toggle.Toggled += async (_, _) => { if (_lyricsService is not null) { await _lyricsService.SetEnabledAsync(toggle.IsOn); } };
+        panel.Children.Add(toggle);
+        return panel;
+    }
+
+    private StackPanel CreateCompanionSettingsSection()
+    {
+        var panel = new StackPanel { Spacing = 8 };
+        var toggle = new ToggleSwitch
+        {
+            Header = GetLocalized("Island_Companion_Toggle", "Island Companion mascot"),
+            IsOn = _companionService?.IsEnabled ?? false,
+            IsEnabled = _companionService is not null
+        };
+        toggle.Toggled += async (_, _) =>
+        {
+            if (_companionService is not null)
+            {
+                await _companionService.SetEnabledAsync(toggle.IsOn);
+            }
+        };
+        panel.Children.Add(toggle);
+        return panel;
     }
 
     private StackPanel CreateGestureSettingsSection()
@@ -949,9 +1021,23 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
             if (watchWinBox.SelectedIndex < 0 && watchWinBox.Items.Count > 0) { watchWinBox.SelectedIndex = 0; }
         };
 
+        var companionToggle = new ToggleSwitch
+        {
+            Header = GetLocalized("Island_Companion_Toggle", "Island Companion mascot"),
+            IsOn = _companionService?.IsEnabled ?? false
+        };
+        companionToggle.Toggled += async (_, _) =>
+        {
+            if (_companionService is not null)
+            {
+                await _companionService.SetEnabledAsync(companionToggle.IsOn);
+            }
+        };
+
         panel.Children.Add(presetRow);
         panel.Children.Add(customRow);
         panel.Children.Add(activeListPanel);
+        panel.Children.Add(companionToggle);
         panel.Children.Add(watchRow);
         panel.Children.Add(hintText);
         panel.Children.Add(accessoriesStatusText);
@@ -1054,9 +1140,12 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
             : publisher => _mediaExpandedView ??= new MediaExpandedView(
                 publisher,
                 barsPreferences,
-                CreateMusicBarsLevelSource());
+                CreateMusicBarsLevelSource(),
+                _lyricsService);
 
+        _lyricsService ??= new MediaLyricsService(settingsStore: _settingsStore);
         _mediaPublisher = new MediaActivityPublisher(_activityHub, _mediaSource, expandedContentFactory);
+        _ = _lyricsService.StartAsync(_mediaPublisher, CancellationToken.None);
 
         _mediaCts = new CancellationTokenSource();
         _mediaStartTask = StartMediaSourceAsync(_mediaSource, _mediaCts.Token);
@@ -1106,6 +1195,11 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         // Bars still polling until the UI tear-down below fall back to the decorative pattern once the meter is gone.
         _audioPeakMeter?.Dispose();
         _audioPeakMeter = null;
+        if (_lyricsService is not null)
+        {
+            await _lyricsService.DisposeAsync().ConfigureAwait(false);
+            _lyricsService = null;
+        }
 
         if (_mediaSource is not null)
         {
