@@ -12,6 +12,7 @@ public sealed class WindowPlacementInteropTests
     public void ZeroHandleGuardsDoNotThrow()
     {
         Assert.False(WindowPlacementInterop.BringToForeground(0));
+        Assert.False(WindowPlacementInterop.RestoreAndActivate(0));
         Assert.Equal(96u, WindowPlacementInterop.GetWindowDpi(0));
         WindowPlacementInterop.ConfigureToolWindow(0);
     }

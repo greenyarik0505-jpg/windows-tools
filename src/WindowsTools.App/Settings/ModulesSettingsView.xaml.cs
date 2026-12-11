@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using WindowsTools.App.Styles;
 using WindowsTools.Core.Modules;
 
 namespace WindowsTools.App.Settings;
@@ -10,10 +12,15 @@ namespace WindowsTools.App.Settings;
 /// </summary>
 public sealed partial class ModulesSettingsView : UserControl
 {
+    // Left inset of the settings expander, so its header lines up with the module name: padding + icon tile + spacing.
+    private const double _settingsInset = 16 + 36 + 16;
+    private const double _settingsEntranceOffset = -8;
+
     private IModuleManager? _moduleManager;
     private ILogger? _logger;
     private readonly HashSet<string> _busyModules = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _failedModules = new(StringComparer.OrdinalIgnoreCase);
+    private string? _justToggledModuleId;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ModulesSettingsView"/> class.
@@ -23,6 +30,11 @@ public sealed partial class ModulesSettingsView : UserControl
         InitializeComponent();
         Unloaded += (_, _) => Detach();
     }
+
+    /// <summary>
+    /// Gets the module cards currently shown, in display order (used for the staggered entrance).
+    /// </summary>
+    public IEnumerable<UIElement> Cards => ModuleList.Children;
 
     /// <summary>
     /// Connects the page to the module manager. Called once by the settings window.
@@ -85,9 +97,11 @@ public sealed partial class ModulesSettingsView : UserControl
     {
         var module = state.Module;
         var metadata = module.Metadata;
+        var displayName = AppStrings.Get($"Module_{module.Id}_Name", metadata.Name);
+        var displayDescription = AppStrings.Get($"Module_{module.Id}_Description", metadata.Description);
 
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        header.Children.Add(new TextBlock { Text = metadata.Name, Style = GetStyle("ModuleNameStyle") });
+        header.Children.Add(new TextBlock { Text = displayName, Style = GetStyle("ModuleNameStyle") });
         if (metadata.IsExperimental)
         {
             header.Children.Add(CreateBadge(AppStrings.Get("Settings_Modules_Experimental", "Experimental"), "ExperimentalBadgeStyle"));
@@ -100,7 +114,7 @@ public sealed partial class ModulesSettingsView : UserControl
 
         var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(header);
-        text.Children.Add(new TextBlock { Text = metadata.Description, Style = GetStyle("ModuleDescriptionStyle") });
+        text.Children.Add(new TextBlock { Text = displayDescription, Style = GetStyle("ModuleDescriptionStyle") });
 
         var error = _failedModules.TryGetValue(module.Id, out var failure) ? failure : null;
         if (error is not null)
@@ -108,39 +122,70 @@ public sealed partial class ModulesSettingsView : UserControl
             text.Children.Add(new TextBlock { Text = error, Style = GetStyle("ModuleErrorStyle") });
         }
 
+        var isBusy = _busyModules.Contains(module.Id);
         var toggle = new ToggleSwitch
         {
             IsOn = state.IsEnabled,
-            IsEnabled = !_busyModules.Contains(module.Id),
+            IsEnabled = !isBusy,
             OnContent = AppStrings.Get("Settings_Toggle_On", "On"),
             OffContent = AppStrings.Get("Settings_Toggle_Off", "Off"),
             MinWidth = 0,
             VerticalAlignment = VerticalAlignment.Center,
             Tag = module.Id,
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, metadata.Name);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, displayName);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(toggle, "ModuleToggle_" + module.Id);
 
         // Attach after setting IsOn so building the card does not start or stop the module.
         toggle.Toggled += OnModuleToggled;
 
-        var row = new Grid { ColumnSpacing = 16 };
+        // Shown while the module starts or stops, so a slow module does not look like a frozen switch.
+        var progress = new ProgressRing
+        {
+            Width = 20,
+            Height = 20,
+            IsActive = isBusy,
+            Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var switchPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        switchPanel.Children.Add(progress);
+        switchPanel.Children.Add(toggle);
+
+        var isOn = state.IsRunning;
+        var iconTile = new Border
+        {
+            Style = GetStyle(isOn ? "ModuleIconTileOnStyle" : "ModuleIconTileOffStyle"),
+            Child = new FontIcon
+            {
+                Glyph = string.IsNullOrEmpty(metadata.IconGlyph) ? "\uEA86" : metadata.IconGlyph,
+                Style = GetStyle(isOn ? "ModuleIconOnStyle" : "ModuleIconOffStyle"),
+            },
+        };
+
+        var row = new Grid { Style = GetStyle("ModuleCardRowStyle") };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var icon = new FontIcon { Glyph = string.IsNullOrEmpty(metadata.IconGlyph) ? "" : metadata.IconGlyph, FontSize = 20, VerticalAlignment = VerticalAlignment.Center };
-        row.Children.Add(icon);
+        row.Children.Add(iconTile);
         Grid.SetColumn(text, 1);
         row.Children.Add(text);
-        Grid.SetColumn(toggle, 2);
-        row.Children.Add(toggle);
+        Grid.SetColumn(switchPanel, 2);
+        row.Children.Add(switchPanel);
 
-        var body = new StackPanel { Spacing = 12 };
+        var body = new StackPanel();
         body.Children.Add(row);
 
         if (state.IsRunning && module is IModuleSettingsProvider provider)
         {
-            body.Children.Add(CreateModuleSettingsExpander(module.Id, provider));
+            var expander = CreateModuleSettingsExpander(module.Id, provider);
+            body.Children.Add(expander);
+
+            // The module was just switched on: let its settings row arrive instead of popping in.
+            if (string.Equals(_justToggledModuleId, module.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                Motion.PlayEntrance(expander, _settingsEntranceOffset);
+            }
         }
 
         return new Border { Style = GetStyle("ModuleCardStyle"), Child = body };
@@ -148,12 +193,28 @@ public sealed partial class ModulesSettingsView : UserControl
 
     private Expander CreateModuleSettingsExpander(string moduleId, IModuleSettingsProvider provider)
     {
+        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        header.Children.Add(new FontIcon { Glyph = "\uE713", Style = GetStyle("ModuleSettingsHeaderIconStyle") });
+        header.Children.Add(new TextBlock { Text = AppStrings.Get("Settings_Modules_ModuleSettings", "Module settings"), VerticalAlignment = VerticalAlignment.Center });
+
         var expander = new Expander
         {
-            Header = AppStrings.Get("Settings_Modules_ModuleSettings", "Module settings"),
+            Header = header,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            CornerRadius = new CornerRadius(0, 0, 8, 8),
         };
+
+        // Lightweight styling scoped to this expander: it becomes the lower part of the card (a divider line and
+        // a quiet header aligned with the module name) instead of a second card nested inside the first one.
+        // Only theme-independent values here; the divider keeps the theme-aware default brush.
+        var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        expander.Resources["ExpanderHeaderBackground"] = transparent;
+        expander.Resources["ExpanderContentBackground"] = transparent;
+        expander.Resources["ExpanderHeaderBorderThickness"] = new Thickness(0, 1, 0, 0);
+        expander.Resources["ExpanderContentDownBorderThickness"] = new Thickness(0, 1, 0, 0);
+        expander.Resources["ExpanderHeaderPadding"] = new Thickness(_settingsInset, 0, 0, 0);
+        expander.Resources["ExpanderContentPadding"] = new Thickness(_settingsInset, 16, 16, 16);
 
         // Created on first expand: a module's settings UI may be heavy, and most users never open it.
         expander.Expanding += (sender, _) =>
@@ -204,6 +265,11 @@ public sealed partial class ModulesSettingsView : UserControl
         _busyModules.Add(moduleId);
         _failedModules.Remove(moduleId);
         toggle.IsEnabled = false;
+        if (toggle.Parent is StackPanel { Children: [ProgressRing progress, ..] })
+        {
+            progress.Visibility = Visibility.Visible;
+            progress.IsActive = true;
+        }
         try
         {
             if (toggle.IsOn)
@@ -224,7 +290,9 @@ public sealed partial class ModulesSettingsView : UserControl
         finally
         {
             _busyModules.Remove(moduleId);
+            _justToggledModuleId = moduleId;
             Rebuild();
+            _justToggledModuleId = null;
         }
     }
 
