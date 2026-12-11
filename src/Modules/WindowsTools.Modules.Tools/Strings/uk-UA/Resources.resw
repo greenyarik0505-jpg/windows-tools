@@ -42,4 +42,13 @@
   <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
     <value>2 год</value>
   </data>
+  <data name="Wallpaper_Title" xml:space="preserve">
+    <value>Шпалери</value>
+  </data>
+  <data name="Wallpaper_SearchPlaceholder" xml:space="preserve">
+    <value>Пошук шпалер...</value>
+  </data>
+  <data name="Wallpaper_Empty" xml:space="preserve">
+    <value>Шпалери не знайдено</value>
+  </data>
 </root>
