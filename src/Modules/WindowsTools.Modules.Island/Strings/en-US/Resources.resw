@@ -126,6 +126,33 @@
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Unknown artist</value>
   </data>
+  <data name="Island_Companion_Name" xml:space="preserve">
+    <value>Bit</value>
+  </data>
+  <data name="Island_Companion_Toggle" xml:space="preserve">
+    <value>Island Companion mascot</value>
+  </data>
+  <data name="Island_Companion_Idle" xml:space="preserve">
+    <value>Quietly watching</value>
+  </data>
+  <data name="Island_Companion_Greeting" xml:space="preserve">
+    <value>Hey! Ready when you are</value>
+  </data>
+  <data name="Island_Companion_Active" xml:space="preserve">
+    <value>In the flow</value>
+  </data>
+  <data name="Island_Companion_Waiting" xml:space="preserve">
+    <value>Waiting on you</value>
+  </data>
+  <data name="Island_Companion_Done" xml:space="preserve">
+    <value>Nice work!</value>
+  </data>
+  <data name="Island_Companion_Error" xml:space="preserve">
+    <value>Something needs a look</value>
+  </data>
+  <data name="Island_Companion_WaveAction" xml:space="preserve">
+    <value>Say hi</value>
+  </data>
   <data name="Island_Notifications_GrantAccess" xml:space="preserve">
     <value>Grant permission</value>
   </data>

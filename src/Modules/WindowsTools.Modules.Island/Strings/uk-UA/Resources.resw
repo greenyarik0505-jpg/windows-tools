@@ -126,6 +126,33 @@
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Невідомий виконавець</value>
   </data>
+  <data name="Island_Companion_Name" xml:space="preserve">
+    <value>Біт</value>
+  </data>
+  <data name="Island_Companion_Toggle" xml:space="preserve">
+    <value>Персонаж-компаньйон Island</value>
+  </data>
+  <data name="Island_Companion_Idle" xml:space="preserve">
+    <value>Тихо спостерігає</value>
+  </data>
+  <data name="Island_Companion_Greeting" xml:space="preserve">
+    <value>Привіт! Готовий до роботи</value>
+  </data>
+  <data name="Island_Companion_Active" xml:space="preserve">
+    <value>У робочому потоці</value>
+  </data>
+  <data name="Island_Companion_Waiting" xml:space="preserve">
+    <value>Чекає на тебе</value>
+  </data>
+  <data name="Island_Companion_Done" xml:space="preserve">
+    <value>Чудова робота!</value>
+  </data>
+  <data name="Island_Companion_Error" xml:space="preserve">
+    <value>Потрібна увага</value>
+  </data>
+  <data name="Island_Companion_WaveAction" xml:space="preserve">
+    <value>Помахати</value>
+  </data>
   <data name="Island_Notifications_GrantAccess" xml:space="preserve">
     <value>Надати дозвіл</value>
   </data>
