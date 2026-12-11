@@ -88,6 +88,39 @@ public sealed class MonitorSystemMetricsTests
         Assert.False(service.IsPolling);
     }
 
+    [Fact]
+    public void FailingTimerSampleDoesNotCrashAndPollingRecovers()
+    {
+        var clock = new FakeClock(new DateTimeOffset(2026, 6, 1, 10, 0, 0, TimeSpan.Zero));
+        var captures = 0;
+        var source = new StubMetricsSource(() =>
+        {
+            captures++;
+            if (captures == 2)
+            {
+                throw new InvalidOperationException("simulated per-process report failure");
+            }
+
+            return new RawSystemMetricsSample(
+                clock.GetUtcNow(),
+                new CpuTimesSample(TimeSpan.FromSeconds(captures * 2), TimeSpan.FromSeconds(captures), TimeSpan.FromSeconds(captures)),
+                8L * 1024 * 1024 * 1024,
+                2L * 1024 * 1024 * 1024,
+                []);
+        });
+
+        using var service = new SystemMetricsService(source, clock, logicalProcessors: 4);
+        service.SetViewerActive(true);
+
+        var tick = Record.Exception(() => clock.Advance(TimeSpan.FromSeconds(1)));
+        Assert.Null(tick);
+        Assert.True(service.IsPolling);
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(3, captures);
+        Assert.Equal(75.0, service.LatestSnapshot.MemoryUsagePercent, precision: 2);
+    }
+
     private sealed class StubMetricsSource(Func<RawSystemMetricsSample?> probe) : ISystemMetricsSource
     {
         public RawSystemMetricsSample? CaptureSample() => probe();

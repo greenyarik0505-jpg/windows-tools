@@ -72,6 +72,90 @@
   <data name="Power_HealthWearFormat" xml:space="preserve">
     <value>{0:0.#}% ({1:0.#}% wear)</value>
   </data>
+  <data name="Fan_SectionHeader" xml:space="preserve">
+    <value>Fan control</value>
+  </data>
+  <data name="Fan_UnsupportedHelp" xml:space="preserve">
+    <value>Fan control is hidden: requires supported motherboard EC hardware and elevated telemetry helper.</value>
+  </data>
+  <data name="Fan_Mode_Auto" xml:space="preserve">
+    <value>System Auto</value>
+  </data>
+  <data name="Fan_Mode_Manual" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="Fan_Mode_Curve" xml:space="preserve">
+    <value>Temperature curve</value>
+  </data>
+  <data name="Fan_EmergencyAuto" xml:space="preserve">
+    <value>Overheat safeguard active: Auto (100%)</value>
+  </data>
+  <data name="Thermal_Header" xml:space="preserve">
+    <value>Temperatures &amp; tray badge</value>
+  </data>
+  <data name="Thermal_Unavailable" xml:space="preserve">
+    <value>Hardware sensors require the elevated helper (optional).</value>
+  </data>
+  <data name="Thermal_LaunchHelper" xml:space="preserve">
+    <value>Launch elevated sensor helper</value>
+  </data>
+  <data name="Thermal_HelperMissing" xml:space="preserve">
+    <value>Thermal helper executable is not installed in the app folder.</value>
+  </data>
+  <data name="Thermal_TrayBadgeHeader" xml:space="preserve">
+    <value>Tray icon numeric badge</value>
+  </data>
+  <data name="Thermal_Badge_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Thermal_Badge_Battery" xml:space="preserve">
+    <value>Battery %</value>
+  </data>
+  <data name="Thermal_Badge_Temp" xml:space="preserve">
+    <value>Temperature °C</value>
+  </data>
+  <data name="Widget_SectionHeader" xml:space="preserve">
+    <value>Pinned mini-charts</value>
+  </data>
+  <data name="Widget_Metric_Memory" xml:space="preserve">
+    <value>RAM</value>
+  </data>
+  <data name="Widget_Metric_AppRam" xml:space="preserve">
+    <value>App RAM</value>
+  </data>
+  <data name="Widget_Metric_Battery" xml:space="preserve">
+    <value>Battery</value>
+  </data>
+  <data name="Widget_Metric_Power" xml:space="preserve">
+    <value>Power</value>
+  </data>
+  <data name="Widget_PinToIslandToggle" xml:space="preserve">
+    <value>Pin live metric to Island</value>
+  </data>
+  <data name="Widget_Island_Subtitle" xml:space="preserve">
+    <value>Pinned system widget</value>
+  </data>
+  <data name="Gpu_Header" xml:space="preserve">
+    <value>Graphics (GPU)</value>
+  </data>
+  <data name="Gpu_IntegratedTag" xml:space="preserve">
+    <value>Integrated</value>
+  </data>
+  <data name="Gpu_DiscreteTag" xml:space="preserve">
+    <value>Discrete</value>
+  </data>
+  <data name="Gpu_VramFormat" xml:space="preserve">
+    <value>VRAM {0} / {1} · Shared {2}</value>
+  </data>
+  <data name="Gpu_SharedOnlyVramFormat" xml:space="preserve">
+    <value>VRAM {0} · Shared {1}</value>
+  </data>
+  <data name="Gpu_NoneDetected" xml:space="preserve">
+    <value>No active GPU adapters detected.</value>
+  </data>
+  <data name="Gpu_RefreshTooltip" xml:space="preserve">
+    <value>Refresh GPU metrics</value>
+  </data>
   <data name="Usb_HeaderFormat" xml:space="preserve">
     <value>USB devices ({0})</value>
   </data>

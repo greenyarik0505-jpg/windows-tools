@@ -9,11 +9,17 @@ using Microsoft.UI.Xaml.Media;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
+using WindowsTools.Core.Settings;
+using WindowsTools.Core.Telemetry;
 using WindowsTools.Core.Tray;
+using WindowsTools.Modules.Monitor.Fans;
+using WindowsTools.Modules.Monitor.Gpu;
 using WindowsTools.Modules.Monitor.NetworkDisk;
 using WindowsTools.Modules.Monitor.Power;
 using WindowsTools.Modules.Monitor.SystemMetrics;
+using WindowsTools.Modules.Monitor.Thermal;
 using WindowsTools.Modules.Monitor.Usb;
+using WindowsTools.Modules.Monitor.Widgets;
 
 namespace WindowsTools.Modules.Monitor;
 
@@ -47,10 +53,26 @@ public sealed class MonitorModule : IModule, IDisposable
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<IPowerTelemetrySource, WindowsPowerTelemetrySource>();
         services.TryAddSingleton<PowerMonitorService>();
+        services.TryAddSingleton(sp => new ThermalMonitorService(
+            sp.GetService<ISystemThermalSource>() ?? new NamedPipeThermalSource(),
+            sp.GetRequiredService<PowerMonitorService>(),
+            sp.GetService<ITrayHost>(),
+            sp.GetService<ISettingsStore>()));
+        services.TryAddSingleton(sp => new FanControlService(
+            sp.GetService<ISystemThermalSource>() ?? new NamedPipeThermalSource(),
+            sp.GetService<ISettingsStore>()));
+        services.TryAddSingleton(sp => new MonitorWidgetsService(
+            sp.GetRequiredService<PowerMonitorService>(),
+            sp.GetRequiredService<ILocalizationService>(),
+            sp.GetService<ISettingsStore>(),
+            sp.GetService<IActivityHub>(),
+            expandedFactory: svc => new MonitorWidgetsPanel(svc, sp.GetRequiredService<ILocalizationService>())));
         services.TryAddSingleton<ISystemMetricsSource, WindowsSystemMetricsSource>();
         services.TryAddSingleton<SystemMetricsService>();
         services.TryAddSingleton<INetworkDiskSource, WindowsNetworkDiskSource>();
         services.TryAddSingleton<NetworkDiskService>();
+        services.TryAddSingleton<IGpuMetricsSource, WindowsGpuMetricsSource>();
+        services.TryAddSingleton<GpuMonitorService>();
         services.TryAddSingleton<IUsbDeviceSource, WindowsUsbDeviceSource>();
         services.TryAddSingleton<UsbMonitorService>(sp => new UsbMonitorService(
             sp.GetRequiredService<IUsbDeviceSource>(),
@@ -72,8 +94,28 @@ public sealed class MonitorModule : IModule, IDisposable
 
         var monitorService = _services.GetRequiredService<PowerMonitorService>();
         await monitorService.StartAsync(ct).ConfigureAwait(false);
+
+        var widgetsService = _services.GetService<MonitorWidgetsService>();
+        if (widgetsService is not null)
+        {
+            await widgetsService.StartAsync(ct).ConfigureAwait(false);
+        }
+
+        var thermalService = _services.GetService<ThermalMonitorService>();
+        if (thermalService is not null)
+        {
+            await thermalService.StartAsync(ct).ConfigureAwait(false);
+        }
+
+        var fanService = _services.GetService<FanControlService>();
+        if (fanService is not null)
+        {
+            await fanService.StartAsync(ct).ConfigureAwait(false);
+        }
+
         var metricsService = _services.GetService<SystemMetricsService>();
         var netDiskService = _services.GetService<NetworkDiskService>();
+        var gpuService = _services.GetService<GpuMonitorService>();
 
         var usbService = _services.GetService<UsbMonitorService>();
         if (usbService is not null)
@@ -82,9 +124,9 @@ public sealed class MonitorModule : IModule, IDisposable
         }
 
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, localization);
+        RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, thermalService, fanService, localization);
 
-        _languageChangedHandler = (_, _) => RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, localization);
+        _languageChangedHandler = (_, _) => RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, thermalService, fanService, localization);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -104,9 +146,25 @@ public sealed class MonitorModule : IModule, IDisposable
             _traySectionRegistration = null;
         }
 
+        if (_services?.GetService<FanControlService>() is { } fanService)
+        {
+            await fanService.StopAsync().ConfigureAwait(false);
+        }
+
+        if (_services?.GetService<ThermalMonitorService>() is { } thermalService)
+        {
+            await thermalService.StopAsync().ConfigureAwait(false);
+        }
+
+        if (_services?.GetService<MonitorWidgetsService>() is { } widgetsService)
+        {
+            await widgetsService.StopAsync().ConfigureAwait(false);
+        }
+
         _services?.GetService<PowerMonitorService>()?.Stop();
         _services?.GetService<SystemMetricsService>()?.Stop();
         _services?.GetService<NetworkDiskService>()?.Stop();
+        _services?.GetService<GpuMonitorService>()?.Stop();
         if (_services?.GetService<UsbMonitorService>() is { } usbService)
         {
             await usbService.StopAsync(ct).ConfigureAwait(false);
@@ -138,6 +196,10 @@ public sealed class MonitorModule : IModule, IDisposable
         SystemMetricsService? metricsService,
         NetworkDiskService? netDiskService,
         UsbMonitorService? usbService,
+        GpuMonitorService? gpuService,
+        MonitorWidgetsService? widgetsService,
+        ThermalMonitorService? thermalService,
+        FanControlService? fanService,
         ILocalizationService localization)
     {
         lock (_trayGate)
@@ -147,7 +209,7 @@ public sealed class MonitorModule : IModule, IDisposable
                 ModuleId,
                 localization.GetString(ModuleId, "Power_SectionTitle"),
                 Order: 20,
-                () => BuildFlyoutContent(monitorService, metricsService, netDiskService, usbService, localization)));
+                () => BuildFlyoutContent(monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, thermalService, fanService, localization)));
         }
     }
 
@@ -156,6 +218,10 @@ public sealed class MonitorModule : IModule, IDisposable
         SystemMetricsService? metricsService,
         NetworkDiskService? netDiskService,
         UsbMonitorService? usbService,
+        GpuMonitorService? gpuService,
+        MonitorWidgetsService? widgetsService,
+        ThermalMonitorService? thermalService,
+        FanControlService? fanService,
         ILocalizationService localization)
     {
         var panel = new StackPanel { Spacing = 8 };
@@ -306,12 +372,14 @@ public sealed class MonitorModule : IModule, IDisposable
 
         void OnSnapshotChanged(object? sender, EventArgs e)
         {
-            if (panel.XamlRoot?.IsHostVisible != true)
+            // Raised on a thread-pool timer: XamlRoot may only be read on the UI thread.
+            panel.DispatcherQueue?.TryEnqueue(() =>
             {
-                return;
-            }
-
-            panel.DispatcherQueue?.TryEnqueue(() => ApplySnapshot(service.LatestSnapshot));
+                if (panel.XamlRoot?.IsHostVisible == true)
+                {
+                    ApplySnapshot(service.LatestSnapshot);
+                }
+            });
         }
 
         XamlRoot? trackedRoot = null;
@@ -358,6 +426,21 @@ public sealed class MonitorModule : IModule, IDisposable
         panel.Children.Add(batteryPanel);
         panel.Children.Add(energySaverBadge);
         panel.Children.Add(modeRow);
+        if (widgetsService is not null)
+        {
+            panel.Children.Add(new MonitorWidgetsPanel(widgetsService, localization));
+        }
+
+        if (thermalService is not null)
+        {
+            panel.Children.Add(BuildThermalAndBadgeSection(thermalService, localization));
+        }
+
+        if (fanService is not null)
+        {
+            panel.Children.Add(new FanControlPanel(fanService, localization));
+        }
+
         if (metricsService is not null)
         {
             panel.Children.Add(new Border
@@ -391,7 +474,109 @@ public sealed class MonitorModule : IModule, IDisposable
             panel.Children.Add(BuildUsbPanel(usbService, localization));
         }
 
+        if (gpuService is not null)
+        {
+            panel.Children.Add(new Border
+            {
+                Height = 1,
+                Margin = new Thickness(0, 2, 0, 2),
+                Background = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"]
+            });
+            panel.Children.Add(BuildGpuPanel(gpuService, localization));
+        }
+
         return panel;
+    }
+
+    private static StackPanel BuildThermalAndBadgeSection(ThermalMonitorService thermalService, ILocalizationService localization)
+    {
+        var box = new StackPanel { Spacing = 6 };
+        var badgePicker = new ComboBox
+        {
+            Header = localization.GetString(ModuleId, "Thermal_TrayBadgeHeader"),
+            ItemsSource = new[]
+            {
+                localization.GetString(ModuleId, "Thermal_Badge_Off"),
+                localization.GetString(ModuleId, "Thermal_Badge_Battery"),
+                localization.GetString(ModuleId, "Thermal_Badge_Temp")
+            },
+            SelectedIndex = (int)thermalService.BadgeMetric
+        };
+        badgePicker.SelectionChanged += async (_, _) =>
+        {
+            if (badgePicker.SelectedIndex >= 0)
+            {
+                await thermalService.SetBadgeMetricAsync((TrayBadgeMetric)badgePicker.SelectedIndex);
+            }
+        };
+
+        var sensorsPanel = new StackPanel { Spacing = 3 };
+        var launchHelperBtn = new Button
+        {
+            Content = localization.GetString(ModuleId, "Thermal_LaunchHelper"),
+            Padding = new Thickness(8, 4, 8, 4)
+        };
+        var helperHintText = new TextBlock
+        {
+            Opacity = 0.75,
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed
+        };
+        launchHelperBtn.Click += (_, _) =>
+        {
+            if (!ThermalMonitorService.TryLaunchElevatedHelper())
+            {
+                helperHintText.Text = localization.GetString(ModuleId, "Thermal_HelperMissing");
+                helperHintText.Visibility = Visibility.Visible;
+            }
+        };
+
+        void Render()
+        {
+            sensorsPanel.Children.Clear();
+            var snap = thermalService.LatestSnapshot;
+            if (!snap.HelperAvailable)
+            {
+                sensorsPanel.Children.Add(new TextBlock
+                {
+                    Text = localization.GetString(ModuleId, "Thermal_Unavailable"),
+                    Opacity = 0.75,
+                    TextWrapping = TextWrapping.Wrap
+                });
+                launchHelperBtn.Visibility = Visibility.Visible;
+                return;
+            }
+
+            launchHelperBtn.Visibility = Visibility.Collapsed;
+            helperHintText.Visibility = Visibility.Collapsed;
+            foreach (var r in snap.Readings.Take(4))
+            {
+                sensorsPanel.Children.Add(CreateMetricRow(
+                    new TextBlock { Text = r.Name, Opacity = 0.75 },
+                    new TextBlock { Text = string.Create(CultureInfo.CurrentCulture, $"{r.Value:0.#} {r.Unit}"), HorizontalAlignment = HorizontalAlignment.Right }));
+            }
+        }
+
+        void OnUpdated(object? sender, EventArgs e) => box.DispatcherQueue?.TryEnqueue(Render);
+        box.Loaded += async (_, _) =>
+        {
+            thermalService.Updated += OnUpdated;
+            Render();
+            await thermalService.SetFlyoutVisibleAsync(true);
+        };
+        box.Unloaded += async (_, _) =>
+        {
+            thermalService.Updated -= OnUpdated;
+            await thermalService.SetFlyoutVisibleAsync(false);
+        };
+
+        box.Children.Add(new TextBlock { Text = localization.GetString(ModuleId, "Thermal_Header"), FontWeight = FontWeights.SemiBold, Opacity = 0.8 });
+        box.Children.Add(sensorsPanel);
+        box.Children.Add(launchHelperBtn);
+        box.Children.Add(helperHintText);
+        box.Children.Add(badgePicker);
+        Render();
+        return box;
     }
 
     private static Grid CreateMetricRow(TextBlock label, TextBlock value)
@@ -533,12 +718,14 @@ public sealed class MonitorModule : IModule, IDisposable
 
         void OnMetricsChanged(object? sender, EventArgs e)
         {
-            if (panel.XamlRoot?.IsHostVisible != true)
+            // Raised on a thread-pool timer: XamlRoot may only be read on the UI thread.
+            panel.DispatcherQueue?.TryEnqueue(() =>
             {
-                return;
-            }
-
-            panel.DispatcherQueue?.TryEnqueue(() => ApplyMetrics(service.LatestSnapshot));
+                if (panel.XamlRoot?.IsHostVisible == true)
+                {
+                    ApplyMetrics(service.LatestSnapshot);
+                }
+            });
         }
 
         XamlRoot? trackedRoot = null;
@@ -723,12 +910,14 @@ public sealed class MonitorModule : IModule, IDisposable
 
         void OnChanged(object? sender, EventArgs e)
         {
-            if (panel.XamlRoot?.IsHostVisible != true)
+            // Raised on a thread-pool timer: XamlRoot may only be read on the UI thread.
+            panel.DispatcherQueue?.TryEnqueue(() =>
             {
-                return;
-            }
-
-            panel.DispatcherQueue?.TryEnqueue(() => ApplySnapshot(service.LatestSnapshot));
+                if (panel.XamlRoot?.IsHostVisible == true)
+                {
+                    ApplySnapshot(service.LatestSnapshot);
+                }
+            });
         }
 
         XamlRoot? trackedRoot = null;
@@ -841,12 +1030,14 @@ public sealed class MonitorModule : IModule, IDisposable
 
         void OnUsbChanged(object? sender, EventArgs e)
         {
-            if (panel.XamlRoot?.IsHostVisible != true)
+            // Raised on a thread-pool timer: XamlRoot may only be read on the UI thread.
+            panel.DispatcherQueue?.TryEnqueue(() =>
             {
-                return;
-            }
-
-            panel.DispatcherQueue?.TryEnqueue(RenderUsb);
+                if (panel.XamlRoot?.IsHostVisible == true)
+                {
+                    RenderUsb();
+                }
+            });
         }
 
         panel.Loaded += (_, _) =>
@@ -860,6 +1051,128 @@ public sealed class MonitorModule : IModule, IDisposable
         panel.Children.Add(headerText);
         panel.Children.Add(noticeText);
         panel.Children.Add(listPanel);
+        return panel;
+    }
+
+    private static StackPanel BuildGpuPanel(GpuMonitorService gpuService, ILocalizationService localization)
+    {
+        var panel = new StackPanel { Spacing = 6 };
+        var headerText = new TextBlock { Text = localization.GetString(ModuleId, "Gpu_Header"), Opacity = 0.75, VerticalAlignment = VerticalAlignment.Center };
+        var refreshBtn = new Button
+        {
+            Padding = new Thickness(6, 4, 6, 4),
+            Content = new FontIcon { Glyph = "\uE72C", FontSize = 13 }
+        };
+        ToolTipService.SetToolTip(refreshBtn, localization.GetString(ModuleId, "Gpu_RefreshTooltip"));
+
+        var headerRow = new Grid { ColumnSpacing = 8 };
+        headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        headerRow.Children.Add(headerText);
+        Grid.SetColumn(refreshBtn, 1);
+        headerRow.Children.Add(refreshBtn);
+
+        var adaptersPanel = new StackPanel { Spacing = 6 };
+
+        void ApplyGpu(GpuSnapshot snap)
+        {
+            adaptersPanel.Children.Clear();
+            if (snap.Adapters.Count == 0)
+            {
+                adaptersPanel.Children.Add(new TextBlock { Text = localization.GetString(ModuleId, "Gpu_NoneDetected"), Opacity = 0.65 });
+                return;
+            }
+
+            var vramFmt = CompositeFormat.Parse(localization.GetString(ModuleId, "Gpu_VramFormat"));
+            var sharedFmt = CompositeFormat.Parse(localization.GetString(ModuleId, "Gpu_SharedOnlyVramFormat"));
+            foreach (var gpu in snap.Adapters)
+            {
+                var kind = gpu.IsIntegrated
+                    ? localization.GetString(ModuleId, "Gpu_IntegratedTag")
+                    : localization.GetString(ModuleId, "Gpu_DiscreteTag");
+                var titleText = new TextBlock { Text = $"{gpu.Name} ({kind})", TextTrimming = TextTrimming.CharacterEllipsis };
+                var utilText = new TextBlock
+                {
+                    Text = string.Create(CultureInfo.CurrentCulture, $"{gpu.UtilizationPercent:0.#}%"),
+                    FontWeight = FontWeights.SemiBold,
+                    HorizontalAlignment = HorizontalAlignment.Right
+                };
+
+                var vramText = gpu.DedicatedTotalBytes > 0
+                    ? string.Format(
+                        CultureInfo.CurrentCulture,
+                        vramFmt,
+                        GpuMetricsCalculator.FormatVramSize(gpu.DedicatedUsedBytes),
+                        GpuMetricsCalculator.FormatVramSize(gpu.DedicatedTotalBytes),
+                        GpuMetricsCalculator.FormatVramSize(gpu.SharedUsedBytes))
+                    : string.Format(
+                        CultureInfo.CurrentCulture,
+                        sharedFmt,
+                        GpuMetricsCalculator.FormatVramSize(gpu.DedicatedUsedBytes),
+                        GpuMetricsCalculator.FormatVramSize(gpu.SharedUsedBytes));
+
+                var card = new StackPanel { Spacing = 2 };
+                card.Children.Add(CreateMetricRow(titleText, utilText));
+                card.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = gpu.UtilizationPercent });
+                card.Children.Add(new TextBlock { Text = vramText, Opacity = 0.72, TextWrapping = TextWrapping.Wrap });
+                adaptersPanel.Children.Add(card);
+            }
+        }
+
+        void OnGpuChanged(object? sender, EventArgs e)
+        {
+            // Raised on a thread-pool timer: XamlRoot may only be read on the UI thread.
+            panel.DispatcherQueue?.TryEnqueue(() =>
+            {
+                if (panel.XamlRoot?.IsHostVisible == true)
+                {
+                    ApplyGpu(gpuService.LatestSnapshot);
+                }
+            });
+        }
+
+        XamlRoot? trackedRoot = null;
+        var viewerRegistered = false;
+        void UpdateViewer(bool visible)
+        {
+            if (visible == viewerRegistered) { return; }
+            viewerRegistered = visible;
+            gpuService.SetViewerActive(visible);
+        }
+
+        void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
+        {
+            UpdateViewer(sender.IsHostVisible);
+            if (sender.IsHostVisible) { ApplyGpu(gpuService.LatestSnapshot); }
+        }
+
+        refreshBtn.Click += (_, _) => gpuService.SampleNow();
+        panel.Loaded += (_, _) =>
+        {
+            gpuService.SnapshotChanged += OnGpuChanged;
+            if (panel.XamlRoot is not null)
+            {
+                trackedRoot = panel.XamlRoot;
+                trackedRoot.Changed += OnRootChanged;
+                UpdateViewer(trackedRoot.IsHostVisible);
+            }
+            else
+            {
+                UpdateViewer(true);
+            }
+
+            ApplyGpu(gpuService.LatestSnapshot);
+        };
+
+        panel.Unloaded += (_, _) =>
+        {
+            gpuService.SnapshotChanged -= OnGpuChanged;
+            if (trackedRoot is not null) { trackedRoot.Changed -= OnRootChanged; trackedRoot = null; }
+            UpdateViewer(false);
+        };
+
+        panel.Children.Add(headerRow);
+        panel.Children.Add(adaptersPanel);
         return panel;
     }
 }

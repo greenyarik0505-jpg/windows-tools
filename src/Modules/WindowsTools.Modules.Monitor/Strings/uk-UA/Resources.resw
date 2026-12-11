@@ -72,6 +72,90 @@
   <data name="Power_HealthWearFormat" xml:space="preserve">
     <value>{0:0.#}% (знос {1:0.#}%)</value>
   </data>
+  <data name="Fan_SectionHeader" xml:space="preserve">
+    <value>Керування вентиляторами</value>
+  </data>
+  <data name="Fan_UnsupportedHelp" xml:space="preserve">
+    <value>Керування вентиляторами приховано: потрібен сумісний контролер плати та elevated helper.</value>
+  </data>
+  <data name="Fan_Mode_Auto" xml:space="preserve">
+    <value>Авто (система)</value>
+  </data>
+  <data name="Fan_Mode_Manual" xml:space="preserve">
+    <value>Вручну</value>
+  </data>
+  <data name="Fan_Mode_Curve" xml:space="preserve">
+    <value>За кривою температури</value>
+  </data>
+  <data name="Fan_EmergencyAuto" xml:space="preserve">
+    <value>Аварійний захист від перегріву: Авто (100%)</value>
+  </data>
+  <data name="Thermal_Header" xml:space="preserve">
+    <value>Температури й цифра в треї</value>
+  </data>
+  <data name="Thermal_Unavailable" xml:space="preserve">
+    <value>Апаратні датчики потребують elevated helper (опційно).</value>
+  </data>
+  <data name="Thermal_LaunchHelper" xml:space="preserve">
+    <value>Запустити elevated helper</value>
+  </data>
+  <data name="Thermal_HelperMissing" xml:space="preserve">
+    <value>Файл helper-а датчиків відсутній у теці програми.</value>
+  </data>
+  <data name="Thermal_TrayBadgeHeader" xml:space="preserve">
+    <value>Число на іконці трею</value>
+  </data>
+  <data name="Thermal_Badge_Off" xml:space="preserve">
+    <value>Вимкнено</value>
+  </data>
+  <data name="Thermal_Badge_Battery" xml:space="preserve">
+    <value>Заряд батареї %</value>
+  </data>
+  <data name="Thermal_Badge_Temp" xml:space="preserve">
+    <value>Температура °C</value>
+  </data>
+  <data name="Widget_SectionHeader" xml:space="preserve">
+    <value>Закріплені міні-графіки</value>
+  </data>
+  <data name="Widget_Metric_Memory" xml:space="preserve">
+    <value>ОЗП</value>
+  </data>
+  <data name="Widget_Metric_AppRam" xml:space="preserve">
+    <value>Пам'ять</value>
+  </data>
+  <data name="Widget_Metric_Battery" xml:space="preserve">
+    <value>Батарея</value>
+  </data>
+  <data name="Widget_Metric_Power" xml:space="preserve">
+    <value>Потужність</value>
+  </data>
+  <data name="Widget_PinToIslandToggle" xml:space="preserve">
+    <value>Закріпити показник в Island</value>
+  </data>
+  <data name="Widget_Island_Subtitle" xml:space="preserve">
+    <value>Закріплений віджет монітора</value>
+  </data>
+  <data name="Gpu_Header" xml:space="preserve">
+    <value>Відеокарта (GPU)</value>
+  </data>
+  <data name="Gpu_IntegratedTag" xml:space="preserve">
+    <value>Інтегрована</value>
+  </data>
+  <data name="Gpu_DiscreteTag" xml:space="preserve">
+    <value>Дискретна</value>
+  </data>
+  <data name="Gpu_VramFormat" xml:space="preserve">
+    <value>Пам'ять {0} / {1} · Спільна {2}</value>
+  </data>
+  <data name="Gpu_SharedOnlyVramFormat" xml:space="preserve">
+    <value>Пам'ять {0} · Спільна {1}</value>
+  </data>
+  <data name="Gpu_NoneDetected" xml:space="preserve">
+    <value>Відеоадаптери не виявлені.</value>
+  </data>
+  <data name="Gpu_RefreshTooltip" xml:space="preserve">
+    <value>Оновити дані GPU</value>
+  </data>
   <data name="Usb_HeaderFormat" xml:space="preserve">
     <value>USB-пристрої ({0})</value>
   </data>

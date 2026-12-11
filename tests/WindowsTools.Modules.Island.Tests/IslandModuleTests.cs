@@ -194,6 +194,25 @@ public sealed class IslandModuleTests
         Assert.Equal("No active events", localization.GetString(islandScope, "Island_IdleSubtitle"));
     }
 
+    /// <summary>
+    /// Verifies that the Island remains visible in idle state and hides only when suppressed by fullscreen.
+    /// </summary>
+    [Fact]
+    public void IslandRemainsVisibleWhenIdleAndHidesOnFullscreen()
+    {
+        var hub = new ActivityHub();
+        using var vm = new IslandViewModel(hub);
+
+        Assert.Null(vm.FeaturedActivity);
+        Assert.True(vm.IsVisible);
+
+        vm.SetFullscreenHidden(true);
+        Assert.False(vm.IsVisible);
+
+        vm.SetFullscreenHidden(false);
+        Assert.True(vm.IsVisible);
+    }
+
     private sealed class InMemorySettingsStore : ISettingsStore
     {
         private readonly Dictionary<string, object> _sections = new(StringComparer.Ordinal);
