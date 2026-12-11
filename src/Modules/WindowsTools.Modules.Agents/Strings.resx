@@ -102,4 +102,34 @@
   <data name="Hooks_InvalidSettings" xml:space="preserve">
     <value>Claude Code settings.json is not valid JSON, so it was left untouched.</value>
   </data>
+  <data name="Notify_NeedsYou" xml:space="preserve">
+    <value>{0} needs you</value>
+  </data>
+  <data name="Notify_Finished" xml:space="preserve">
+    <value>{0} finished after {1}</value>
+  </data>
+  <data name="Notify_Limit" xml:space="preserve">
+    <value>{0} limit is {1} used</value>
+  </data>
+  <data name="Notify_Seconds" xml:space="preserve">
+    <value>{0} s</value>
+  </data>
+  <data name="Notify_Header" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="Notify_Explain" xml:space="preserve">
+    <value>Toasts show only the session name, the agent and its state, never your prompts or code.</value>
+  </data>
+  <data name="Notify_NeedsYouToggle" xml:space="preserve">
+    <value>When a session needs you</value>
+  </data>
+  <data name="Notify_FinishedToggle" xml:space="preserve">
+    <value>When a long turn finishes</value>
+  </data>
+  <data name="Notify_FinishedAfter" xml:space="preserve">
+    <value>Only turns longer than (seconds)</value>
+  </data>
+  <data name="Notify_LimitsToggle" xml:space="preserve">
+    <value>When a plan limit reaches 80 % or 95 %</value>
+  </data>
 </root>
