@@ -6,6 +6,7 @@ CreateBitmap
 CreateDIBSection
 CreateIconIndirect
 CreatePopupMenu
+CreateRoundRectRgn
 CreateWindowExW
 DefSubclassProc
 DefWindowProcW
@@ -17,6 +18,7 @@ DispatchMessageW
 DUPLICATE_HANDLE_OPTIONS
 DuplicateHandle
 DwmGetWindowAttribute
+DwmSetWindowAttribute
 DWMWINDOWATTRIBUTE
 GetClassNameW
 EXECUTION_STATE
@@ -49,6 +51,7 @@ SetThreadExecutionState
 SetWinEventHook
 SetWindowLongPtrW
 SetWindowPos
+SetWindowRgn
 SetWindowSubclass
 SetWindowsHookExW
 Shell_NotifyIconGetRect
