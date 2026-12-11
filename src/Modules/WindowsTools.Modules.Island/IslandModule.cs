@@ -155,7 +155,7 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
         ct.ThrowIfCancellationRequested();
 
         IslandStrings.Configure(_localization);
-        _viewModel ??= new IslandViewModel(_activityHub);
+        _viewModel ??= new IslandViewModel(_activityHub, _timeProvider);
         StartMediaMonitoring();
 
         try

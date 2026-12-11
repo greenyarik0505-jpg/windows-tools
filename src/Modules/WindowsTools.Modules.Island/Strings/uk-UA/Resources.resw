@@ -132,4 +132,40 @@
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Невідомий виконавець</value>
   </data>
+  <data name="Island_Agents_Title" xml:space="preserve">
+    <value>AI-агенти</value>
+  </data>
+  <data name="Island_Agents_SummaryWaiting" xml:space="preserve">
+    <value>Чекають: {0}</value>
+  </data>
+  <data name="Island_Agents_SummaryWorking" xml:space="preserve">
+    <value>Працюють: {0}</value>
+  </data>
+  <data name="Island_Agents_SummaryIdle" xml:space="preserve">
+    <value>Без дій: {0}</value>
+  </data>
+  <data name="Island_Agents_ElapsedNow" xml:space="preserve">
+    <value>щойно</value>
+  </data>
+  <data name="Island_Agents_ElapsedSeconds" xml:space="preserve">
+    <value>{0} с тому</value>
+  </data>
+  <data name="Island_Agents_ElapsedMinutes" xml:space="preserve">
+    <value>{0} хв тому</value>
+  </data>
+  <data name="Island_Agents_ElapsedHours" xml:space="preserve">
+    <value>{0} год тому</value>
+  </data>
+  <data name="Island_Agents_ElapsedTooltip" xml:space="preserve">
+    <value>Час у поточному стані — відколи Island помітив зміну</value>
+  </data>
+  <data name="Island_Agents_OpenSessionTooltip" xml:space="preserve">
+    <value>Відкрити сесію</value>
+  </data>
+  <data name="Island_Agents_ListName" xml:space="preserve">
+    <value>Сесії агентів</value>
+  </data>
+  <data name="Island_Media_UpNextHeader" xml:space="preserve">
+    <value>Далі в черзі</value>
+  </data>
 </root>

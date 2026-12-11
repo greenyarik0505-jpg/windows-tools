@@ -32,6 +32,8 @@ internal sealed class MediaExpandedView : Grid
     private readonly TextBlock _elapsedText;
     private readonly Slider _seekSlider;
     private readonly TextBlock _durationText;
+    private readonly StackPanel _upNextPanel;
+    private readonly TextBlock _upNextListText;
     private readonly DispatcherTimer _tickTimer;
 
     private byte[]? _lastThumbnailBytes;
@@ -47,6 +49,7 @@ internal sealed class MediaExpandedView : Grid
         _barsPreferences = barsPreferences;
 
         RowSpacing = 4;
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
@@ -219,6 +222,34 @@ internal sealed class MediaExpandedView : Grid
         SetRow(_timelineRow, 1);
         Children.Add(_timelineRow);
 
+        _upNextListText = new TextBlock
+        {
+            FontSize = 11,
+            Opacity = 0.85,
+            MaxLines = 3,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+
+        _upNextPanel = new StackPanel
+        {
+            Spacing = 2,
+            Visibility = Visibility.Collapsed,
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = IslandStrings.Get("Island_Media_UpNextHeader", "Up next"),
+                    FontSize = 11,
+                    FontWeight = FontWeights.SemiBold,
+                    Opacity = 0.7
+                },
+                _upNextListText
+            }
+        };
+
+        SetRow(_upNextPanel, 2);
+        Children.Add(_upNextPanel);
+
         _tickTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _tickTimer.Tick += OnTickTimerTick;
 
@@ -285,6 +316,17 @@ internal sealed class MediaExpandedView : Grid
 
         UpdateThumbnail(track.ThumbnailBytes);
         UpdateTimeline(track);
+
+        if (MediaTrackInfo.ShouldShowUpNext(track))
+        {
+            _upNextListText.Text = string.Join(Environment.NewLine, track.UpNextTracks!.Take(3));
+            _upNextPanel.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _upNextListText.Text = string.Empty;
+            _upNextPanel.Visibility = Visibility.Collapsed;
+        }
 
         if (IsLoaded && track.PlaybackState == MediaPlaybackState.Playing && track.Duration > TimeSpan.Zero)
         {

@@ -1,12 +1,14 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using WindowsTools.Core.Activities;
+using WindowsTools.Modules.Agents.ClaudeCode;
 
 namespace WindowsTools.Modules.Agents;
 
 /// <summary>
 /// Polls every agent provider and publishes one activity per live session to the <see cref="IActivityHub"/>.
 /// A failing provider keeps its last known sessions and never stops the others.
+/// Hook events (see <see cref="ApplyHookEvent"/>) override the polled state until the session shows newer activity.
 /// </summary>
 public sealed partial class AgentHub : IAsyncDisposable
 {
@@ -22,6 +24,10 @@ public sealed partial class AgentHub : IAsyncDisposable
     private readonly TimeSpan _interval;
     private readonly Dictionary<AgentKind, IReadOnlyList<AgentSession>> _lastKnown = [];
     private readonly Dictionary<string, ActivityDescriptor> _published = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ClaudeHookEvent> _hookStates = new(StringComparer.OrdinalIgnoreCase);
+
+    // Hook events arrive on the pipe thread while polls run on the timer; both rebuild and publish under this lock.
+    private readonly Lock _gate = new();
 
     private CancellationTokenSource? _cts;
     private Task? _loop;
@@ -77,9 +83,13 @@ public sealed partial class AgentHub : IAsyncDisposable
         _cts.Dispose();
         _cts = null;
         _loop = null;
-        _lastKnown.Clear();
-        Sessions = [];
-        Publish([]);
+        lock (_gate)
+        {
+            _lastKnown.Clear();
+            _hookStates.Clear();
+            Sessions = [];
+            Publish([]);
+        }
     }
 
     /// <summary>Runs one poll of every provider and publishes the result.</summary>
@@ -89,7 +99,11 @@ public sealed partial class AgentHub : IAsyncDisposable
         {
             try
             {
-                _lastKnown[provider.Agent] = await provider.GetSessionsAsync(ct).ConfigureAwait(false);
+                var sessions = await provider.GetSessionsAsync(ct).ConfigureAwait(false);
+                lock (_gate)
+                {
+                    _lastKnown[provider.Agent] = sessions;
+                }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -101,7 +115,60 @@ public sealed partial class AgentHub : IAsyncDisposable
             }
         }
 
-        Sessions = _lastKnown.Values.SelectMany(s => s).ToList();
+        lock (_gate)
+        {
+            Rebuild();
+        }
+    }
+
+    /// <summary>
+    /// Applies a Claude Code hook event and publishes the change at once, without waiting for the next poll.
+    /// Safe to call from any thread.
+    /// </summary>
+    public void ApplyHookEvent(ClaudeHookEvent hookEvent)
+    {
+        ArgumentNullException.ThrowIfNull(hookEvent);
+        lock (_gate)
+        {
+            _hookStates[hookEvent.SessionId] = hookEvent;
+            Rebuild();
+        }
+    }
+
+    /// <summary>
+    /// Combines a polled session with the latest hook event for it. The hook wins only while it is newer than the
+    /// session's last activity: once the transcript or registry moves on (the user answered), polling is right again.
+    /// </summary>
+    internal static AgentSession Merge(AgentSession polled, ClaudeHookEvent? hookEvent)
+    {
+        if (hookEvent is null || hookEvent.ReceivedAt <= polled.UpdatedAt)
+        {
+            return polled;
+        }
+
+        return polled with
+        {
+            State = hookEvent.State,
+            CurrentAction = hookEvent.State == AgentSessionState.WaitingForUser ? hookEvent.ToolName : null,
+        };
+    }
+
+    // Caller holds _gate.
+    private void Rebuild()
+    {
+        var polled = _lastKnown.Values.SelectMany(s => s).ToList();
+        var live = new HashSet<string>(polled.Where(s => s.Agent == AgentKind.ClaudeCode).Select(s => s.SessionId), StringComparer.OrdinalIgnoreCase);
+
+        // Keep an event for a session the registry has not listed yet (it may appear on the next poll), but not forever.
+        var cutoff = DateTimeOffset.UtcNow - TimeSpan.FromMinutes(1);
+        foreach (var stale in _hookStates.Where(p => !live.Contains(p.Key) && p.Value.ReceivedAt < cutoff).Select(p => p.Key).ToList())
+        {
+            _hookStates.Remove(stale);
+        }
+
+        Sessions = polled
+            .Select(s => s.Agent == AgentKind.ClaudeCode ? Merge(s, _hookStates.GetValueOrDefault(s.SessionId)) : s)
+            .ToList();
         Publish(Sessions.Select(ToActivity).ToList());
     }
 
