@@ -15,6 +15,8 @@ public sealed partial class AntigravityProvider : IAgentProvider
 {
     private static readonly TimeSpan _recentWindow = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan _cliActiveWindow = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan _runningStaleWindow = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan _waitingStaleWindow = TimeSpan.FromMinutes(60);
     private static readonly string[] _processFragments = ["antigravity", "language_server", "agy"];
     private static readonly string[] _summaryColumns =
     [
@@ -89,13 +91,6 @@ public sealed partial class AntigravityProvider : IAgentProvider
             return Task.FromResult<IReadOnlyList<AgentSession>>([]);
         }
 
-        var alive = IsAnyDaemonAlive(existingRoots) || _hasAnyProcessAlive();
-        if (!alive)
-        {
-            _lastKnown = [];
-            return Task.FromResult<IReadOnlyList<AgentSession>>([]);
-        }
-
         var now = _timeProvider.GetUtcNow();
         var cutoff = now - _recentWindow;
 
@@ -106,6 +101,11 @@ public sealed partial class AntigravityProvider : IAgentProvider
         foreach (var root in existingRoots)
         {
             ct.ThrowIfCancellationRequested();
+            if (!IsRootAlive(root))
+            {
+                continue;
+            }
+
             var dbPath = Path.Combine(root, "conversation_summaries.db");
             if (!File.Exists(dbPath))
             {
@@ -247,56 +247,59 @@ public sealed partial class AntigravityProvider : IAgentProvider
         return roots;
     }
 
-    private bool IsAnyDaemonAlive(IReadOnlyList<string> roots)
+    private bool IsRootAlive(string root)
     {
-        foreach (var root in roots)
+        var daemonDir = Path.Combine(root, "daemon");
+        if (!Directory.Exists(daemonDir))
         {
-            var daemonDir = Path.Combine(root, "daemon");
-            if (!Directory.Exists(daemonDir))
-            {
-                continue;
-            }
+            return _hasAnyProcessAlive();
+        }
 
-            IEnumerable<string> hubFiles;
+        string[] hubFiles;
+        try
+        {
+            hubFiles = Directory.GetFiles(daemonDir, "hub_*.json");
+        }
+        catch (IOException)
+        {
+            return _hasAnyProcessAlive();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return _hasAnyProcessAlive();
+        }
+
+        if (hubFiles.Length == 0)
+        {
+            return _hasAnyProcessAlive();
+        }
+
+        foreach (var file in hubFiles)
+        {
             try
             {
-                hubFiles = Directory.EnumerateFiles(daemonDir, "hub_*.json");
+                using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var doc = JsonDocument.Parse(stream);
+                if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+                    doc.RootElement.TryGetProperty("pid", out var pidProp) &&
+                    pidProp.ValueKind == JsonValueKind.Number &&
+                    pidProp.TryGetInt32(out var pid) &&
+                    _isPidAlive(pid))
+                {
+                    return true;
+                }
             }
             catch (IOException)
             {
-                continue;
+                // Rotating daemon lock file; ignore.
             }
-            catch (UnauthorizedAccessException)
+            catch (JsonException)
             {
-                continue;
-            }
-
-            foreach (var file in hubFiles)
-            {
-                try
-                {
-                    using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    using var doc = JsonDocument.Parse(stream);
-                    if (doc.RootElement.ValueKind == JsonValueKind.Object &&
-                        doc.RootElement.TryGetProperty("pid", out var pidProp) &&
-                        pidProp.ValueKind == JsonValueKind.Number &&
-                        pidProp.TryGetInt32(out var pid) &&
-                        _isPidAlive(pid))
-                    {
-                        return true;
-                    }
-                }
-                catch (IOException)
-                {
-                    // Rotating daemon lock file; ignore.
-                }
-                catch (JsonException)
-                {
-                    // Incomplete daemon lock file; ignore.
-                }
+                // Incomplete daemon lock file; ignore.
             }
         }
 
+        // Hub files exist for this data root, and none of their PIDs are alive anymore.
         return false;
     }
 
@@ -356,6 +359,17 @@ public sealed partial class AntigravityProvider : IAgentProvider
 
             var modified = SqliteReadOnlyDatabase.ParseTimestamp(SqliteReadOnlyDatabase.ReadObject(reader, ordinals, "last_modified_time")) ?? now;
             if (state == AgentSessionState.Idle && modified < cutoff)
+            {
+                continue;
+            }
+
+            // Guard against crashed/abandoned sessions that remained marked RUNNING or WAITING hours/days ago.
+            if (state == AgentSessionState.Working && modified < now - _runningStaleWindow)
+            {
+                continue;
+            }
+
+            if (state == AgentSessionState.WaitingForUser && modified < now - _waitingStaleWindow)
             {
                 continue;
             }

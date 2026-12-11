@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
@@ -300,6 +301,11 @@ internal static partial class SqliteReadOnlyDatabase
         catch (InvalidOperationException)
         {
             return false;
+        }
+        catch (Win32Exception)
+        {
+            // Process exists on the system but denies query access (e.g. elevated); treat as alive rather than failing the provider.
+            return true;
         }
     }
 
