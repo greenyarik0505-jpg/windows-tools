@@ -126,6 +126,24 @@
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Невідомий виконавець</value>
   </data>
+  <data name="Island_Calendar_Title" xml:space="preserve">
+    <value>Календар</value>
+  </data>
+  <data name="Island_Calendar_Today" xml:space="preserve">
+    <value>Сьогодні</value>
+  </data>
+  <data name="Island_Calendar_StartsIn" xml:space="preserve">
+    <value>За {0} хв</value>
+  </data>
+  <data name="Island_Calendar_InProgress" xml:space="preserve">
+    <value>Зараз</value>
+  </data>
+  <data name="Island_Calendar_AllDay" xml:space="preserve">
+    <value>Увесь день</value>
+  </data>
+  <data name="Island_Calendar_DismissTooltip" xml:space="preserve">
+    <value>Сховати</value>
+  </data>
   <data name="Island_Accessory_Connected" xml:space="preserve">
     <value>Підключено</value>
   </data>

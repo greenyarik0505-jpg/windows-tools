@@ -126,6 +126,24 @@
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Unknown artist</value>
   </data>
+  <data name="Island_Calendar_Title" xml:space="preserve">
+    <value>Calendar</value>
+  </data>
+  <data name="Island_Calendar_Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="Island_Calendar_StartsIn" xml:space="preserve">
+    <value>In {0}m</value>
+  </data>
+  <data name="Island_Calendar_InProgress" xml:space="preserve">
+    <value>Now</value>
+  </data>
+  <data name="Island_Calendar_AllDay" xml:space="preserve">
+    <value>All day</value>
+  </data>
+  <data name="Island_Calendar_DismissTooltip" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
   <data name="Island_Accessory_Connected" xml:space="preserve">
     <value>Connected</value>
   </data>
