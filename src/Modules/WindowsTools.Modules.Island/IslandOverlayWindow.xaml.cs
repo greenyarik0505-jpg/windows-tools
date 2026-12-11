@@ -21,12 +21,12 @@ namespace WindowsTools.Modules.Island;
 /// </summary>
 public sealed partial class IslandOverlayWindow : Window
 {
-    private const int _collapsedWidth = 220;
-    private const int _collapsedWaitingWidth = 260;
-    private const int _collapsedHeight = 38;
-    private const int _expandedWidth = 380;
-    private const int _expandedHeight = 164;
-    private const int _agentsExpandedWidth = 400;
+    private const int _collapsedWidth = 272;
+    private const int _collapsedWaitingWidth = 320;
+    private const int _collapsedHeight = 42;
+    private const int _expandedWidth = 420;
+    private const int _expandedHeight = 184;
+    private const int _agentsExpandedWidth = 440;
     private const int _topOffset = 8;
 
     private static readonly TimeSpan _expandFadeDelay = TimeSpan.FromMilliseconds(60);
@@ -398,7 +398,7 @@ public sealed partial class IslandOverlayWindow : Window
 
         CollapsedPanel.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
         ExpandedPanel.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
-        PillContainer.CornerRadius = new CornerRadius(expanded ? 20 : 19);
+        PillContainer.CornerRadius = new CornerRadius(expanded ? 22 : 21);
         PillContainer.Padding = expanded ? new Thickness(16, 12, 16, 12) : new Thickness(14, 6, 14, 6);
 
         if (featured is null)

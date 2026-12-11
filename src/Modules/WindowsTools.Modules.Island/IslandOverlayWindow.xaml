@@ -15,7 +15,7 @@
     PointerWheelChanged="OnPointerWheelChanged">
     <Border
       x:Name="PillContainer"
-      CornerRadius="19"
+      CornerRadius="21"
       BorderThickness="0"
       Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}"
       Padding="14,6">
