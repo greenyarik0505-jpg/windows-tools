@@ -12,6 +12,7 @@ using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Telemetry;
 using WindowsTools.Core.Tray;
+using WindowsTools.Modules.Monitor.Fans;
 using WindowsTools.Modules.Monitor.Gpu;
 using WindowsTools.Modules.Monitor.NetworkDisk;
 using WindowsTools.Modules.Monitor.Power;
@@ -56,6 +57,9 @@ public sealed class MonitorModule : IModule, IDisposable
             sp.GetService<ISystemThermalSource>() ?? new NamedPipeThermalSource(),
             sp.GetRequiredService<PowerMonitorService>(),
             sp.GetService<ITrayHost>(),
+            sp.GetService<ISettingsStore>()));
+        services.TryAddSingleton(sp => new FanControlService(
+            sp.GetService<ISystemThermalSource>() ?? new NamedPipeThermalSource(),
             sp.GetService<ISettingsStore>()));
         services.TryAddSingleton(sp => new MonitorWidgetsService(
             sp.GetRequiredService<PowerMonitorService>(),
@@ -103,6 +107,12 @@ public sealed class MonitorModule : IModule, IDisposable
             await thermalService.StartAsync(ct).ConfigureAwait(false);
         }
 
+        var fanService = _services.GetService<FanControlService>();
+        if (fanService is not null)
+        {
+            await fanService.StartAsync(ct).ConfigureAwait(false);
+        }
+
         var metricsService = _services.GetService<SystemMetricsService>();
         var netDiskService = _services.GetService<NetworkDiskService>();
         var gpuService = _services.GetService<GpuMonitorService>();
@@ -114,9 +124,9 @@ public sealed class MonitorModule : IModule, IDisposable
         }
 
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, thermalService, localization);
+        RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, thermalService, fanService, localization);
 
-        _languageChangedHandler = (_, _) => RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, thermalService, localization);
+        _languageChangedHandler = (_, _) => RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, thermalService, fanService, localization);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -134,6 +144,11 @@ public sealed class MonitorModule : IModule, IDisposable
         {
             _traySectionRegistration?.Dispose();
             _traySectionRegistration = null;
+        }
+
+        if (_services?.GetService<FanControlService>() is { } fanService)
+        {
+            await fanService.StopAsync().ConfigureAwait(false);
         }
 
         if (_services?.GetService<ThermalMonitorService>() is { } thermalService)
@@ -184,6 +199,7 @@ public sealed class MonitorModule : IModule, IDisposable
         GpuMonitorService? gpuService,
         MonitorWidgetsService? widgetsService,
         ThermalMonitorService? thermalService,
+        FanControlService? fanService,
         ILocalizationService localization)
     {
         lock (_trayGate)
@@ -193,7 +209,7 @@ public sealed class MonitorModule : IModule, IDisposable
                 ModuleId,
                 localization.GetString(ModuleId, "Power_SectionTitle"),
                 Order: 20,
-                () => BuildFlyoutContent(monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, thermalService, localization)));
+                () => BuildFlyoutContent(monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, thermalService, fanService, localization)));
         }
     }
 
@@ -205,6 +221,7 @@ public sealed class MonitorModule : IModule, IDisposable
         GpuMonitorService? gpuService,
         MonitorWidgetsService? widgetsService,
         ThermalMonitorService? thermalService,
+        FanControlService? fanService,
         ILocalizationService localization)
     {
         var panel = new StackPanel { Spacing = 8 };
@@ -415,6 +432,11 @@ public sealed class MonitorModule : IModule, IDisposable
         if (thermalService is not null)
         {
             panel.Children.Add(BuildThermalAndBadgeSection(thermalService, localization));
+        }
+
+        if (fanService is not null)
+        {
+            panel.Children.Add(new FanControlPanel(fanService, localization));
         }
 
         if (metricsService is not null)
