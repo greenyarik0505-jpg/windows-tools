@@ -66,6 +66,34 @@ public sealed class CleanerModuleTests : IDisposable
     }
 
     [Fact]
+    public void PathAllowListRejectsSiblingDirectoryWithSamePrefix()
+    {
+        var cacheRoot = Path.Combine(_tempDir, "cache");
+        var rules = new[] { new CleanupRule("test-cache", "Cleanup_Title", cacheRoot) };
+
+        Assert.False(CleanupScanner.IsPathAllowed(Path.Combine(_tempDir, "cache-evil", "item.tmp"), rules));
+        Assert.True(CleanupScanner.IsPathAllowed(Path.Combine(cacheRoot, "sub", "item.tmp"), rules));
+    }
+
+    [Fact]
+    public async Task ScanSkipsFilesYoungerThanMinAge()
+    {
+        var root = Path.Combine(_tempDir, "downloads");
+        Directory.CreateDirectory(root);
+        var fresh = Path.Combine(root, "fresh.tmp");
+        var old = Path.Combine(root, "old.tmp");
+        await File.WriteAllTextAsync(fresh, "new");
+        await File.WriteAllTextAsync(old, "old");
+        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-40));
+
+        var rules = new[] { new CleanupRule("downloads", "Cleanup_Title", root, "*", TimeSpan.FromDays(30)) };
+        var found = await CleanupScanner.ScanAsync(rules);
+
+        Assert.Single(found);
+        Assert.Equal(old, found[0].FilePath);
+    }
+
+    [Fact]
     public void LeftoverFinderLeavesAllCandidatesUncheckedByDefault()
     {
         var appDir = Path.Combine(_tempDir, "MyCoolApp");

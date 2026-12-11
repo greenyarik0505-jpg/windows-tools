@@ -109,6 +109,15 @@ public sealed class CleanupScanner
             var results = new List<CleanupCandidate>();
             var now = clock.GetUtcNow();
 
+            // Reparse points (junctions/symlinks) must not be followed: they could lead
+            // outside the rule root while every enumerated path still looks allowed.
+            var options = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true,
+                AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
+            };
+
             foreach (var rule in rules)
             {
                 ct.ThrowIfCancellationRequested();
@@ -117,7 +126,7 @@ public sealed class CleanupScanner
                     continue;
                 }
 
-                foreach (var file in Directory.EnumerateFiles(rule.RootPath, rule.SearchPattern, System.IO.SearchOption.AllDirectories))
+                foreach (var file in Directory.EnumerateFiles(rule.RootPath, rule.SearchPattern, options))
                 {
                     ct.ThrowIfCancellationRequested();
                     try
