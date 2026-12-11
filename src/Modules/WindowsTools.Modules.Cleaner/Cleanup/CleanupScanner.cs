@@ -204,10 +204,37 @@ public sealed class CleanupScanner
         return new CleanupDeleteResult(deletedCount, failed);
     }
 
-    private static void SendToRecycleBin(string path) =>
+    private static void SendToRecycleBin(string path)
+    {
+        // The shell shows a modal "file in use" dialog for locked files, which would block the
+        // settings window. Detect the common case first and report it as a normal failure.
+        if (IsLocked(path))
+        {
+            throw new IOException($"The file '{path}' is in use.");
+        }
+
         FileSystem.DeleteFile(
             path,
             UIOption.OnlyErrorDialogs,
             RecycleOption.SendToRecycleBin,
             UICancelOption.DoNothing);
+    }
+
+    private static bool IsLocked(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return false;
+        }
+        catch (IOException)
+        {
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Let the shell delete report permission problems; this is not a sharing violation.
+            return false;
+        }
+    }
 }

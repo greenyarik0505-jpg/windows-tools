@@ -66,6 +66,25 @@ public sealed class CleanerModuleTests : IDisposable
     }
 
     [Fact]
+    public async Task LockedFileIsReportedAndNotDeleted()
+    {
+        var root = Path.Combine(_tempDir, "cache");
+        Directory.CreateDirectory(root);
+        var locked = Path.Combine(root, "locked.tmp");
+        await File.WriteAllTextAsync(locked, "busy");
+
+        var rules = new[] { new CleanupRule("test-cache", "Cleanup_Title", root) };
+        var found = await CleanupScanner.ScanAsync(rules);
+        using var stream = new FileStream(locked, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        var result = CleanupScanner.DeleteReviewed(found, rules, confirmed: true);
+
+        Assert.Equal(0, result.DeletedCount);
+        Assert.Single(result.FailedPaths);
+        Assert.True(File.Exists(locked));
+    }
+
+    [Fact]
     public void PathAllowListRejectsSiblingDirectoryWithSamePrefix()
     {
         var cacheRoot = Path.Combine(_tempDir, "cache");
