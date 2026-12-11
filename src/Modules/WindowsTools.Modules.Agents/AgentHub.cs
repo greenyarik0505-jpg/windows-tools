@@ -36,6 +36,9 @@ public sealed partial class AgentHub : IAsyncDisposable
     // Hook events arrive on the pipe thread while polls run on the timer; both rebuild and publish under this lock.
     private readonly Lock _gate = new();
 
+    // Replaced as a whole, so the polling thread can read it without the lock.
+    private volatile HashSet<AgentKind> _disabled = [];
+
     private CancellationTokenSource? _cts;
     private Task? _loop;
 
@@ -86,6 +89,33 @@ public sealed partial class AgentHub : IAsyncDisposable
 
     /// <summary>Gets the latest merged sessions from all providers.</summary>
     public IReadOnlyList<AgentSession> Sessions { get; private set; } = [];
+
+    /// <summary>
+    /// Turns agents off or back on. A turned-off agent is not polled, its sessions, limits and hook events are
+    /// dropped at once, and it comes back on the next poll after it is turned on again. Safe to call from any thread.
+    /// </summary>
+    public void SetDisabledAgents(IEnumerable<AgentKind> disabled)
+    {
+        ArgumentNullException.ThrowIfNull(disabled);
+        lock (_gate)
+        {
+            _disabled = disabled.ToHashSet();
+            foreach (var agent in _disabled)
+            {
+                _lastKnown.Remove(agent);
+                _limits.Remove(agent);
+            }
+
+            if (_disabled.Contains(AgentKind.ClaudeCode))
+            {
+                _hookStates.Clear();
+            }
+
+            Rebuild();
+        }
+
+        Updated?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>Starts background polling.</summary>
     public void Start()
@@ -138,12 +168,21 @@ public sealed partial class AgentHub : IAsyncDisposable
     {
         foreach (var provider in _providers)
         {
+            if (_disabled.Contains(provider.Agent))
+            {
+                continue;
+            }
+
             try
             {
                 var sessions = await provider.GetSessionsAsync(ct).ConfigureAwait(false);
                 lock (_gate)
                 {
-                    _lastKnown[provider.Agent] = sessions;
+                    // The agent may have been turned off while its files were read.
+                    if (!_disabled.Contains(provider.Agent))
+                    {
+                        _lastKnown[provider.Agent] = sessions;
+                    }
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -161,7 +200,7 @@ public sealed partial class AgentHub : IAsyncDisposable
         {
             foreach (var source in _providers.OfType<IPlanLimitSource>())
             {
-                if (source.PlanLimits is { } limits)
+                if (source.PlanLimits is { } limits && !_disabled.Contains(limits.Agent))
                 {
                     _limits[limits.Agent] = limits;
                 }
@@ -210,6 +249,11 @@ public sealed partial class AgentHub : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(hookEvent);
         lock (_gate)
         {
+            if (_disabled.Contains(AgentKind.ClaudeCode))
+            {
+                return;
+            }
+
             _hookStates[hookEvent.SessionId] = hookEvent;
             Rebuild();
         }
