@@ -126,6 +126,132 @@
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Unknown artist</value>
   </data>
+  <data name="Island_Watch_Monitoring" xml:space="preserve">
+    <value>Watching region</value>
+  </data>
+  <data name="Island_Watch_Triggered" xml:space="preserve">
+    <value>Condition met!</value>
+  </data>
+  <data name="Island_Watch_StartFirst" xml:space="preserve">
+    <value>Watch window</value>
+  </data>
+  <data name="Island_Watch_Stop" xml:space="preserve">
+    <value>Stop watch</value>
+  </data>
+  <data name="Island_Watch_PickWindow" xml:space="preserve">
+    <value>Select window</value>
+  </data>
+  <data name="Island_Watch_ModeChange" xml:space="preserve">
+    <value>Any change</value>
+  </data>
+  <data name="Island_Watch_ModeSettled" xml:space="preserve">
+    <value>Stopped changing</value>
+  </data>
+  <data name="Island_Watch_ModeText" xml:space="preserve">
+    <value>Text appears</value>
+  </data>
+  <data name="Island_Watch_TargetText" xml:space="preserve">
+    <value>Text to match...</value>
+  </data>
+  <data name="Island_Calendar_Title" xml:space="preserve">
+    <value>Calendar</value>
+  </data>
+  <data name="Island_Calendar_Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="Island_Calendar_StartsIn" xml:space="preserve">
+    <value>In {0}m</value>
+  </data>
+  <data name="Island_Calendar_InProgress" xml:space="preserve">
+    <value>Now</value>
+  </data>
+  <data name="Island_Calendar_AllDay" xml:space="preserve">
+    <value>All day</value>
+  </data>
+  <data name="Island_Calendar_DismissTooltip" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Island_Accessory_Connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Island_Accessory_LowBattery" xml:space="preserve">
+    <value>Low battery: {0}%</value>
+  </data>
+  <data name="Island_Accessory_DismissTooltip" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Island_Accessory_NoneConnected" xml:space="preserve">
+    <value>Accessories: none connected</value>
+  </data>
+  <data name="Island_Accessory_TrayPrefix" xml:space="preserve">
+    <value>Accessories: </value>
+  </data>
+  <data name="Island_Downloads_Downloading" xml:space="preserve">
+    <value>Downloading...</value>
+  </data>
+  <data name="Island_Downloads_Ready" xml:space="preserve">
+    <value>Downloaded</value>
+  </data>
+  <data name="Island_Downloads_MultipleReady" xml:space="preserve">
+    <value>{0} files downloaded</value>
+  </data>
+  <data name="Island_Downloads_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Island_Downloads_RevealTooltip" xml:space="preserve">
+    <value>Show in Explorer</value>
+  </data>
+  <data name="Island_Downloads_DismissTooltip" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Island_Downloads_SettingsHeader" xml:space="preserve">
+    <value>Downloads folder monitor</value>
+  </data>
+  <data name="Island_Downloads_EnableLabel" xml:space="preserve">
+    <value>Watch folder for new downloads</value>
+  </data>
+  <data name="Island_Downloads_BrowseFolder" xml:space="preserve">
+    <value>Choose folder...</value>
+  </data>
+  <data name="Island_Downloads_ResetFolder" xml:space="preserve">
+    <value>Default (Downloads)</value>
+  </data>
+  <data name="Island_Downloads_FolderMissing" xml:space="preserve">
+    <value>Selected folder does not exist.</value>
+  </data>
+  <data name="Island_Agents_Title" xml:space="preserve">
+    <value>AI agents</value>
+  </data>
+  <data name="Island_Agents_SummaryWaiting" xml:space="preserve">
+    <value>Waiting: {0}</value>
+  </data>
+  <data name="Island_Agents_SummaryWorking" xml:space="preserve">
+    <value>Working: {0}</value>
+  </data>
+  <data name="Island_Agents_SummaryIdle" xml:space="preserve">
+    <value>Idle: {0}</value>
+  </data>
+  <data name="Island_Agents_ElapsedNow" xml:space="preserve">
+    <value>just now</value>
+  </data>
+  <data name="Island_Agents_ElapsedSeconds" xml:space="preserve">
+    <value>{0} s ago</value>
+  </data>
+  <data name="Island_Agents_ElapsedMinutes" xml:space="preserve">
+    <value>{0} min ago</value>
+  </data>
+  <data name="Island_Agents_ElapsedHours" xml:space="preserve">
+    <value>{0} h ago</value>
+  </data>
+  <data name="Island_Agents_ElapsedTooltip" xml:space="preserve">
+    <value>Time in the current state, since the Island noticed the change</value>
+  </data>
+  <data name="Island_Agents_OpenSessionTooltip" xml:space="preserve">
+    <value>Open session</value>
+  </data>
+  <data name="Island_Agents_ListName" xml:space="preserve">
+    <value>Agent sessions</value>
+  </data>
   <data name="Island_Media_UpNextHeader" xml:space="preserve">
     <value>Up next</value>
   </data>

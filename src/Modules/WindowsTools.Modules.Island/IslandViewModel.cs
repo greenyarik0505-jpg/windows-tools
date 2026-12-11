@@ -1,4 +1,5 @@
 using WindowsTools.Core.Activities;
+using WindowsTools.Modules.Island.Agents;
 
 namespace WindowsTools.Modules.Island;
 
@@ -9,6 +10,9 @@ public sealed class IslandViewModel : IDisposable
 {
     private readonly Lock _gate = new();
     private readonly IActivityHub _activityHub;
+    private readonly TimeProvider _timeProvider;
+    private readonly AgentSessionTracker _agentTracker;
+    private IReadOnlyList<AgentSessionView> _agentSessions = [];
     private string? _selectedActivityId;
     private bool _isExpanded;
     private bool _isHiddenForFullscreen;
@@ -18,10 +22,14 @@ public sealed class IslandViewModel : IDisposable
     /// Initializes a new instance of the <see cref="IslandViewModel"/> class.
     /// </summary>
     /// <param name="activityHub">Shared activity hub.</param>
-    public IslandViewModel(IActivityHub activityHub)
+    /// <param name="timeProvider">Optional clock used for agent status times; defaults to the system clock.</param>
+    public IslandViewModel(IActivityHub activityHub, TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(activityHub);
         _activityHub = activityHub;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+        _agentTracker = new AgentSessionTracker(_timeProvider);
+        _agentSessions = _agentTracker.Update(_activityHub.Activities);
         _activityHub.ActivitiesChanged += OnActivitiesChanged;
     }
 
@@ -90,6 +98,25 @@ public sealed class IslandViewModel : IDisposable
     }
 
     /// <summary>
+    /// Gets the AI agent sessions currently published to the hub, sessions that need the user first.
+    /// </summary>
+    public IReadOnlyList<AgentSessionView> AgentSessions
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _agentSessions;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets the clock used for agent status times.
+    /// </summary>
+    public TimeProvider TimeProvider => _timeProvider;
+
+    /// <summary>
     /// Gets a value indicating whether the Island is currently expanded.
     /// </summary>
     public bool IsExpanded
@@ -116,6 +143,12 @@ public sealed class IslandViewModel : IDisposable
             }
         }
     }
+
+    /// <summary>
+    /// Gets a value indicating whether the Island overlay should be visible on screen.
+    /// Remains visible in idle state unless suppressed by a fullscreen application.
+    /// </summary>
+    public bool IsVisible => !IsHiddenForFullscreen;
 
     /// <summary>
     /// Expands the Island overlay.
@@ -211,10 +244,13 @@ public sealed class IslandViewModel : IDisposable
 
     private void OnActivitiesChanged(object? sender, EventArgs e)
     {
+        var activities = _activityHub.Activities;
         lock (_gate)
         {
+            _agentSessions = _agentTracker.Update(activities);
+
             if (_selectedActivityId is not null &&
-                !_activityHub.Activities.Any(a => string.Equals(a.Id, _selectedActivityId, StringComparison.OrdinalIgnoreCase)))
+                !activities.Any(a => string.Equals(a.Id, _selectedActivityId, StringComparison.OrdinalIgnoreCase)))
             {
                 _selectedActivityId = null;
             }
