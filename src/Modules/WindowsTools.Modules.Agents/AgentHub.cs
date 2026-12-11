@@ -27,6 +27,10 @@ public sealed partial class AgentHub : IAsyncDisposable
     private readonly Dictionary<string, ClaudeHookEvent> _hookStates = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<AgentKind, PlanLimits> _limits = [];
     private readonly Dictionary<(AgentKind, string), PlanLimitLevel> _limitLevels = [];
+
+    // One delegate per session: a new delegate every rebuild would make each descriptor unequal and re-render the Island.
+    private readonly Dictionary<string, Action> _primaryActions = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Action<string>? _activateSession;
     private readonly TimeProvider _time;
 
     // Hook events arrive on the pipe thread while polls run on the timer; both rebuild and publish under this lock.
@@ -38,7 +42,19 @@ public sealed partial class AgentHub : IAsyncDisposable
     /// <summary>
     /// Initializes a new instance of the <see cref="AgentHub"/> class.
     /// </summary>
-    public AgentHub(IEnumerable<IAgentProvider> providers, IActivityHub activityHub, ILogger<AgentHub> logger, TimeSpan? interval = null, TimeProvider? time = null)
+    /// <param name="providers">Agent providers to poll.</param>
+    /// <param name="activityHub">Hub the sessions are published to.</param>
+    /// <param name="logger">Logger; never receives message content.</param>
+    /// <param name="interval">Polling interval; 2 seconds by default.</param>
+    /// <param name="time">Clock; tests pass a fake one.</param>
+    /// <param name="activateSession">Called with the session key (<c>Agent:SessionId</c>) when the user clicks a session.</param>
+    public AgentHub(
+        IEnumerable<IAgentProvider> providers,
+        IActivityHub activityHub,
+        ILogger<AgentHub> logger,
+        TimeSpan? interval = null,
+        TimeProvider? time = null,
+        Action<string>? activateSession = null)
     {
         ArgumentNullException.ThrowIfNull(providers);
         ArgumentNullException.ThrowIfNull(activityHub);
@@ -49,6 +65,7 @@ public sealed partial class AgentHub : IAsyncDisposable
         _logger = logger;
         _interval = interval ?? TimeSpan.FromSeconds(2);
         _time = time ?? TimeProvider.System;
+        _activateSession = activateSession;
     }
 
     /// <summary>
@@ -109,6 +126,7 @@ public sealed partial class AgentHub : IAsyncDisposable
             _hookStates.Clear();
             _limits.Clear();
             _limitLevels.Clear();
+            _primaryActions.Clear();
             Limits = [];
             Sessions = [];
             Publish([]);
@@ -235,14 +253,43 @@ public sealed partial class AgentHub : IAsyncDisposable
             .ToList();
         Limits = _limits.Values.ToList();
         var now = _time.GetUtcNow();
-        Publish([.. Sessions.Select(ToActivity), .. Limits.Select(l => ToLimitActivity(l, now, TimeZoneInfo.Local))]);
+        Publish([.. Sessions.Select(s => ToActivity(s, PrimaryAction(s))), .. Limits.Select(l => ToLimitActivity(l, now, TimeZoneInfo.Local))]);
+        foreach (var gone in _primaryActions.Keys.Where(k => !Sessions.Any(s => SessionKey(s) == k)).ToList())
+        {
+            _primaryActions.Remove(gone);
+        }
+    }
+
+    /// <summary>Gets the key that identifies a session across the hub, toasts and clicks.</summary>
+    public static string SessionKey(AgentSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return $"{session.Agent}:{session.SessionId}";
+    }
+
+    // Caller holds _gate.
+    private Action? PrimaryAction(AgentSession session)
+    {
+        if (_activateSession is not { } activate)
+        {
+            return null;
+        }
+
+        var key = SessionKey(session);
+        if (!_primaryActions.TryGetValue(key, out var action))
+        {
+            action = () => activate(key);
+            _primaryActions[key] = action;
+        }
+
+        return action;
     }
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync() => await StopAsync().ConfigureAwait(false);
 
     /// <summary>Maps a session to the shared activity contract. Text is localized here because the hub expects ready-to-show strings.</summary>
-    internal static ActivityDescriptor ToActivity(AgentSession session)
+    internal static ActivityDescriptor ToActivity(AgentSession session, Action? onPrimaryAction = null)
     {
         var parts = new List<string> { AgentDisplayName(session.Agent), AgentStrings.State(session.State) };
         if (!string.IsNullOrEmpty(session.CurrentAction))
@@ -282,7 +329,8 @@ public sealed partial class AgentHub : IAsyncDisposable
                 // The hub has no idle state; an idle session has finished its last turn.
                 AgentSessionState.Idle => ActivityState.Completed,
                 _ => ActivityState.Active,
-            });
+            },
+            OnPrimaryAction: onPrimaryAction);
     }
 
     /// <summary>Maps an agent's plan limits to one activity: a bar for the fullest window and a line per window.</summary>
