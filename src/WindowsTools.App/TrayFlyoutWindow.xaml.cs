@@ -20,14 +20,12 @@ namespace WindowsTools.App;
 /// </summary>
 public sealed partial class TrayFlyoutWindow : Window
 {
-    private const int _logicalWidth = 360;
+    private const int _logicalWidth = 400;
     private const int _minLogicalHeight = 160;
-    private const int _maxLogicalHeight = 640;
+    private const int _maxLogicalHeight = 680;
     private const int _logicalMargin = 12;
 
-    // Entrance rises towards its place; the exit sinks back towards the taskbar.
-    private const double _entranceOffset = 16;
-    private const double _sectionEntranceOffset = 10;
+    // Exit sinks gently back towards the taskbar without delaying reopening.
     private const double _exitOffset = 8;
 
     private readonly ITrayHost _trayHost;
@@ -37,6 +35,7 @@ public sealed partial class TrayFlyoutWindow : Window
     // Bumped on every show/hide request, so an exit animation that finishes late cannot hide a reopened flyout.
     private int _visibilityVersion;
     private bool _isHiding;
+    private bool _sectionsDirty = true;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TrayFlyoutWindow"/> class.
@@ -86,22 +85,29 @@ public sealed partial class TrayFlyoutWindow : Window
     /// </summary>
     public void ShowAt(int anchorX, int anchorY)
     {
-        RebuildSections();
+        if (_sectionsDirty)
+        {
+            RebuildSections();
+        }
 
         _visibilityVersion++;
         _isHiding = false;
         SectionsScroller.ChangeView(null, 0, null, disableAnimation: true);
 
-        // Content stays invisible until it has its final size, then plays the entrance in the final window.
-        RootPanel.Opacity = 0;
+        // Reset any previous exit opacity/translation so the flyout appears instantaneously on click.
+        RootPanel.Opacity = 1;
+        if (RootPanel.RenderTransform is TranslateTransform translate)
+        {
+            translate.Y = 0;
+        }
+
         PlaceNear(anchorX, anchorY);
         AppWindow.Show();
         Activate();
         WindowPlacementInterop.BringToForeground(_hwnd);
 
-        // Module content may change its size once it is loaded (templates, parts collapsed in Loaded): fit again then.
         var version = _visibilityVersion;
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Normal, () =>
         {
             if (version != _visibilityVersion || !AppWindow.IsVisible)
             {
@@ -109,8 +115,6 @@ public sealed partial class TrayFlyoutWindow : Window
             }
 
             PlaceNear(anchorX, anchorY);
-            Motion.PlayEntrance(RootPanel, _entranceOffset);
-            Motion.PlayStaggeredEntrance(SectionsPanel.Children, _sectionEntranceOffset);
         });
     }
 
@@ -206,7 +210,14 @@ public sealed partial class TrayFlyoutWindow : Window
 
     private void OnSectionsChanged(object? sender, EventArgs e)
     {
-        DispatcherQueue.TryEnqueue(RebuildSections);
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            _sectionsDirty = true;
+            if (AppWindow.IsVisible)
+            {
+                RebuildSections();
+            }
+        });
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)
@@ -214,12 +225,17 @@ public sealed partial class TrayFlyoutWindow : Window
         DispatcherQueue.TryEnqueue(() =>
         {
             ApplyLocalizedStrings();
-            RebuildSections();
+            _sectionsDirty = true;
+            if (AppWindow.IsVisible)
+            {
+                RebuildSections();
+            }
         });
     }
 
     private void RebuildSections()
     {
+        _sectionsDirty = false;
         SectionsPanel.Children.Clear();
         var sections = _trayHost.Sections;
 

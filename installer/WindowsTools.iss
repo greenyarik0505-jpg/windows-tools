@@ -33,6 +33,7 @@ LicenseFile=..\LICENSE
 DefaultDirName={localappdata}\Programs\WindowsTools
 DefaultGroupName=WindowsTools
 DisableProgramGroupPage=yes
+UsePreviousTasks=no
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=
 ArchitecturesAllowed={#InnoArch}
