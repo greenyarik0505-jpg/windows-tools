@@ -33,4 +33,226 @@
   <data name="Island_CollapseTooltip" xml:space="preserve">
     <value>Згорнути</value>
   </data>
+  <data name="Island_Timer_DefaultLabel" xml:space="preserve">
+    <value>Таймер</value>
+  </data>
+  <data name="Island_Timer_StopwatchLabel" xml:space="preserve">
+    <value>Секундомір</value>
+  </data>
+  <data name="Island_Timer_FocusWorkLabel" xml:space="preserve">
+    <value>Фокус</value>
+  </data>
+  <data name="Island_Timer_FocusBreakLabel" xml:space="preserve">
+    <value>Перерва</value>
+  </data>
+  <data name="Island_Timer_FocusWorkSubtitle" xml:space="preserve">
+    <value>Сесія фокусу</value>
+  </data>
+  <data name="Island_Timer_FocusBreakSubtitle" xml:space="preserve">
+    <value>Коротка перерва</value>
+  </data>
+  <data name="Island_Timer_CompletedPrefix" xml:space="preserve">
+    <value>Готово</value>
+  </data>
+  <data name="Island_Timer_CompletedSubtitle" xml:space="preserve">
+    <value>Натисніть, щоб закрити або продовжити</value>
+  </data>
+  <data name="Island_Timer_NotificationBody" xml:space="preserve">
+    <value>Таймер завершено.</value>
+  </data>
+  <data name="Island_Timer_MoreActiveFormat" xml:space="preserve">
+    <value>ще {0}</value>
+  </data>
+  <data name="Island_Timer_PausedLabel" xml:space="preserve">
+    <value>Пауза</value>
+  </data>
+  <data name="Island_Timer_PlusOneMin" xml:space="preserve">
+    <value>+1 хв</value>
+  </data>
+  <data name="Island_Timer_NextPhase" xml:space="preserve">
+    <value>Далі</value>
+  </data>
+  <data name="Island_Timer_DismissTooltip" xml:space="preserve">
+    <value>Видалити таймер</value>
+  </data>
+  <data name="Island_Timer_StartBreak" xml:space="preserve">
+    <value>Почати перерву</value>
+  </data>
+  <data name="Island_Timer_StartFocus" xml:space="preserve">
+    <value>Фокус</value>
+  </data>
+  <data name="Island_Timer_DoneAction" xml:space="preserve">
+    <value>Закрити</value>
+  </data>
+  <data name="Island_Timer_PauseAction" xml:space="preserve">
+    <value>Пауза</value>
+  </data>
+  <data name="Island_Timer_ResumeAction" xml:space="preserve">
+    <value>Продовжити</value>
+  </data>
+  <data name="Island_Timer_TraySectionTitle" xml:space="preserve">
+    <value>Таймери й фокус</value>
+  </data>
+  <data name="Island_Timer_Preset5m" xml:space="preserve">
+    <value>5 хв</value>
+  </data>
+  <data name="Island_Timer_Preset15m" xml:space="preserve">
+    <value>15 хв</value>
+  </data>
+  <data name="Island_Timer_Preset25m" xml:space="preserve">
+    <value>25 хв</value>
+  </data>
+  <data name="Island_Timer_StartCustom" xml:space="preserve">
+    <value>Запустити</value>
+  </data>
+  <data name="Island_Timer_HotkeyHint" xml:space="preserve">
+    <value>Натисніть на активний запис, щоб поставити паузу, продовжити або закрити.</value>
+  </data>
+  <data name="Island_Media_PlayPauseTooltip" xml:space="preserve">
+    <value>Відтворити / Пауза</value>
+  </data>
+  <data name="Island_Media_PreviousTooltip" xml:space="preserve">
+    <value>Попередній трек</value>
+  </data>
+  <data name="Island_Media_NextTooltip" xml:space="preserve">
+    <value>Наступний трек</value>
+  </data>
+  <data name="Island_Media_SwitchSourceTooltip" xml:space="preserve">
+    <value>Перемкнути джерело медіа</value>
+  </data>
+  <data name="Island_Media_SourceLabel" xml:space="preserve">
+    <value>Джерело</value>
+  </data>
+  <data name="Island_Media_UnknownArtist" xml:space="preserve">
+    <value>Невідомий виконавець</value>
+  </data>
+  <data name="Island_Watch_Monitoring" xml:space="preserve">
+    <value>Стеження за областю</value>
+  </data>
+  <data name="Island_Watch_Triggered" xml:space="preserve">
+    <value>Умову виконано!</value>
+  </data>
+  <data name="Island_Watch_StartFirst" xml:space="preserve">
+    <value>Стежити за вікном</value>
+  </data>
+  <data name="Island_Watch_Stop" xml:space="preserve">
+    <value>Зупинити стеження</value>
+  </data>
+  <data name="Island_Watch_PickWindow" xml:space="preserve">
+    <value>Оберіть вікно</value>
+  </data>
+  <data name="Island_Watch_ModeChange" xml:space="preserve">
+    <value>Будь-яка зміна</value>
+  </data>
+  <data name="Island_Watch_ModeSettled" xml:space="preserve">
+    <value>Перестало змінюватися</value>
+  </data>
+  <data name="Island_Watch_ModeText" xml:space="preserve">
+    <value>З'явився текст</value>
+  </data>
+  <data name="Island_Watch_TargetText" xml:space="preserve">
+    <value>Текст для пошуку...</value>
+  </data>
+  <data name="Island_Calendar_Title" xml:space="preserve">
+    <value>Календар</value>
+  </data>
+  <data name="Island_Calendar_Today" xml:space="preserve">
+    <value>Сьогодні</value>
+  </data>
+  <data name="Island_Calendar_StartsIn" xml:space="preserve">
+    <value>За {0} хв</value>
+  </data>
+  <data name="Island_Calendar_InProgress" xml:space="preserve">
+    <value>Зараз</value>
+  </data>
+  <data name="Island_Calendar_AllDay" xml:space="preserve">
+    <value>Увесь день</value>
+  </data>
+  <data name="Island_Calendar_DismissTooltip" xml:space="preserve">
+    <value>Сховати</value>
+  </data>
+  <data name="Island_Accessory_Connected" xml:space="preserve">
+    <value>Підключено</value>
+  </data>
+  <data name="Island_Accessory_LowBattery" xml:space="preserve">
+    <value>Низький заряд: {0}%</value>
+  </data>
+  <data name="Island_Accessory_DismissTooltip" xml:space="preserve">
+    <value>Сховати</value>
+  </data>
+  <data name="Island_Accessory_NoneConnected" xml:space="preserve">
+    <value>Аксесуари: немає підключених</value>
+  </data>
+  <data name="Island_Accessory_TrayPrefix" xml:space="preserve">
+    <value>Аксесуари: </value>
+  </data>
+  <data name="Island_Downloads_Downloading" xml:space="preserve">
+    <value>Завантаження...</value>
+  </data>
+  <data name="Island_Downloads_Ready" xml:space="preserve">
+    <value>Завантажено</value>
+  </data>
+  <data name="Island_Downloads_MultipleReady" xml:space="preserve">
+    <value>Завантажено файлів: {0}</value>
+  </data>
+  <data name="Island_Downloads_Open" xml:space="preserve">
+    <value>Відкрити</value>
+  </data>
+  <data name="Island_Downloads_RevealTooltip" xml:space="preserve">
+    <value>Показати в Провіднику</value>
+  </data>
+  <data name="Island_Downloads_DismissTooltip" xml:space="preserve">
+    <value>Сховати</value>
+  </data>
+  <data name="Island_Downloads_SettingsHeader" xml:space="preserve">
+    <value>Стеження за текою завантажень</value>
+  </data>
+  <data name="Island_Downloads_EnableLabel" xml:space="preserve">
+    <value>Стежити за новими завантаженнями в теці</value>
+  </data>
+  <data name="Island_Downloads_BrowseFolder" xml:space="preserve">
+    <value>Обрати теку...</value>
+  </data>
+  <data name="Island_Downloads_ResetFolder" xml:space="preserve">
+    <value>Типова (Завантаження)</value>
+  </data>
+  <data name="Island_Downloads_FolderMissing" xml:space="preserve">
+    <value>Обрана тека не існує.</value>
+  </data>
+  <data name="Island_Agents_Title" xml:space="preserve">
+    <value>AI-агенти</value>
+  </data>
+  <data name="Island_Agents_SummaryWaiting" xml:space="preserve">
+    <value>Чекають: {0}</value>
+  </data>
+  <data name="Island_Agents_SummaryWorking" xml:space="preserve">
+    <value>Працюють: {0}</value>
+  </data>
+  <data name="Island_Agents_SummaryIdle" xml:space="preserve">
+    <value>Без дій: {0}</value>
+  </data>
+  <data name="Island_Agents_ElapsedNow" xml:space="preserve">
+    <value>щойно</value>
+  </data>
+  <data name="Island_Agents_ElapsedSeconds" xml:space="preserve">
+    <value>{0} с тому</value>
+  </data>
+  <data name="Island_Agents_ElapsedMinutes" xml:space="preserve">
+    <value>{0} хв тому</value>
+  </data>
+  <data name="Island_Agents_ElapsedHours" xml:space="preserve">
+    <value>{0} год тому</value>
+  </data>
+  <data name="Island_Agents_ElapsedTooltip" xml:space="preserve">
+    <value>Час у поточному стані — відколи Island помітив зміну</value>
+  </data>
+  <data name="Island_Agents_OpenSessionTooltip" xml:space="preserve">
+    <value>Відкрити сесію</value>
+  </data>
+  <data name="Island_Agents_ListName" xml:space="preserve">
+    <value>Сесії агентів</value>
+  </data>
+  <data name="Island_Media_UpNextHeader" xml:space="preserve">
+    <value>Далі в черзі</value>
+  </data>
 </root>

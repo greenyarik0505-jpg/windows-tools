@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Modules;
+using WindowsTools.Modules.Agents.Antigravity;
 using WindowsTools.Modules.Agents.ClaudeCode;
 using WindowsTools.Modules.Agents.Codex;
 
@@ -52,6 +53,7 @@ public sealed class AgentsModule : IModule, IModuleSettingsProvider, IDisposable
         [
             new ClaudeCodeProvider(_loggerFactory.CreateLogger<ClaudeCodeProvider>()),
             new CodexProvider(_loggerFactory.CreateLogger<CodexProvider>()),
+            new AntigravityProvider(_loggerFactory.CreateLogger<AntigravityProvider>()),
         ];
 
         var hub = new AgentHub(providers, _activityHub, _loggerFactory.CreateLogger<AgentHub>());
