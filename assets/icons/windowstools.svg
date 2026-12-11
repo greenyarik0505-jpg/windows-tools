@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <defs>
+    <linearGradient id="ct-bg" x1="16" y1="16" x2="240" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E1E24"/>
+      <stop offset="100%" stop-color="#09090D"/>
+    </linearGradient>
+    <linearGradient id="ct-accent" x1="164" y1="46" x2="212" y2="94" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#F97316"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="12" y="12" width="232" height="232" rx="54" fill="url(#ct-bg)" stroke="#3F3F46" stroke-width="4"/>
+
+  <!-- Inner Frame -->
+  <rect x="34" y="42" width="188" height="172" rx="28" fill="#12131A" stroke="#27272A" stroke-width="3"/>
+
+  <!-- Top Mini Window Dots -->
+  <circle cx="58" cy="66" r="6" fill="#F97316"/>
+  <circle cx="78" cy="66" r="6" fill="#38BDF8"/>
+  <circle cx="98" cy="66" r="6" fill="#3F3F46"/>
+
+  <!-- Power Prompt Chevron '>' -->
+  <path d="M58 106L106 138L58 170" stroke="#F8FAFC" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Underline Cursor '_' -->
+  <rect x="122" y="156" width="66" height="18" rx="9" fill="#38BDF8"/>
+
+  <!-- AI / Action Sparkle (top-right) -->
+  <path d="M184 54L189 67L202 72L189 77L184 90L179 77L166 72L179 67Z" fill="url(#ct-accent)"/>
+</svg>
