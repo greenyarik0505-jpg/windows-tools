@@ -85,9 +85,11 @@ public sealed partial class ModulesSettingsView : UserControl
     {
         var module = state.Module;
         var metadata = module.Metadata;
+        var displayName = AppStrings.Get($"Module_{module.Id}_Name", metadata.Name);
+        var displayDescription = AppStrings.Get($"Module_{module.Id}_Description", metadata.Description);
 
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        header.Children.Add(new TextBlock { Text = metadata.Name, Style = GetStyle("ModuleNameStyle") });
+        header.Children.Add(new TextBlock { Text = displayName, Style = GetStyle("ModuleNameStyle") });
         if (metadata.IsExperimental)
         {
             header.Children.Add(CreateBadge(AppStrings.Get("Settings_Modules_Experimental", "Experimental"), "ExperimentalBadgeStyle"));
@@ -100,7 +102,7 @@ public sealed partial class ModulesSettingsView : UserControl
 
         var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(header);
-        text.Children.Add(new TextBlock { Text = metadata.Description, Style = GetStyle("ModuleDescriptionStyle") });
+        text.Children.Add(new TextBlock { Text = displayDescription, Style = GetStyle("ModuleDescriptionStyle") });
 
         var error = _failedModules.TryGetValue(module.Id, out var failure) ? failure : null;
         if (error is not null)
@@ -118,7 +120,7 @@ public sealed partial class ModulesSettingsView : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             Tag = module.Id,
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, metadata.Name);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, displayName);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(toggle, "ModuleToggle_" + module.Id);
 
         // Attach after setting IsOn so building the card does not start or stop the module.
