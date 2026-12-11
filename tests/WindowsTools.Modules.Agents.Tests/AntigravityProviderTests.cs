@@ -147,6 +147,15 @@ public sealed class AntigravityProviderTests : IDisposable
         Assert.Equal($"agents:{kind}:s1", activity.Id);
     }
 
+    /// <summary>Verifies PID checks handle active, absent, and protected OS PIDs without throwing.</summary>
+    [Fact]
+    public void IsPidAliveHandlesProtectedSystemProcessWithoutThrowing()
+    {
+        Assert.True(SqliteReadOnlyDatabase.IsPidAlive(Environment.ProcessId));
+        Assert.False(SqliteReadOnlyDatabase.IsPidAlive(-1));
+        Assert.True(SqliteReadOnlyDatabase.IsPidAlive(4));
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {
