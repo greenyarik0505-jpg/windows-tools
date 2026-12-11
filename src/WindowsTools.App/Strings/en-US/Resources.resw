@@ -159,4 +159,10 @@
   <data name="Settings_Updates_Status_Error" xml:space="preserve">
     <value>Update check or verification failed.</value>
   </data>
+  <data name="HotkeyBox_Placeholder" xml:space="preserve">
+    <value>Press shortcut...</value>
+  </data>
+  <data name="HotkeyBox_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
 </root>
