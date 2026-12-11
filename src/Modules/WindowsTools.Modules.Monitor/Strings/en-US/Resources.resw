@@ -72,6 +72,51 @@
   <data name="Power_HealthWearFormat" xml:space="preserve">
     <value>{0:0.#}% ({1:0.#}% wear)</value>
   </data>
+  <data name="Thermal_Header" xml:space="preserve">
+    <value>Temperatures &amp; tray badge</value>
+  </data>
+  <data name="Thermal_Unavailable" xml:space="preserve">
+    <value>Hardware sensors require the elevated helper (optional).</value>
+  </data>
+  <data name="Thermal_LaunchHelper" xml:space="preserve">
+    <value>Launch elevated sensor helper</value>
+  </data>
+  <data name="Thermal_HelperMissing" xml:space="preserve">
+    <value>Thermal helper executable is not installed in the app folder.</value>
+  </data>
+  <data name="Thermal_TrayBadgeHeader" xml:space="preserve">
+    <value>Tray icon numeric badge</value>
+  </data>
+  <data name="Thermal_Badge_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Thermal_Badge_Battery" xml:space="preserve">
+    <value>Battery %</value>
+  </data>
+  <data name="Thermal_Badge_Temp" xml:space="preserve">
+    <value>Temperature °C</value>
+  </data>
+  <data name="Widget_SectionHeader" xml:space="preserve">
+    <value>Pinned mini-charts</value>
+  </data>
+  <data name="Widget_Metric_Memory" xml:space="preserve">
+    <value>RAM</value>
+  </data>
+  <data name="Widget_Metric_AppRam" xml:space="preserve">
+    <value>App RAM</value>
+  </data>
+  <data name="Widget_Metric_Battery" xml:space="preserve">
+    <value>Battery</value>
+  </data>
+  <data name="Widget_Metric_Power" xml:space="preserve">
+    <value>Power</value>
+  </data>
+  <data name="Widget_PinToIslandToggle" xml:space="preserve">
+    <value>Pin live metric to Island</value>
+  </data>
+  <data name="Widget_Island_Subtitle" xml:space="preserve">
+    <value>Pinned system widget</value>
+  </data>
   <data name="Gpu_Header" xml:space="preserve">
     <value>Graphics (GPU)</value>
   </data>
