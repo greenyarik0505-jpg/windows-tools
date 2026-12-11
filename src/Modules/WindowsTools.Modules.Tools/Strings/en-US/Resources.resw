@@ -42,4 +42,13 @@
   <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
     <value>2 hours</value>
   </data>
+  <data name="Wallpaper_Title" xml:space="preserve">
+    <value>Wallpapers</value>
+  </data>
+  <data name="Wallpaper_SearchPlaceholder" xml:space="preserve">
+    <value>Search wallpapers...</value>
+  </data>
+  <data name="Wallpaper_Empty" xml:space="preserve">
+    <value>No wallpapers found</value>
+  </data>
 </root>
