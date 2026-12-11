@@ -256,12 +256,17 @@ public sealed class GlobalHookBackend : IHookBackend
             var msg = (uint)wParam.Value;
             var isKeyDown = msg is PInvoke.WM_KEYDOWN or PInvoke.WM_SYSKEYDOWN;
             var flags = (uint)info->flags;
-            KeyboardEvent?.Invoke(new KeyboardHookEvent(
+            var args = new KeyboardHookEvent(
                 (int)info->vkCode,
                 (int)info->scanCode,
                 isKeyDown,
                 (flags & _llkhfExtended) != 0,
-                (flags & _llkhfInjected) != 0));
+                (flags & _llkhfInjected) != 0);
+            KeyboardEvent?.Invoke(args);
+            if (args.Handled)
+            {
+                return (LRESULT)1;
+            }
         }
 
         return PInvoke.CallNextHookEx(HHOOK.Null, nCode, wParam, lParam);
@@ -272,12 +277,17 @@ public sealed class GlobalHookBackend : IHookBackend
         if (nCode >= 0)
         {
             var info = (MSLLHOOKSTRUCT*)lParam.Value;
-            MouseEvent?.Invoke(new MouseHookEvent(
+            var args = new MouseHookEvent(
                 (int)wParam.Value,
                 info->pt.X,
                 info->pt.Y,
                 (int)info->mouseData,
-                (info->flags & _llmhfInjected) != 0));
+                (info->flags & _llmhfInjected) != 0);
+            MouseEvent?.Invoke(args);
+            if (args.Handled)
+            {
+                return (LRESULT)1;
+            }
         }
 
         return PInvoke.CallNextHookEx(HHOOK.Null, nCode, wParam, lParam);
