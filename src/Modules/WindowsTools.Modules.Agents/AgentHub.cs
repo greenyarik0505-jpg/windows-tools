@@ -351,6 +351,8 @@ public sealed partial class AgentHub : IAsyncDisposable
         AgentKind.ClaudeCode => "Claude Code",
         AgentKind.Codex => "Codex",
         AgentKind.OpenCode => "OpenCode",
+        AgentKind.Antigravity => "Antigravity",
+        AgentKind.ZCode => "ZCode",
         _ => agent.ToString(),
     };
 
