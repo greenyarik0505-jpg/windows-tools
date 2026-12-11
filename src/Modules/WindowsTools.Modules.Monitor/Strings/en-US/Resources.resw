@@ -129,6 +129,9 @@
   <data name="Widget_Metric_Power" xml:space="preserve">
     <value>Power</value>
   </data>
+  <data name="Widget_MetricUnavailable" xml:space="preserve">
+    <value>No battery</value>
+  </data>
   <data name="Widget_PinToIslandToggle" xml:space="preserve">
     <value>Pin live metric to Island</value>
   </data>
