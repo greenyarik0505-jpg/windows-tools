@@ -153,6 +153,39 @@
   <data name="Island_Watch_TargetText" xml:space="preserve">
     <value>Текст для пошуку...</value>
   </data>
+  <data name="Island_Calendar_Title" xml:space="preserve">
+    <value>Календар</value>
+  </data>
+  <data name="Island_Calendar_Today" xml:space="preserve">
+    <value>Сьогодні</value>
+  </data>
+  <data name="Island_Calendar_StartsIn" xml:space="preserve">
+    <value>За {0} хв</value>
+  </data>
+  <data name="Island_Calendar_InProgress" xml:space="preserve">
+    <value>Зараз</value>
+  </data>
+  <data name="Island_Calendar_AllDay" xml:space="preserve">
+    <value>Увесь день</value>
+  </data>
+  <data name="Island_Calendar_DismissTooltip" xml:space="preserve">
+    <value>Сховати</value>
+  </data>
+  <data name="Island_Accessory_Connected" xml:space="preserve">
+    <value>Підключено</value>
+  </data>
+  <data name="Island_Accessory_LowBattery" xml:space="preserve">
+    <value>Низький заряд: {0}%</value>
+  </data>
+  <data name="Island_Accessory_DismissTooltip" xml:space="preserve">
+    <value>Сховати</value>
+  </data>
+  <data name="Island_Accessory_NoneConnected" xml:space="preserve">
+    <value>Аксесуари: немає підключених</value>
+  </data>
+  <data name="Island_Accessory_TrayPrefix" xml:space="preserve">
+    <value>Аксесуари: </value>
+  </data>
   <data name="Island_Downloads_Downloading" xml:space="preserve">
     <value>Завантаження...</value>
   </data>
