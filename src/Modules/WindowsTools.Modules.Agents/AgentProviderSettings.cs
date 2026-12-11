@@ -1,11 +1,16 @@
+using WindowsTools.Core.Settings;
+
 namespace WindowsTools.Modules.Agents;
 
 /// <summary>
 /// Which agents the user wants to watch. Stored as the <c>agents.providers</c> settings section.
 /// A turned-off agent's files are not read at all.
 /// </summary>
-public sealed class AgentProviderSettings
+public sealed class AgentProviderSettings : IVersionedSettings
 {
+    /// <inheritdoc />
+    public int SchemaVersion { get; set; } = 1;
+
     /// <summary>Gets or sets a value indicating whether Claude Code sessions are watched.</summary>
     public bool ClaudeCode { get; set; } = true;
 

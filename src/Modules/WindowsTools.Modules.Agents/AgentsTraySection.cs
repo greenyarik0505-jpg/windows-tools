@@ -15,7 +15,7 @@ namespace WindowsTools.Modules.Agents;
 /// The "AI agents" section of the tray flyout: one clickable row per live session, plan limit bars and a "today" line.
 /// It listens to the hub only while the flyout is on screen, so a hidden flyout costs nothing.
 /// </summary>
-internal sealed partial class AgentsTraySection : StackPanel
+internal sealed class AgentsTraySection : StackPanel
 {
     private static readonly Color _waitingColor = Color.FromArgb(255, 0xFF, 0xD2, 0x3F);
 
