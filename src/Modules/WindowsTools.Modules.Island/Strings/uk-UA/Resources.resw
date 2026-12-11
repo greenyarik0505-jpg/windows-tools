@@ -126,4 +126,106 @@
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Невідомий виконавець</value>
   </data>
+  <data name="Island_Calendar_Title" xml:space="preserve">
+    <value>Календар</value>
+  </data>
+  <data name="Island_Calendar_Today" xml:space="preserve">
+    <value>Сьогодні</value>
+  </data>
+  <data name="Island_Calendar_StartsIn" xml:space="preserve">
+    <value>За {0} хв</value>
+  </data>
+  <data name="Island_Calendar_InProgress" xml:space="preserve">
+    <value>Зараз</value>
+  </data>
+  <data name="Island_Calendar_AllDay" xml:space="preserve">
+    <value>Увесь день</value>
+  </data>
+  <data name="Island_Calendar_DismissTooltip" xml:space="preserve">
+    <value>Сховати</value>
+  </data>
+  <data name="Island_Accessory_Connected" xml:space="preserve">
+    <value>Підключено</value>
+  </data>
+  <data name="Island_Accessory_LowBattery" xml:space="preserve">
+    <value>Низький заряд: {0}%</value>
+  </data>
+  <data name="Island_Accessory_DismissTooltip" xml:space="preserve">
+    <value>Сховати</value>
+  </data>
+  <data name="Island_Accessory_NoneConnected" xml:space="preserve">
+    <value>Аксесуари: немає підключених</value>
+  </data>
+  <data name="Island_Accessory_TrayPrefix" xml:space="preserve">
+    <value>Аксесуари: </value>
+  </data>
+  <data name="Island_Downloads_Downloading" xml:space="preserve">
+    <value>Завантаження...</value>
+  </data>
+  <data name="Island_Downloads_Ready" xml:space="preserve">
+    <value>Завантажено</value>
+  </data>
+  <data name="Island_Downloads_MultipleReady" xml:space="preserve">
+    <value>Завантажено файлів: {0}</value>
+  </data>
+  <data name="Island_Downloads_Open" xml:space="preserve">
+    <value>Відкрити</value>
+  </data>
+  <data name="Island_Downloads_RevealTooltip" xml:space="preserve">
+    <value>Показати в Провіднику</value>
+  </data>
+  <data name="Island_Downloads_DismissTooltip" xml:space="preserve">
+    <value>Сховати</value>
+  </data>
+  <data name="Island_Downloads_SettingsHeader" xml:space="preserve">
+    <value>Стеження за текою завантажень</value>
+  </data>
+  <data name="Island_Downloads_EnableLabel" xml:space="preserve">
+    <value>Стежити за новими завантаженнями в теці</value>
+  </data>
+  <data name="Island_Downloads_BrowseFolder" xml:space="preserve">
+    <value>Обрати теку...</value>
+  </data>
+  <data name="Island_Downloads_ResetFolder" xml:space="preserve">
+    <value>Типова (Завантаження)</value>
+  </data>
+  <data name="Island_Downloads_FolderMissing" xml:space="preserve">
+    <value>Обрана тека не існує.</value>
+  </data>
+  <data name="Island_Agents_Title" xml:space="preserve">
+    <value>AI-агенти</value>
+  </data>
+  <data name="Island_Agents_SummaryWaiting" xml:space="preserve">
+    <value>Чекають: {0}</value>
+  </data>
+  <data name="Island_Agents_SummaryWorking" xml:space="preserve">
+    <value>Працюють: {0}</value>
+  </data>
+  <data name="Island_Agents_SummaryIdle" xml:space="preserve">
+    <value>Без дій: {0}</value>
+  </data>
+  <data name="Island_Agents_ElapsedNow" xml:space="preserve">
+    <value>щойно</value>
+  </data>
+  <data name="Island_Agents_ElapsedSeconds" xml:space="preserve">
+    <value>{0} с тому</value>
+  </data>
+  <data name="Island_Agents_ElapsedMinutes" xml:space="preserve">
+    <value>{0} хв тому</value>
+  </data>
+  <data name="Island_Agents_ElapsedHours" xml:space="preserve">
+    <value>{0} год тому</value>
+  </data>
+  <data name="Island_Agents_ElapsedTooltip" xml:space="preserve">
+    <value>Час у поточному стані — відколи Island помітив зміну</value>
+  </data>
+  <data name="Island_Agents_OpenSessionTooltip" xml:space="preserve">
+    <value>Відкрити сесію</value>
+  </data>
+  <data name="Island_Agents_ListName" xml:space="preserve">
+    <value>Сесії агентів</value>
+  </data>
+  <data name="Island_Media_UpNextHeader" xml:space="preserve">
+    <value>Далі в черзі</value>
+  </data>
 </root>
