@@ -59,6 +59,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     private IMediaSessionSource? _mediaSource;
     private bool _ownsMediaSource;
     private MediaActivityPublisher? _mediaPublisher;
+    private MediaLyricsService? _lyricsService;
     private MediaExpandedView? _mediaExpandedView;
     private CalendarService? _calendarService;
     private CalendarExpandedView? _calendarExpandedView;
@@ -196,6 +197,9 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     /// Gets the active Companion mascot service while the module is running, or <c>null</c> when stopped.
     /// </summary>
     public IslandCompanionService? CompanionService => _companionService;
+
+    /// <summary>Gets the active lyrics service while the module is running, or <c>null</c> when stopped.</summary>
+    public MediaLyricsService? LyricsService => _lyricsService;
 
     /// <inheritdoc />
     public void ConfigureServices(IServiceCollection services)
@@ -478,7 +482,22 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         root.Children.Add(CreateGestureSettingsSection());
         root.Children.Add(new NotificationSettingsPanel(_notificationService));
         root.Children.Add(CreateCompanionSettingsSection());
+        root.Children.Add(CreateLyricsSettingsSection());
         return root;
+    }
+
+    private StackPanel CreateLyricsSettingsSection()
+    {
+        var panel = new StackPanel { Spacing = 8 };
+        var toggle = new ToggleSwitch
+        {
+            Header = GetLocalized("Island_Lyrics_Toggle", "Show synced lyrics (lrclib.net)"),
+            IsOn = _lyricsService?.IsEnabled ?? false,
+            IsEnabled = _lyricsService is not null
+        };
+        toggle.Toggled += async (_, _) => { if (_lyricsService is not null) { await _lyricsService.SetEnabledAsync(toggle.IsOn); } };
+        panel.Children.Add(toggle);
+        return panel;
     }
 
     private StackPanel CreateCompanionSettingsSection()
@@ -1092,9 +1111,11 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
 
         Func<MediaActivityPublisher, object>? expandedContentFactory = _dispatcherQueue is null
             ? null
-            : publisher => _mediaExpandedView ??= new MediaExpandedView(publisher);
+            : publisher => _mediaExpandedView ??= new MediaExpandedView(publisher, _lyricsService);
 
+        _lyricsService ??= new MediaLyricsService(settingsStore: _settingsStore);
         _mediaPublisher = new MediaActivityPublisher(_activityHub, _mediaSource, expandedContentFactory);
+        _ = _lyricsService.StartAsync(_mediaPublisher, CancellationToken.None);
 
         _mediaCts = new CancellationTokenSource();
         _mediaStartTask = StartMediaSourceAsync(_mediaSource, _mediaCts.Token);
@@ -1140,6 +1161,12 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
 
         _mediaPublisher?.Dispose();
         _mediaPublisher = null;
+
+        if (_lyricsService is not null)
+        {
+            await _lyricsService.DisposeAsync().ConfigureAwait(false);
+            _lyricsService = null;
+        }
 
         if (_mediaSource is not null)
         {
