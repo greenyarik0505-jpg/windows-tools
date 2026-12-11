@@ -93,4 +93,58 @@
   <data name="Gpu_RefreshTooltip" xml:space="preserve">
     <value>Refresh GPU metrics</value>
   </data>
+  <data name="Usb_HeaderFormat" xml:space="preserve">
+    <value>USB devices ({0})</value>
+  </data>
+  <data name="Usb_NoneConnected" xml:space="preserve">
+    <value>No external USB devices connected.</value>
+  </data>
+  <data name="Usb_ConnectedNotice" xml:space="preserve">
+    <value>USB connected</value>
+  </data>
+  <data name="Usb_DisconnectedNotice" xml:space="preserve">
+    <value>USB disconnected</value>
+  </data>
+  <data name="NetDisk_NetworkLabel" xml:space="preserve">
+    <value>Network</value>
+  </data>
+  <data name="NetDisk_AllAdapters" xml:space="preserve">
+    <value>All adapters</value>
+  </data>
+  <data name="NetDisk_SpeedFormat" xml:space="preserve">
+    <value>↓ {0}  ↑ {1}</value>
+  </data>
+  <data name="NetDisk_DisksLabel" xml:space="preserve">
+    <value>Storage</value>
+  </data>
+  <data name="NetDisk_DriveFreeFormat" xml:space="preserve">
+    <value>{0} free / {1}</value>
+  </data>
+  <data name="NetDisk_RemovableSuffix" xml:space="preserve">
+    <value> (Removable)</value>
+  </data>
+  <data name="NetDisk_RefreshTooltip" xml:space="preserve">
+    <value>Refresh network &amp; storage</value>
+  </data>
+  <data name="System_SectionTitle" xml:space="preserve">
+    <value>CPU &amp; Memory</value>
+  </data>
+  <data name="System_CpuLabel" xml:space="preserve">
+    <value>CPU ({0} threads)</value>
+  </data>
+  <data name="System_MemoryLabel" xml:space="preserve">
+    <value>Memory</value>
+  </data>
+  <data name="System_MemoryFormat" xml:space="preserve">
+    <value>{0} / {1} ({2:0}%)</value>
+  </data>
+  <data name="System_TopProcessesLabel" xml:space="preserve">
+    <value>Top processes</value>
+  </data>
+  <data name="System_ProcessFormat" xml:space="preserve">
+    <value>{0:0.#}% · {1}</value>
+  </data>
+  <data name="System_RefreshTooltip" xml:space="preserve">
+    <value>Refresh CPU &amp; memory</value>
+  </data>
 </root>
