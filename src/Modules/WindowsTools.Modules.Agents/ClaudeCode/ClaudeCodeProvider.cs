@@ -18,13 +18,13 @@ public sealed partial class ClaudeCodeProvider : IAgentProvider
     /// Initializes a new instance of the <see cref="ClaudeCodeProvider"/> class.
     /// </summary>
     /// <param name="logger">Logger for parse diagnostics. Never logs message content.</param>
-    /// <param name="claudeRoot">Root of the Claude Code data folder; defaults to <c>%USERPROFILE%\.claude</c>.</param>
+    /// <param name="claudeRoot">Root of the Claude Code data folder; defaults to <c>CLAUDE_CONFIG_DIR</c> or <c>%USERPROFILE%\.claude</c>.</param>
     /// <param name="isProcessAlive">Liveness check for registry PIDs; defaults to a real process lookup.</param>
     public ClaudeCodeProvider(ILogger<ClaudeCodeProvider> logger, string? claudeRoot = null, Func<int, bool>? isProcessAlive = null)
     {
         ArgumentNullException.ThrowIfNull(logger);
         _logger = logger;
-        _claudeRoot = claudeRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
+        _claudeRoot = claudeRoot ?? ClaudePaths.ClaudeRoot;
         _isProcessAlive = isProcessAlive ?? IsProcessAlive;
     }
 
@@ -104,7 +104,27 @@ public sealed partial class ClaudeCodeProvider : IAgentProvider
             transcript?.Model,
             transcript?.Tokens ?? default,
             entry.StartedAt,
-            entry.UpdatedAt);
+            LastActivity(entry, transcript));
+    }
+
+    // The registry only changes on busy/idle; a new transcript line (for example a tool result after the user
+    // approved a permission) is the first sign that a waiting session moved on.
+    private static DateTimeOffset LastActivity(ClaudeRegistryEntry entry, ClaudeTranscriptReader? transcript)
+    {
+        if (transcript is null)
+        {
+            return entry.UpdatedAt;
+        }
+
+        try
+        {
+            var written = new DateTimeOffset(File.GetLastWriteTimeUtc(transcript.Path), TimeSpan.Zero);
+            return written > entry.UpdatedAt ? written : entry.UpdatedAt;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return entry.UpdatedAt;
+        }
     }
 
     private ClaudeTranscriptReader? GetTranscript(ClaudeRegistryEntry entry)
