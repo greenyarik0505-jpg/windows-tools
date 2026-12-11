@@ -42,4 +42,10 @@
   <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
     <value>2 hours</value>
   </data>
+  <data name="RadialMenu_Title" xml:space="preserve">
+    <value>Radial Menu</value>
+  </data>
+  <data name="RadialMenu_Empty" xml:space="preserve">
+    <value>No favorite actions configured</value>
+  </data>
 </root>
