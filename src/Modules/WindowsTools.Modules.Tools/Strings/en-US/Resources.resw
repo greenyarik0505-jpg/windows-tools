@@ -42,4 +42,10 @@
   <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
     <value>2 hours</value>
   </data>
+  <data name="QuickPanel_Title" xml:space="preserve">
+    <value>Quick Panel</value>
+  </data>
+  <data name="QuickPanel_Empty" xml:space="preserve">
+    <value>No quick toggles</value>
+  </data>
 </root>
