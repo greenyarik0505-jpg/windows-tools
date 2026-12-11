@@ -163,7 +163,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         ct.ThrowIfCancellationRequested();
 
         IslandStrings.Configure(_localization);
-        _viewModel ??= new IslandViewModel(_activityHub);
+        _viewModel ??= new IslandViewModel(_activityHub, _timeProvider);
         StartMediaMonitoring();
 
         try
