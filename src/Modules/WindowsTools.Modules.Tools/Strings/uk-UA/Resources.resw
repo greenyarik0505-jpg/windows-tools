@@ -42,4 +42,25 @@
   <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
     <value>2 год</value>
   </data>
+  <data name="CleaningMode_Title" xml:space="preserve">
+    <value>Режим прибирання</value>
+  </data>
+  <data name="CleaningMode_Duration" xml:space="preserve">
+    <value>Тривалість блокування</value>
+  </data>
+  <data name="CleaningMode_30Sec" xml:space="preserve">
+    <value>30 секунд</value>
+  </data>
+  <data name="CleaningMode_1Min" xml:space="preserve">
+    <value>1 хвилина</value>
+  </data>
+  <data name="CleaningMode_2Min" xml:space="preserve">
+    <value>2 хвилини</value>
+  </data>
+  <data name="CleaningMode_Start" xml:space="preserve">
+    <value>Почати прибирання</value>
+  </data>
+  <data name="CleaningMode_Stop" xml:space="preserve">
+    <value>Розблокувати</value>
+  </data>
 </root>

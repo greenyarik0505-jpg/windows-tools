@@ -7,6 +7,7 @@ using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
+using WindowsTools.Modules.Tools.CleaningMode;
 using WindowsTools.Modules.Tools.KeepAwake;
 
 namespace WindowsTools.Modules.Tools;
@@ -45,6 +46,7 @@ public sealed class ToolsModule : IModule
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<IPowerExecutionInterop, PowerExecutionInterop>();
         services.TryAddSingleton<KeepAwakeController>();
+        services.TryAddSingleton<CleaningModeController>();
     }
 
     /// <inheritdoc />
@@ -70,11 +72,12 @@ public sealed class ToolsModule : IModule
             controller.Enable(settings.KeepDisplayOn, settings.Duration);
         }
 
+        var cleaningMode = _services.GetRequiredService<CleaningModeController>();
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterKeepAwakeSection(trayHost, controller, settingsStore, localization, settings);
+        RegisterKeepAwakeSection(trayHost, controller, cleaningMode, settingsStore, localization, settings);
 
         _languageChangedHandler = (_, _) =>
-            RegisterKeepAwakeSection(trayHost, controller, settingsStore, localization, settings);
+            RegisterKeepAwakeSection(trayHost, controller, cleaningMode, settingsStore, localization, settings);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -99,12 +102,18 @@ public sealed class ToolsModule : IModule
             controller.Disable();
         }
 
+        if (_services?.GetService<CleaningModeController>() is { } cleaningMode)
+        {
+            cleaningMode.Disable();
+        }
+
         return Task.CompletedTask;
     }
 
     private void RegisterKeepAwakeSection(
         ITrayHost trayHost,
         KeepAwakeController controller,
+        CleaningModeController cleaningMode,
         ISettingsStore settingsStore,
         ILocalizationService localization,
         KeepAwakeSettings settings)
@@ -116,7 +125,7 @@ public sealed class ToolsModule : IModule
                 ModuleId,
                 localization.GetString(ModuleId, "KeepAwake_Title"),
                 Order: 10,
-                () => BuildFlyoutContent(controller, settingsStore, localization, settings)));
+                () => BuildFlyoutContent(controller, cleaningMode, settingsStore, localization, settings)));
         }
     }
 
@@ -131,6 +140,7 @@ public sealed class ToolsModule : IModule
 
     private static StackPanel BuildFlyoutContent(
         KeepAwakeController controller,
+        CleaningModeController cleaningMode,
         ISettingsStore settingsStore,
         ILocalizationService localization,
         KeepAwakeSettings settings)
@@ -186,6 +196,8 @@ public sealed class ToolsModule : IModule
         panel.Children.Add(toggle);
         panel.Children.Add(keepScreenCheck);
         panel.Children.Add(durationCombo);
+        panel.Children.Add(new MenuFlyoutSeparator());
+        panel.Children.Add(CleaningModeFlyoutBuilder.Build(cleaningMode, localization));
         return panel;
     }
 }
