@@ -93,4 +93,25 @@
   <data name="NetDisk_RefreshTooltip" xml:space="preserve">
     <value>Оновити мережу й диски</value>
   </data>
+  <data name="System_SectionTitle" xml:space="preserve">
+    <value>Процесор і пам'ять</value>
+  </data>
+  <data name="System_CpuLabel" xml:space="preserve">
+    <value>CPU ({0} потоків)</value>
+  </data>
+  <data name="System_MemoryLabel" xml:space="preserve">
+    <value>Пам'ять</value>
+  </data>
+  <data name="System_MemoryFormat" xml:space="preserve">
+    <value>{0} / {1} ({2:0}%)</value>
+  </data>
+  <data name="System_TopProcessesLabel" xml:space="preserve">
+    <value>Найактивніші процеси</value>
+  </data>
+  <data name="System_ProcessFormat" xml:space="preserve">
+    <value>{0:0.#}% · {1}</value>
+  </data>
+  <data name="System_RefreshTooltip" xml:space="preserve">
+    <value>Оновити CPU і пам'ять</value>
+  </data>
 </root>
