@@ -2,6 +2,7 @@ AppendMenuW
 BI_COMPRESSION
 CallNextHookEx
 CloseHandle
+CLSCTX
 CREATESTRUCTW
 CreateBitmap
 CreateDIBSection
@@ -26,6 +27,8 @@ DuplicateHandle
 DwmGetWindowAttribute
 DwmSetWindowAttribute
 DWMWINDOWATTRIBUTE
+EDataFlow
+ERole
 EVENT_SYSTEM_FOREGROUND
 EVENT_SYSTEM_MINIMIZEEND
 EnumDisplayMonitors
@@ -49,6 +52,12 @@ GetVCPFeatureAndVCPFeatureReply
 GetWindowLongPtrW
 GetWindowRect
 HOT_KEY_MODIFIERS
+IAudioMeterInformation
+IMMDevice
+IMMDeviceEnumerator
+IMMNotificationClient
+IsZoomed
+MMDeviceEnumerator
 HWND_MESSAGE
 IsZoomed
 KBDLLHOOKSTRUCT
