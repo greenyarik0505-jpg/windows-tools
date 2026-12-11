@@ -57,23 +57,27 @@ public sealed class AntigravityProviderTests : IDisposable
                 killed INTEGER,
                 last_modified_time TEXT,
                 workspace_uris TEXT,
-                parent_conversation_id TEXT
+                parent_conversation_id TEXT,
+                source TEXT
             );
             """);
 
         var recentIso = (_now - TimeSpan.FromMinutes(2)).ToString("O");
+        var oldCliIso = (_now - TimeSpan.FromMinutes(10)).ToString("O");
         var staleIso = (_now - TimeSpan.FromHours(3)).ToString("O");
 
         ExecuteSql(
             dbPath,
             $"""
             INSERT INTO conversation_summaries VALUES
-                ('conv_run', 'Feature Work', 'CASCADE_RUN_STATUS_RUNNING', 1, 0, '{recentIso}', '["file:///d%3A/Windows_tools"]', NULL),
-                ('conv_wait', '', 'CASCADE_RUN_STATUS_WAITING_FOR_USER', 1, 0, '{recentIso}', '["file:///c%3A/Repo/Demo"]', ''),
-                ('conv_idle', 'Recent Done', 'CASCADE_RUN_STATUS_IDLE', 0, 0, '{recentIso}', '[]', NULL),
-                ('conv_killed', 'Killed', 'CASCADE_RUN_STATUS_RUNNING', 1, 1, '{recentIso}', '[]', NULL),
-                ('conv_child', 'Child', 'CASCADE_RUN_STATUS_RUNNING', 1, 0, '{recentIso}', '[]', 'conv_run'),
-                ('conv_stale', 'Old Idle', 'CASCADE_RUN_STATUS_IDLE', 0, 0, '{staleIso}', '[]', NULL);
+                ('conv_run', 'Feature Work', 'CASCADE_RUN_STATUS_RUNNING', 1, 0, '{recentIso}', '["file:///d%3A/Windows_tools"]', NULL, ''),
+                ('conv_wait', '', 'CASCADE_RUN_STATUS_WAITING_FOR_USER', 1, 0, '{recentIso}', '["file:///c%3A/Repo/Demo"]', '', ''),
+                ('conv_idle', 'Recent Done', 'CASCADE_RUN_STATUS_IDLE', 0, 0, '{recentIso}', '[]', NULL, ''),
+                ('conv_cli_idle', '', 'CASCADE_RUN_STATUS_IDLE', 0, 0, '{recentIso}', '["file:///D:/Temp/zoom_bridge_agy_cwd"]', NULL, 'CORTEX_TRAJECTORY_SOURCE_CLI'),
+                ('conv_cli_stale', '', 'CASCADE_RUN_STATUS_RUNNING', 1, 0, '{oldCliIso}', '["file:///D:/Temp/zoom_bridge_agy_cwd"]', NULL, 'CORTEX_TRAJECTORY_SOURCE_CLI'),
+                ('conv_killed', 'Killed', 'CASCADE_RUN_STATUS_RUNNING', 1, 1, '{recentIso}', '[]', NULL, ''),
+                ('conv_child', 'Child', 'CASCADE_RUN_STATUS_RUNNING', 1, 0, '{recentIso}', '[]', 'conv_run', ''),
+                ('conv_stale', 'Old Idle', 'CASCADE_RUN_STATUS_IDLE', 0, 0, '{staleIso}', '[]', NULL, '');
             """);
 
         var provider = new AntigravityProvider(

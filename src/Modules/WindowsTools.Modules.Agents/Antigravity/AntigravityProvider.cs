@@ -14,11 +14,12 @@ namespace WindowsTools.Modules.Agents.Antigravity;
 public sealed partial class AntigravityProvider : IAgentProvider
 {
     private static readonly TimeSpan _recentWindow = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan _cliActiveWindow = TimeSpan.FromMinutes(5);
     private static readonly string[] _processFragments = ["antigravity", "language_server", "agy"];
     private static readonly string[] _summaryColumns =
     [
         "conversation_id", "title", "status", "not_fully_idle", "killed",
-        "last_modified_time", "workspace_uris", "parent_conversation_id",
+        "last_modified_time", "workspace_uris", "parent_conversation_id", "source",
     ];
 
     private readonly Func<IReadOnlyList<string>> _resolveRoots;
@@ -355,6 +356,14 @@ public sealed partial class AntigravityProvider : IAgentProvider
 
             var modified = SqliteReadOnlyDatabase.ParseTimestamp(SqliteReadOnlyDatabase.ReadObject(reader, ordinals, "last_modified_time")) ?? now;
             if (state == AgentSessionState.Idle && modified < cutoff)
+            {
+                continue;
+            }
+
+            // Ephemeral background CLI invocations (e.g. automation bridges) clutter the list with duplicate unnamed entries once done or crashed.
+            var source = SqliteReadOnlyDatabase.ReadString(reader, ordinals, "source");
+            var isEphemeralCli = source is not null && source.Contains("CLI", StringComparison.OrdinalIgnoreCase);
+            if (isEphemeralCli && (state == AgentSessionState.Idle || modified < now - _cliActiveWindow))
             {
                 continue;
             }

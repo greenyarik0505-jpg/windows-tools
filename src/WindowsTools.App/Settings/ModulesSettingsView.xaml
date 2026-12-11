@@ -9,11 +9,37 @@
   -->
   <UserControl.Resources>
     <Style x:Key="ModuleCardStyle" TargetType="Border">
-      <Setter Property="Padding" Value="{StaticResource CardContentPadding}" />
       <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
       <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+    </Style>
+    <Style x:Key="ModuleCardRowStyle" TargetType="Grid">
+      <Setter Property="Padding" Value="{StaticResource CardContentPadding}" />
+      <Setter Property="ColumnSpacing" Value="16" />
+    </Style>
+    <!-- Icon tile: filled with the accent color while the module runs, quiet while it is off. -->
+    <Style x:Key="ModuleIconTileOnStyle" TargetType="Border">
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+    </Style>
+    <Style x:Key="ModuleIconTileOffStyle" BasedOn="{StaticResource ModuleIconTileOnStyle}" TargetType="Border">
+      <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
+    </Style>
+    <Style x:Key="ModuleIconOnStyle" TargetType="FontIcon">
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+    </Style>
+    <Style x:Key="ModuleIconOffStyle" TargetType="FontIcon">
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Style>
+    <Style x:Key="ModuleSettingsHeaderIconStyle" TargetType="FontIcon">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
     </Style>
     <Style x:Key="ModuleNameStyle" BasedOn="{StaticResource BodyStrongTextBlockStyle}" TargetType="TextBlock">
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -54,7 +80,14 @@
         TextWrapping="Wrap" />
     </StackPanel>
 
-    <StackPanel x:Name="ModuleList" Spacing="{StaticResource ItemSpacing}" />
+    <!-- Cards slide smoothly when a neighbour grows or shrinks (for example when module settings expand). -->
+    <StackPanel x:Name="ModuleList" Spacing="{StaticResource ItemSpacing}">
+      <StackPanel.ChildrenTransitions>
+        <TransitionCollection>
+          <RepositionThemeTransition IsStaggeringEnabled="False" />
+        </TransitionCollection>
+      </StackPanel.ChildrenTransitions>
+    </StackPanel>
 
     <TextBlock
       x:Name="EmptyText"
