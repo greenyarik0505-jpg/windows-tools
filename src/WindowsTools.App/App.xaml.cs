@@ -284,7 +284,8 @@ public partial class App : Application, IDisposable
             var installedExe = await installer.InstallAsync(
                 AppContext.BaseDirectory,
                 "WindowsTools.App.exe",
-                version);
+                version,
+                createDesktopShortcut: true);
 
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {

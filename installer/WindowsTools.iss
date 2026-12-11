@@ -58,7 +58,7 @@ en.DeleteUserDataPrompt=Do you want to delete your WindowsTools settings and log
 uk.DeleteUserDataPrompt=Видалити також ваші налаштування та логи WindowsTools?%n%nНатисніть «Так», щоб стерти все, або «Ні», щоб зберегти налаштування.
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopShortcut}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:CreateDesktopShortcut}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
