@@ -41,9 +41,21 @@ public sealed class SafeKernelHandleTests
         var rawHandle = SafeKernelHandle.DuplicateCurrentProcessHandleForTesting();
         using var owned = SafeKernelHandle.FromOwnedHandle(rawHandle);
 
-        owned.Dispose();
+        // Kept open for the whole test so the freed value cannot be handed back to another
+        // duplicate of this process and make the closed handle look alive.
+        var reference = SafeKernelHandle.DuplicateCurrentProcessHandleForTesting();
+        try
+        {
+            Assert.True(SafeKernelHandle.RefersToSameObjectForTesting(rawHandle, reference));
 
-        Assert.True(owned.IsClosed);
-        Assert.False(SafeKernelHandle.TryCloseRawHandleForTesting(rawHandle));
+            owned.Dispose();
+
+            Assert.True(owned.IsClosed);
+            Assert.False(SafeKernelHandle.RefersToSameObjectForTesting(rawHandle, reference));
+        }
+        finally
+        {
+            SafeKernelHandle.CloseRawHandleForTesting(reference);
+        }
     }
 }
