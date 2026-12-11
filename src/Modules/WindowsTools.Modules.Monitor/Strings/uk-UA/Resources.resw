@@ -96,4 +96,100 @@
   <data name="Thermal_Badge_Temp" xml:space="preserve">
     <value>Температура °C</value>
   </data>
+  <data name="Widget_SectionHeader" xml:space="preserve">
+    <value>Закріплені міні-графіки</value>
+  </data>
+  <data name="Widget_Metric_Memory" xml:space="preserve">
+    <value>ОЗП</value>
+  </data>
+  <data name="Widget_Metric_AppRam" xml:space="preserve">
+    <value>Пам'ять</value>
+  </data>
+  <data name="Widget_Metric_Battery" xml:space="preserve">
+    <value>Батарея</value>
+  </data>
+  <data name="Widget_Metric_Power" xml:space="preserve">
+    <value>Потужність</value>
+  </data>
+  <data name="Widget_PinToIslandToggle" xml:space="preserve">
+    <value>Закріпити показник в Island</value>
+  </data>
+  <data name="Widget_Island_Subtitle" xml:space="preserve">
+    <value>Закріплений віджет монітора</value>
+  </data>
+  <data name="Gpu_Header" xml:space="preserve">
+    <value>Відеокарта (GPU)</value>
+  </data>
+  <data name="Gpu_IntegratedTag" xml:space="preserve">
+    <value>Інтегрована</value>
+  </data>
+  <data name="Gpu_DiscreteTag" xml:space="preserve">
+    <value>Дискретна</value>
+  </data>
+  <data name="Gpu_VramFormat" xml:space="preserve">
+    <value>Пам'ять {0} / {1} · Спільна {2}</value>
+  </data>
+  <data name="Gpu_SharedOnlyVramFormat" xml:space="preserve">
+    <value>Пам'ять {0} · Спільна {1}</value>
+  </data>
+  <data name="Gpu_NoneDetected" xml:space="preserve">
+    <value>Відеоадаптери не виявлені.</value>
+  </data>
+  <data name="Gpu_RefreshTooltip" xml:space="preserve">
+    <value>Оновити дані GPU</value>
+  </data>
+  <data name="Usb_HeaderFormat" xml:space="preserve">
+    <value>USB-пристрої ({0})</value>
+  </data>
+  <data name="Usb_NoneConnected" xml:space="preserve">
+    <value>Зовнішніх USB-пристроїв не підключено.</value>
+  </data>
+  <data name="Usb_ConnectedNotice" xml:space="preserve">
+    <value>USB підключено</value>
+  </data>
+  <data name="Usb_DisconnectedNotice" xml:space="preserve">
+    <value>USB відключено</value>
+  </data>
+  <data name="NetDisk_NetworkLabel" xml:space="preserve">
+    <value>Мережа</value>
+  </data>
+  <data name="NetDisk_AllAdapters" xml:space="preserve">
+    <value>Усі адаптери</value>
+  </data>
+  <data name="NetDisk_SpeedFormat" xml:space="preserve">
+    <value>↓ {0}  ↑ {1}</value>
+  </data>
+  <data name="NetDisk_DisksLabel" xml:space="preserve">
+    <value>Диски</value>
+  </data>
+  <data name="NetDisk_DriveFreeFormat" xml:space="preserve">
+    <value>Вільно {0} з {1}</value>
+  </data>
+  <data name="NetDisk_RemovableSuffix" xml:space="preserve">
+    <value> (Знімний)</value>
+  </data>
+  <data name="NetDisk_RefreshTooltip" xml:space="preserve">
+    <value>Оновити мережу й диски</value>
+  </data>
+  <data name="System_SectionTitle" xml:space="preserve">
+    <value>Процесор і пам'ять</value>
+  </data>
+  <data name="System_CpuLabel" xml:space="preserve">
+    <value>CPU ({0} потоків)</value>
+  </data>
+  <data name="System_MemoryLabel" xml:space="preserve">
+    <value>Пам'ять</value>
+  </data>
+  <data name="System_MemoryFormat" xml:space="preserve">
+    <value>{0} / {1} ({2:0}%)</value>
+  </data>
+  <data name="System_TopProcessesLabel" xml:space="preserve">
+    <value>Найактивніші процеси</value>
+  </data>
+  <data name="System_ProcessFormat" xml:space="preserve">
+    <value>{0:0.#}% · {1}</value>
+  </data>
+  <data name="System_RefreshTooltip" xml:space="preserve">
+    <value>Оновити CPU і пам'ять</value>
+  </data>
 </root>
