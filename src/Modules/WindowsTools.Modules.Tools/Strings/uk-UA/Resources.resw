@@ -42,4 +42,37 @@
   <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
     <value>2 год</value>
   </data>
+  <data name="KillProcess_Title" xml:space="preserve">
+    <value>Завершення процесів</value>
+  </data>
+  <data name="KillProcess_SearchPlaceholder" xml:space="preserve">
+    <value>Пошук за назвою, заголовком або PID...</value>
+  </data>
+  <data name="KillProcess_Refresh" xml:space="preserve">
+    <value>Оновити</value>
+  </data>
+  <data name="KillProcess_Kill" xml:space="preserve">
+    <value>Завершити</value>
+  </data>
+  <data name="KillProcess_KillTree" xml:space="preserve">
+    <value>Дерево</value>
+  </data>
+  <data name="KillProcess_KillTreeConfirm" xml:space="preserve">
+    <value>Завершити дерево процесів для {0} ({1})?</value>
+  </data>
+  <data name="KillProcess_Confirm" xml:space="preserve">
+    <value>Підтвердити</value>
+  </data>
+  <data name="KillProcess_Cancel" xml:space="preserve">
+    <value>Скасувати</value>
+  </data>
+  <data name="KillProcess_Restart" xml:space="preserve">
+    <value>Перезапустити</value>
+  </data>
+  <data name="KillProcess_Protected" xml:space="preserve">
+    <value>Захищено</value>
+  </data>
+  <data name="KillProcess_Empty" xml:space="preserve">
+    <value>Процесів не знайдено</value>
+  </data>
 </root>
