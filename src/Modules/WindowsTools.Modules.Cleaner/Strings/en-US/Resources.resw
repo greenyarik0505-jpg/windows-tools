@@ -46,7 +46,13 @@
     <value>Scanning…</value>
   </data>
   <data name="Cleanup_Found" xml:space="preserve">
-    <value>Found {0} files. Review them before deleting.</value>
+    <value>Found {0} files ({1}). Review them before deleting.</value>
+  </data>
+  <data name="Cleanup_SelectAll" xml:space="preserve">
+    <value>Select all shown</value>
+  </data>
+  <data name="Cleanup_Truncated" xml:space="preserve">
+    <value>Showing the first {0}: delete them and scan again for the rest.</value>
   </data>
   <data name="Cleanup_NothingSelected" xml:space="preserve">
     <value>Select at least one file.</value>

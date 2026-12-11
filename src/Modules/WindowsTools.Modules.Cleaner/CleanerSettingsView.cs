@@ -21,7 +21,10 @@ internal sealed class CleanerSettingsView
 
     private readonly StackPanel _root = new() { Spacing = 12 };
 
+    private const int _maxDisplayedCleanupItems = 500;
+
     private readonly StackPanel _cleanupList = new() { Spacing = 4 };
+    private readonly CheckBox _cleanupSelectAll = new() { IsEnabled = false };
     private readonly TextBlock _cleanupStatus = CreateStatus();
     private IReadOnlyList<CleanupCandidate> _cleanupCandidates = [];
 
@@ -89,7 +92,12 @@ internal sealed class CleanerSettingsView
         var delete = new Button { Content = L("Cleanup_DeleteSelected") };
         delete.Click += OnDeleteCleanup;
 
+        _cleanupSelectAll.Content = L("Cleanup_SelectAll");
+        _cleanupSelectAll.Checked += OnCleanupSelectAllChanged;
+        _cleanupSelectAll.Unchecked += OnCleanupSelectAllChanged;
+
         panel.Children.Add(scan);
+        panel.Children.Add(_cleanupSelectAll);
         panel.Children.Add(_cleanupList);
         panel.Children.Add(delete);
         panel.Children.Add(_cleanupStatus);
@@ -101,10 +109,14 @@ internal sealed class CleanerSettingsView
     private async Task ScanCleanupAsync()
     {
         _cleanupList.Children.Clear();
+        _cleanupSelectAll.IsChecked = false;
+        _cleanupSelectAll.IsEnabled = false;
         _cleanupStatus.Text = L("Cleanup_Scanning");
         _cleanupCandidates = await CleanupScanner.ScanAsync(CleanupScanner.GetDefaultRules());
 
-        foreach (var candidate in _cleanupCandidates)
+        // A temp folder can hold tens of thousands of files; building a checkbox for each one
+        // would freeze the settings window. The rest is handled by deleting this batch and rescanning.
+        foreach (var candidate in _cleanupCandidates.Take(_maxDisplayedCleanupItems))
         {
             _cleanupList.Children.Add(new CheckBox
             {
@@ -113,10 +125,29 @@ internal sealed class CleanerSettingsView
             });
         }
 
-        _cleanupStatus.Text = L("Cleanup_Found").Replace(
-            "{0}",
-            _cleanupCandidates.Count.ToString(CultureInfo.CurrentCulture),
-            StringComparison.Ordinal);
+        _cleanupSelectAll.IsEnabled = _cleanupCandidates.Count > 0;
+        var totalSize = FormatSize(_cleanupCandidates.Sum(static candidate => candidate.SizeBytes));
+        var status = L("Cleanup_Found")
+            .Replace("{0}", _cleanupCandidates.Count.ToString(CultureInfo.CurrentCulture), StringComparison.Ordinal)
+            .Replace("{1}", totalSize, StringComparison.Ordinal);
+        if (_cleanupCandidates.Count > _maxDisplayedCleanupItems)
+        {
+            status += " " + L("Cleanup_Truncated").Replace(
+                "{0}",
+                _maxDisplayedCleanupItems.ToString(CultureInfo.CurrentCulture),
+                StringComparison.Ordinal);
+        }
+
+        _cleanupStatus.Text = status;
+    }
+
+    private void OnCleanupSelectAllChanged(object sender, RoutedEventArgs e)
+    {
+        var isChecked = _cleanupSelectAll.IsChecked == true;
+        foreach (var box in _cleanupList.Children.OfType<CheckBox>())
+        {
+            box.IsChecked = isChecked;
+        }
     }
 
     private async void OnDeleteCleanup(object sender, RoutedEventArgs e)

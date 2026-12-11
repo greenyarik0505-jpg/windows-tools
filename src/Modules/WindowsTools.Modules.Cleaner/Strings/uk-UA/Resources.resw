@@ -46,7 +46,13 @@
     <value>Сканування…</value>
   </data>
   <data name="Cleanup_Found" xml:space="preserve">
-    <value>Знайдено файлів: {0}. Переглянь їх перед видаленням.</value>
+    <value>Знайдено файлів: {0} ({1}). Переглянь їх перед видаленням.</value>
+  </data>
+  <data name="Cleanup_SelectAll" xml:space="preserve">
+    <value>Вибрати всі показані</value>
+  </data>
+  <data name="Cleanup_Truncated" xml:space="preserve">
+    <value>Показано перші {0}: видали їх і скануй ще раз для решти.</value>
   </data>
   <data name="Cleanup_NothingSelected" xml:space="preserve">
     <value>Вибери хоча б один файл.</value>
