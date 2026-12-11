@@ -141,4 +141,16 @@
   <data name="KillProcess_Empty" xml:space="preserve">
     <value>Процесів не знайдено</value>
   </data>
+  <data name="PortManager_Title" xml:space="preserve">
+    <value>Менеджер портів</value>
+  </data>
+  <data name="PortManager_SearchPlaceholder" xml:space="preserve">
+    <value>Фільтр за портом, протоколом або процесом...</value>
+  </data>
+  <data name="PortManager_Refresh" xml:space="preserve">
+    <value>Оновити</value>
+  </data>
+  <data name="PortManager_Empty" xml:space="preserve">
+    <value>Активних портів не знайдено</value>
+  </data>
 </root>
