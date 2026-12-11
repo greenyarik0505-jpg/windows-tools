@@ -48,6 +48,11 @@
       <Platform Solution="*|ARM64" Project="ARM64" />
       <Platform Solution="*|x64" Project="x64" />
     </Project>
+    <Project Path="src/Modules/WindowsTools.Modules.Clipboard/WindowsTools.Modules.Clipboard.csproj">
+      <Platform Solution="*|Any CPU" Project="x64" />
+      <Platform Solution="*|ARM64" Project="ARM64" />
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/WindowsTools.Core.Tests/WindowsTools.Core.Tests.csproj" />
@@ -82,6 +87,11 @@
       <Platform Solution="*|x64" Project="x64" />
     </Project>
     <Project Path="tests/WindowsTools.Switcher.Tests/WindowsTools.Switcher.Tests.csproj">
+      <Platform Solution="*|Any CPU" Project="x64" />
+      <Platform Solution="*|ARM64" Project="ARM64" />
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
+    <Project Path="tests/WindowsTools.Clipboard.Tests/WindowsTools.Clipboard.Tests.csproj">
       <Platform Solution="*|Any CPU" Project="x64" />
       <Platform Solution="*|ARM64" Project="ARM64" />
       <Platform Solution="*|x64" Project="x64" />
