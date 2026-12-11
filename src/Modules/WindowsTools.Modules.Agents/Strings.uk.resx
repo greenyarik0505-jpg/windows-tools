@@ -24,4 +24,34 @@
   <data name="Metric_Tokens" xml:space="preserve">
     <value>{0} токенів</value>
   </data>
+  <data name="Hooks_StatusOff" xml:space="preserve">
+    <value>Миттєвий статус вимкнено. «Чекає на тебе» визначається з журналів Claude Code, а це може тривати довше.</value>
+  </data>
+  <data name="Hooks_StatusOn" xml:space="preserve">
+    <value>Миттєвий статус увімкнено: Claude Code одразу повідомляє WindowsTools, коли чекає на тебе або завершує хід.</value>
+  </data>
+  <data name="Hooks_SetUp" xml:space="preserve">
+    <value>Увімкнути миттєвий статус…</value>
+  </data>
+  <data name="Hooks_Explain" xml:space="preserve">
+    <value>WindowsTools додасть ці хуки в налаштування Claude Code. Решта файлу не зміниться, а поруч збережеться резервна копія. Хуки передають лише id сесії, назву події та інструмента, ніколи не твої запити чи код.</value>
+  </data>
+  <data name="Hooks_File" xml:space="preserve">
+    <value>Файл: {0}</value>
+  </data>
+  <data name="Hooks_Install" xml:space="preserve">
+    <value>Додати хуки</value>
+  </data>
+  <data name="Hooks_Cancel" xml:space="preserve">
+    <value>Скасувати</value>
+  </data>
+  <data name="Hooks_Remove" xml:space="preserve">
+    <value>Прибрати хуки</value>
+  </data>
+  <data name="Hooks_Error" xml:space="preserve">
+    <value>Не вдалося змінити налаштування Claude Code: {0}</value>
+  </data>
+  <data name="Hooks_InvalidSettings" xml:space="preserve">
+    <value>Файл settings.json від Claude Code — некоректний JSON, тому його не чіпали.</value>
+  </data>
 </root>
