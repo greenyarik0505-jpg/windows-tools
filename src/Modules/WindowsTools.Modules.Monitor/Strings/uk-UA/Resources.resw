@@ -102,6 +102,12 @@
   <data name="Thermal_HelperMissing" xml:space="preserve">
     <value>Файл helper-а датчиків відсутній у теці програми.</value>
   </data>
+  <data name="Thermal_HelperDenied" xml:space="preserve">
+    <value>Запит прав адміністратора скасовано або не вдалося запустити helper.</value>
+  </data>
+  <data name="Thermal_NoSensors" xml:space="preserve">
+    <value>Helper працює, але ця плата не віддає датчики ACPI чи температури дисків.</value>
+  </data>
   <data name="Thermal_TrayBadgeHeader" xml:space="preserve">
     <value>Число на іконці трею</value>
   </data>
