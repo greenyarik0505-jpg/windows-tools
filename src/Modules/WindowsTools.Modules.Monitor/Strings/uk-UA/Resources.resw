@@ -72,6 +72,30 @@
   <data name="Power_HealthWearFormat" xml:space="preserve">
     <value>{0:0.#}% (знос {1:0.#}%)</value>
   </data>
+  <data name="Thermal_Header" xml:space="preserve">
+    <value>Температури й цифра в треї</value>
+  </data>
+  <data name="Thermal_Unavailable" xml:space="preserve">
+    <value>Апаратні датчики потребують elevated helper (опційно).</value>
+  </data>
+  <data name="Thermal_LaunchHelper" xml:space="preserve">
+    <value>Запустити elevated helper</value>
+  </data>
+  <data name="Thermal_HelperMissing" xml:space="preserve">
+    <value>Файл helper-а датчиків відсутній у теці програми.</value>
+  </data>
+  <data name="Thermal_TrayBadgeHeader" xml:space="preserve">
+    <value>Число на іконці трею</value>
+  </data>
+  <data name="Thermal_Badge_Off" xml:space="preserve">
+    <value>Вимкнено</value>
+  </data>
+  <data name="Thermal_Badge_Battery" xml:space="preserve">
+    <value>Заряд батареї %</value>
+  </data>
+  <data name="Thermal_Badge_Temp" xml:space="preserve">
+    <value>Температура °C</value>
+  </data>
   <data name="Widget_SectionHeader" xml:space="preserve">
     <value>Закріплені міні-графіки</value>
   </data>
