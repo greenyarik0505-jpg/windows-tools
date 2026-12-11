@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using WindowsTools.App.Services;
+using WindowsTools.Core.Hotkeys;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Startup;
 
@@ -14,6 +15,7 @@ public sealed partial class GeneralSettingsView : UserControl
     private ILocalizationService? _localizationService;
     private ThemeService? _themeService;
     private IAutostartService? _autostartService;
+    private IHotkeyService? _hotkeyService;
     private bool _autostartFailed;
     private bool _isSyncing;
 
@@ -31,14 +33,21 @@ public sealed partial class GeneralSettingsView : UserControl
     /// <param name="localizationService">Localization service managing UI language.</param>
     /// <param name="themeService">Theme service managing light/dark/system appearance.</param>
     /// <param name="autostartService">Service that turns start-with-Windows on and off.</param>
-    public void Initialize(ILocalizationService localizationService, ThemeService themeService, IAutostartService autostartService)
+    /// <param name="hotkeyService">Service used by the shortcut test field.</param>
+    public void Initialize(
+        ILocalizationService localizationService,
+        ThemeService themeService,
+        IAutostartService autostartService,
+        IHotkeyService hotkeyService)
     {
         ArgumentNullException.ThrowIfNull(localizationService);
         ArgumentNullException.ThrowIfNull(themeService);
         ArgumentNullException.ThrowIfNull(autostartService);
+        ArgumentNullException.ThrowIfNull(hotkeyService);
         _localizationService = localizationService;
         _themeService = themeService;
         _autostartService = autostartService;
+        _hotkeyService = hotkeyService;
         ApplyLocalizedStrings();
         Refresh();
     }
@@ -60,6 +69,9 @@ public sealed partial class GeneralSettingsView : UserControl
         AutostartLabel.Text = AppStrings.Get("Settings_Autostart_Label", "Start with Windows");
         AutostartToggle.OnContent = AppStrings.Get("Settings_Toggle_On", "On");
         AutostartToggle.OffContent = AppStrings.Get("Settings_Toggle_Off", "Off");
+        HotkeyLabel.Text = AppStrings.Get("Settings_Hotkey_Label", "Test shortcut");
+        HotkeyInput.ApplyLocalizedStrings();
+        UpdateHotkeyStatus(HotkeyInput.Gesture);
     }
 
     /// <summary>
@@ -163,6 +175,34 @@ public sealed partial class GeneralSettingsView : UserControl
         {
             await _themeService.SetThemeAsync(selected);
         }
+    }
+
+    private void OnHotkeyGestureChanged(object? sender, HotkeyGesture gesture) => UpdateHotkeyStatus(gesture);
+
+    private void UpdateHotkeyStatus(HotkeyGesture? gesture)
+    {
+        if (gesture is null || gesture.IsEmpty)
+        {
+            HotkeyStatus.Text = AppStrings.Get("Settings_Hotkey_Hint", "Press a combination to check if it is free.");
+            return;
+        }
+
+        if (gesture.Modifiers == HotkeyModifiers.None || _hotkeyService is null)
+        {
+            HotkeyStatus.Text = AppStrings.Get("Settings_Hotkey_Invalid", "Press a modifier (Ctrl, Alt, Shift or Win) plus a key.");
+            return;
+        }
+
+        var result = _hotkeyService.CheckConflict("settings", "shortcut-test", gesture);
+        HotkeyStatus.Text = result.ConflictKind switch
+        {
+            HotkeyConflictKind.None => AppStrings.Get("Settings_Hotkey_Available", "This combination is available."),
+            HotkeyConflictKind.ModuleConflict => AppStrings
+                .Get("Settings_Hotkey_ModuleConflict", "Already used by module \"{0}\".")
+                .Replace("{0}", result.ConflictingModuleId ?? string.Empty, StringComparison.Ordinal),
+            HotkeyConflictKind.SystemConflict => AppStrings.Get("Settings_Hotkey_SystemConflict", "Already used by Windows or another app."),
+            _ => AppStrings.Get("Settings_Hotkey_Invalid", "Press a modifier (Ctrl, Alt, Shift or Win) plus a key."),
+        };
     }
 
     private void OnAutostartToggled(object sender, RoutedEventArgs e)

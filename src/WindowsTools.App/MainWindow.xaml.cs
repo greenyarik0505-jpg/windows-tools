@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Windows.Graphics;
 using WindowsTools.App.Services;
 using WindowsTools.App.Styles;
+using WindowsTools.Core.Hotkeys;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Startup;
@@ -32,6 +33,7 @@ public sealed partial class MainWindow : Window
     /// <param name="themeService">Theme service managing light/dark/system appearance.</param>
     /// <param name="autostartService">Service that turns start-with-Windows on and off.</param>
     /// <param name="moduleManager">Manager that starts and stops modules.</param>
+    /// <param name="hotkeyService">Service used by the shortcut test field.</param>
     /// <param name="updateCoordinator">Coordinator handling app update checks and installation.</param>
     /// <param name="logger">Logger for settings window failures.</param>
     public MainWindow(
@@ -39,6 +41,7 @@ public sealed partial class MainWindow : Window
         ThemeService themeService,
         IAutostartService autostartService,
         IModuleManager moduleManager,
+        IHotkeyService hotkeyService,
         AppUpdateCoordinator updateCoordinator,
         ILogger<MainWindow> logger)
     {
@@ -46,6 +49,7 @@ public sealed partial class MainWindow : Window
         ArgumentNullException.ThrowIfNull(themeService);
         ArgumentNullException.ThrowIfNull(autostartService);
         ArgumentNullException.ThrowIfNull(moduleManager);
+        ArgumentNullException.ThrowIfNull(hotkeyService);
         ArgumentNullException.ThrowIfNull(updateCoordinator);
         ArgumentNullException.ThrowIfNull(logger);
         _localizationService = localizationService;
@@ -63,7 +67,7 @@ public sealed partial class MainWindow : Window
         themeService.RegisterWindow(this, useAcrylicBackdrop: false);
         ResizeForCurrentDpi();
 
-        GeneralView.Initialize(localizationService, themeService, autostartService);
+        GeneralView.Initialize(localizationService, themeService, autostartService, hotkeyService);
         ModulesView.Initialize(moduleManager, logger);
         AboutView.Initialize(logger, updateCoordinator);
         ApplyLocalizedStrings();

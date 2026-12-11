@@ -165,4 +165,22 @@
   <data name="HotkeyBox_Clear" xml:space="preserve">
     <value>Clear</value>
   </data>
+  <data name="Settings_Hotkey_Label" xml:space="preserve">
+    <value>Test shortcut</value>
+  </data>
+  <data name="Settings_Hotkey_Hint" xml:space="preserve">
+    <value>Press a combination to check if it is free.</value>
+  </data>
+  <data name="Settings_Hotkey_Available" xml:space="preserve">
+    <value>This combination is available.</value>
+  </data>
+  <data name="Settings_Hotkey_ModuleConflict" xml:space="preserve">
+    <value>Already used by module "{0}".</value>
+  </data>
+  <data name="Settings_Hotkey_SystemConflict" xml:space="preserve">
+    <value>Already used by Windows or another app.</value>
+  </data>
+  <data name="Settings_Hotkey_Invalid" xml:space="preserve">
+    <value>Press a modifier (Ctrl, Alt, Shift or Win) plus a key.</value>
+  </data>
 </root>
