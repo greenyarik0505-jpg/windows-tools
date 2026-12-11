@@ -42,4 +42,10 @@
   <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
     <value>2 год</value>
   </data>
+  <data name="QuickPanel_Title" xml:space="preserve">
+    <value>Швидка панель</value>
+  </data>
+  <data name="QuickPanel_Empty" xml:space="preserve">
+    <value>Швидких перемикачів немає</value>
+  </data>
 </root>
