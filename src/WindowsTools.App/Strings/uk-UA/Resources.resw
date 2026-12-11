@@ -159,6 +159,30 @@
   <data name="Settings_Updates_Status_Error" xml:space="preserve">
     <value>Не вдалося перевірити або підтвердити оновлення.</value>
   </data>
+  <data name="Install_Action_Install" xml:space="preserve">
+    <value>Встановити у профіль</value>
+  </data>
+  <data name="Install_Action_Uninstall" xml:space="preserve">
+    <value>Видалити...</value>
+  </data>
+  <data name="Install_Status_Installed" xml:space="preserve">
+    <value>Встановлено у ваш профіль користувача та додано до «Програми та компоненти».</value>
+  </data>
+  <data name="Install_UninstallDialog_Title" xml:space="preserve">
+    <value>Видалити WindowsTools</value>
+  </data>
+  <data name="Install_UninstallDialog_Body" xml:space="preserve">
+    <value>Видалити WindowsTools із вашого профілю та списку програм? Оберіть, що зробити з налаштуваннями:</value>
+  </data>
+  <data name="Install_UninstallDialog_Keep" xml:space="preserve">
+    <value>Зберегти налаштування</value>
+  </data>
+  <data name="Install_UninstallDialog_Erase" xml:space="preserve">
+    <value>Стерти налаштування</value>
+  </data>
+  <data name="Install_UninstallDialog_Cancel" xml:space="preserve">
+    <value>Скасувати</value>
+  </data>
   <data name="Module_tools_Name" xml:space="preserve">
     <value>Інструменти</value>
   </data>

@@ -7,6 +7,7 @@ using WindowsTools.Core;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Hooks;
 using WindowsTools.Core.Hotkeys;
+using WindowsTools.Core.Installing;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
@@ -54,6 +55,8 @@ public partial class App : Application, IDisposable
         collection.AddSingleton<IHotkeyBackend, GlobalHotkeyBackend>();
         collection.AddWindowsToolsCore(modules);
         collection.AddSingleton<ThemeService>();
+        collection.AddSingleton<IInstallRegistrationStore, WindowsInstallStore>();
+        collection.AddSingleton<AppInstallerService>();
         collection.AddSingleton<IAutostartStore, RegistryAutostartStore>();
         collection.AddSingleton<IAutostartService>(sp =>
             new AutostartService(
@@ -126,6 +129,17 @@ public partial class App : Application, IDisposable
     /// <inheritdoc />
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+        var localizationService = _services.GetRequiredService<ILocalizationService>();
+        AppStrings.Configure(localizationService);
+
+        var cli = InstallCliParser.Parse(Environment.GetCommandLineArgs());
+        if (cli.Mode != InstallCliMode.None)
+        {
+            await localizationService.InitializeAsync();
+            await HandleInstallerCliAsync(cli);
+            return;
+        }
+
         _singleInstanceGuard = SingleInstanceGuard.Acquire();
         if (!_singleInstanceGuard.IsPrimaryInstance)
         {
@@ -145,8 +159,6 @@ public partial class App : Application, IDisposable
         var logger = _services.GetRequiredService<ILogger<App>>();
         LogAppLaunching(logger);
 
-        var localizationService = _services.GetRequiredService<ILocalizationService>();
-        AppStrings.Configure(localizationService);
         await localizationService.InitializeAsync();
 
         var themeService = _services.GetRequiredService<ThemeService>();
@@ -243,7 +255,9 @@ public partial class App : Application, IDisposable
                 _services.GetRequiredService<IAutostartService>(),
                 _services.GetRequiredService<IModuleManager>(),
                 _services.GetRequiredService<AppUpdateCoordinator>(),
-                _services.GetRequiredService<ILogger<MainWindow>>());
+                _services.GetRequiredService<ILogger<MainWindow>>(),
+                _services.GetRequiredService<AppInstallerService>(),
+                async () => await ShutdownApplicationAsync());
             _settingsWindow.Closed += OnSettingsWindowClosed;
         }
 
@@ -258,6 +272,47 @@ public partial class App : Application, IDisposable
         {
             _settingsWindow.Closed -= OnSettingsWindowClosed;
             _settingsWindow = null;
+        }
+    }
+
+    private async Task HandleInstallerCliAsync(InstallCliOptions cli)
+    {
+        var installer = _services.GetRequiredService<AppInstallerService>();
+        if (cli.Mode == InstallCliMode.Install)
+        {
+            var version = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
+            var installedExe = await installer.InstallAsync(
+                AppContext.BaseDirectory,
+                "WindowsTools.App.exe",
+                version);
+
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = installedExe,
+                UseShellExecute = true
+            });
+            await _services.DisposeAsync();
+            Exit();
+            return;
+        }
+
+        if (cli.Mode == InstallCliMode.Uninstall)
+        {
+            if (cli.KeepSettings is bool keep)
+            {
+                await installer.UninstallAsync(keepSettings: keep, runningBaseDirectory: AppContext.BaseDirectory);
+                await _services.DisposeAsync();
+                Exit();
+                return;
+            }
+
+            var hostWindow = new Window { Title = AppStrings.Get("Install_UninstallDialog_Title", "Uninstall WindowsTools") };
+            hostWindow.Content = new Microsoft.UI.Xaml.Controls.Grid();
+            hostWindow.Activate();
+            _ = await InstallerDialogHelper.RunUninstallFlowAsync(hostWindow.Content.XamlRoot, installer);
+            hostWindow.Close();
+            await _services.DisposeAsync();
+            Exit();
         }
     }
 
