@@ -109,6 +109,24 @@ stdin JSON з полями `session_id`, `model.id`, `cost.total_cost_usd`, `con
 
 ## Codex
 
+### Що використовує провайдер (#20, перевірено 2026-12-09, Codex CLI 0.153 і вихідний код 0.175)
+
+- **Живі сесії** — `%CODEX_HOME%\thread-writer-locks\<thread id>.lock` (за замовчуванням
+  `%USERPROFILE%\.codex`). Процес Codex тримає на файлі ОС-блокування, поки тред відкритий;
+  після закриття файл може лишитися, але без блокування. Перевіряємо **читанням** одного байта
+  (`ERROR_LOCK_VIOLATION` = тримають), самі блокування не беремо — інакше Codex не зміг би відкрити тред.
+  `.coordination.lock` — службовий, пропускаємо.
+- **Метадані** — `sessions\YYYY\MM\DD\rollout-<час>-<thread id>.jsonl`. Неактивні журнали Codex
+  стискає в `.jsonl.zst` і розпаковує назад перед дописуванням, тож живий тред має звичайний `.jsonl`.
+  Записи `{timestamp, type, payload}`: `session_meta` (`cwd`, `parent_thread_id` — субагент),
+  `turn_context` (`cwd`, `model`), `event_msg` з `task_started`/`task_complete`/`turn_aborted`
+  (стан) і `token_count` (`info.total_token_usage` — накопичувально), `response_item` з
+  `function_call`/`custom_tool_call` (`name` — поточна дія). Тексти (`content`, `arguments`,
+  `input`, `output`) не читаємо.
+- **«Чекає на тебе» з журналу не видно**: запити дозволу (`exec_approval_request` тощо) Codex у
+  журнал не пише. Для цього потрібні хуки Codex — окрема задача.
+- Старі версії без `thread-writer-locks`: живими вважаємо `.jsonl`, змінені за останні 10 хвилин.
+
 На цій машині Codex зберігає дані в SQLite, а тека `~/.codex/sessions` порожня — старі
 журнали `rollout-*.jsonl` мігровано. Номери у файлах (`state_5`, `thread_history_1`) —
 версії схеми, тож **шлях до файлу теж може змінитися**.
