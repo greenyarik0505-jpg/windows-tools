@@ -9,6 +9,7 @@ using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Tools.CleaningMode;
 using WindowsTools.Modules.Tools.KeepAwake;
+using WindowsTools.Modules.Tools.Scratchpad;
 
 namespace WindowsTools.Modules.Tools;
 
@@ -50,6 +51,7 @@ public sealed class ToolsModule : IModule
         services.TryAddSingleton<IPowerExecutionInterop, PowerExecutionInterop>();
         services.TryAddSingleton<KeepAwakeController>();
         services.TryAddSingleton<CleaningModeController>();
+        services.TryAddSingleton<ScratchpadController>();
     }
 
     /// <inheritdoc />
@@ -76,8 +78,11 @@ public sealed class ToolsModule : IModule
         }
 
         var cleaningMode = _services.GetRequiredService<CleaningModeController>();
+        var scratchpad = _services.GetRequiredService<ScratchpadController>();
+        await scratchpad.LoadAsync(ct).ConfigureAwait(false);
+
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterSections(trayHost, controller, cleaningMode, settingsStore, localization, settings);
+        RegisterSections(trayHost, controller, cleaningMode, scratchpad, settingsStore, localization, settings);
 
         _cleaningModeStateHandler = (_, active) => SetCleaningOverlay(active, localization);
         cleaningMode.StateChanged += _cleaningModeStateHandler;
@@ -87,7 +92,7 @@ public sealed class ToolsModule : IModule
         }
 
         _languageChangedHandler = (_, _) =>
-            RegisterSections(trayHost, controller, cleaningMode, settingsStore, localization, settings);
+            RegisterSections(trayHost, controller, cleaningMode, scratchpad, settingsStore, localization, settings);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -133,6 +138,7 @@ public sealed class ToolsModule : IModule
         ITrayHost trayHost,
         KeepAwakeController controller,
         CleaningModeController cleaningMode,
+        ScratchpadController scratchpad,
         ISettingsStore settingsStore,
         ILocalizationService localization,
         KeepAwakeSettings settings)
@@ -145,7 +151,7 @@ public sealed class ToolsModule : IModule
                 $"{ModuleId}.keep-awake",
                 localization.GetString(ModuleId, "KeepAwake_Title"),
                 Order: 10,
-                () => BuildFlyoutContent(controller, settingsStore, localization, settings)));
+                () => BuildFlyoutContent(controller, scratchpad, settingsStore, localization, settings)));
             _cleaningModeSectionRegistration = trayHost.RegisterSection(new TraySectionDescriptor(
                 $"{ModuleId}.cleaning-mode",
                 localization.GetString(ModuleId, "CleaningMode_Title"),
@@ -192,6 +198,7 @@ public sealed class ToolsModule : IModule
 
     private static StackPanel BuildFlyoutContent(
         KeepAwakeController controller,
+        ScratchpadController scratchpad,
         ISettingsStore settingsStore,
         ILocalizationService localization,
         KeepAwakeSettings settings)
@@ -247,6 +254,8 @@ public sealed class ToolsModule : IModule
         panel.Children.Add(toggle);
         panel.Children.Add(keepScreenCheck);
         panel.Children.Add(durationCombo);
+        panel.Children.Add(new MenuFlyoutSeparator());
+        panel.Children.Add(ScratchpadFlyoutBuilder.Build(scratchpad, localization));
         return panel;
     }
 }
