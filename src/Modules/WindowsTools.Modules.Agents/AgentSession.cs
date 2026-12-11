@@ -75,7 +75,14 @@ public sealed record AgentSession(
     string? Model,
     TokenUsage Tokens,
     DateTimeOffset StartedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt)
+{
+    /// <summary>
+    /// Gets what the session's tokens would cost at pay-as-you-go API prices, in US dollars, or <c>null</c> when a
+    /// model of the session has no known price. An estimate, not a bill: subscriptions are priced differently.
+    /// </summary>
+    public decimal? EstimatedCostUsd { get; init; }
+}
 
 /// <summary>
 /// Reads live sessions of one agent from local data. Implementations must be read-only and tolerate format drift.

@@ -24,6 +24,14 @@
   <data name="Metric_Tokens" xml:space="preserve">
     <value>{0} токенів</value>
   </data>
+  <data name="Metric_Cost" xml:space="preserve">
+    <value>≈ {0} $ за цінами API</value>
+    <comment>Estimated cost of the session's tokens at pay-as-you-go API prices, in US dollars. {0} is the number.</comment>
+  </data>
+  <data name="Metric_CostUnknown" xml:space="preserve">
+    <value>ціна невідома</value>
+    <comment>Shown instead of a cost when the session's model is not in the price table.</comment>
+  </data>
   <data name="Hooks_StatusOff" xml:space="preserve">
     <value>Миттєвий статус вимкнено. «Чекає на тебе» визначається з журналів Claude Code, а це може тривати довше.</value>
   </data>
