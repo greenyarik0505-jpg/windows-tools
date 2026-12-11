@@ -43,4 +43,23 @@ public interface ITrayHost
     /// Requests opening or focusing the application settings window.
     /// </summary>
     void RequestSettings();
+
+    /// <summary>
+    /// Occurs when the optional numeric badge rendered on the tray icon changes.
+    /// </summary>
+    event EventHandler? BadgeChanged
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>
+    /// Gets the current compact badge text rendered over the tray icon, or <c>null</c> when clear.
+    /// </summary>
+    string? BadgeText => null;
+
+    /// <summary>
+    /// Sets or clears a compact status/numeric badge on the tray icon for <paramref name="moduleId"/>.
+    /// </summary>
+    void SetBadgeText(string moduleId, string? badgeText) { }
 }
