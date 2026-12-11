@@ -24,4 +24,14 @@ public sealed class InputSettings
     /// Gets or sets a value indicating whether Alt+F4, Ctrl+W and Ctrl+Q need a second press.
     /// </summary>
     public bool CloseProtection { get; set; }
+
+    /// <summary>
+    /// Gets or sets the chord sent by the back thumb button, or an empty string for its native action.
+    /// </summary>
+    public string MouseBack { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the chord sent by the forward thumb button, or an empty string for its native action.
+    /// </summary>
+    public string MouseForward { get; set; } = string.Empty;
 }

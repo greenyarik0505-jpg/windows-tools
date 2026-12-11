@@ -21,4 +21,13 @@
   <data name="Input_CloseProtection" xml:space="preserve">
     <value>Require a second press for Alt+F4, Ctrl+W or Ctrl+Q</value>
   </data>
+  <data name="Input_MouseBack" xml:space="preserve">
+    <value>Back button chord (empty = Back)</value>
+  </data>
+  <data name="Input_MouseForward" xml:space="preserve">
+    <value>Forward button chord (empty = Forward)</value>
+  </data>
+  <data name="Input_MouseHint" xml:space="preserve">
+    <value>Example: Ctrl+Alt+Left. Invalid text is ignored and the button keeps its native action.</value>
+  </data>
 </root>

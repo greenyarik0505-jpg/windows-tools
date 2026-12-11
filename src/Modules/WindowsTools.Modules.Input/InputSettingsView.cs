@@ -16,6 +16,8 @@ internal sealed class InputSettingsView
     private readonly CheckBox _focusFollowsMouse;
     private readonly CheckBox _disablePointerAcceleration;
     private readonly CheckBox _closeProtection;
+    private readonly TextBox _mouseBack = new();
+    private readonly TextBox _mouseForward = new();
 
     public InputSettingsView(
         InputSettings settings,
@@ -40,6 +42,10 @@ internal sealed class InputSettingsView
             Content = L("Input_CloseProtection"),
             IsChecked = settings.CloseProtection
         };
+        _mouseBack.Header = L("Input_MouseBack");
+        _mouseBack.Text = settings.MouseBack;
+        _mouseForward.Header = L("Input_MouseForward");
+        _mouseForward.Text = settings.MouseForward;
     }
 
     public UIElement Create()
@@ -50,11 +56,21 @@ internal sealed class InputSettingsView
         _disablePointerAcceleration.Unchecked += OnChanged;
         _closeProtection.Checked += OnChanged;
         _closeProtection.Unchecked += OnChanged;
+        _mouseBack.LostFocus += OnMouseMappingChanged;
+        _mouseForward.LostFocus += OnMouseMappingChanged;
 
         var panel = new StackPanel { Spacing = 8 };
         panel.Children.Add(_focusFollowsMouse);
         panel.Children.Add(_disablePointerAcceleration);
         panel.Children.Add(_closeProtection);
+        panel.Children.Add(_mouseBack);
+        panel.Children.Add(_mouseForward);
+        panel.Children.Add(new TextBlock
+        {
+            Text = L("Input_MouseHint"),
+            TextWrapping = TextWrapping.Wrap,
+            Opacity = 0.75
+        });
         return panel;
     }
 
@@ -65,6 +81,13 @@ internal sealed class InputSettingsView
         _settings.FocusFollowsMouse = _focusFollowsMouse.IsChecked == true;
         _settings.DisablePointerAcceleration = _disablePointerAcceleration.IsChecked == true;
         _settings.CloseProtection = _closeProtection.IsChecked == true;
+        await _apply(_settings);
+    }
+
+    private async void OnMouseMappingChanged(object sender, RoutedEventArgs e)
+    {
+        _settings.MouseBack = _mouseBack.Text;
+        _settings.MouseForward = _mouseForward.Text;
         await _apply(_settings);
     }
 }

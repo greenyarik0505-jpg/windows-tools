@@ -1,8 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using WindowsTools.Core.Hooks;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
+using WindowsTools.Interop;
 
 namespace WindowsTools.Modules.Input;
 
@@ -18,8 +20,11 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
 
     private const string _settingsSection = "input";
 
+    private readonly HashSet<int> _swallowedButtons = [];
+
     private IServiceProvider? _services;
     private InputSettings? _settings;
+    private IDisposable? _mouseInterception;
 
     /// <inheritdoc />
     public string Id => ModuleId;
@@ -74,6 +79,9 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
         _services?.GetService<PointerAccelerationService>()?.Restore();
         _services?.GetService<FocusFollowsMouseService>()?.Stop();
         _services?.GetService<CloseProtectionService>()?.Stop();
+        _mouseInterception?.Dispose();
+        _mouseInterception = null;
+        _swallowedButtons.Clear();
         return Task.CompletedTask;
     }
 
@@ -127,6 +135,59 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
         {
             closeProtection.Stop();
         }
+
+        ApplyMouseButtons(settings);
+    }
+
+    private void ApplyMouseButtons(InputSettings settings)
+    {
+        if (_services is null)
+        {
+            return;
+        }
+
+        var hasMapping =
+            MouseButtonMapping.Resolve(MouseButtonMapping.BackButton, settings.MouseBack, settings.MouseForward) is not null ||
+            MouseButtonMapping.Resolve(MouseButtonMapping.ForwardButton, settings.MouseBack, settings.MouseForward) is not null;
+
+        if (hasMapping)
+        {
+            _mouseInterception ??= _services.GetRequiredService<IHookService>().SubscribeMouseInterception(OnMouseButton);
+        }
+        else
+        {
+            _mouseInterception?.Dispose();
+            _mouseInterception = null;
+            _swallowedButtons.Clear();
+        }
+    }
+
+    private bool OnMouseButton(MouseHookEvent args)
+    {
+        const int wmXButtonDown = 0x020B;
+        const int wmXButtonUp = 0x020C;
+        if (args.IsInjected || args.Message is not (wmXButtonDown or wmXButtonUp))
+        {
+            return false;
+        }
+
+        var button = (int)((uint)args.MouseData >> 16);
+        if (args.Message == wmXButtonDown)
+        {
+            var gesture = _settings is { } settings
+                ? MouseButtonMapping.Resolve(button, settings.MouseBack, settings.MouseForward)
+                : null;
+            if (gesture is null)
+            {
+                return false;
+            }
+
+            InputInjectionInterop.SendKeyChord(MouseButtonMapping.ToVirtualKeys(gesture));
+            _swallowedButtons.Add(button);
+            return true;
+        }
+
+        return _swallowedButtons.Remove(button);
     }
 
     private async Task ApplyAndSaveAsync(InputSettings settings)

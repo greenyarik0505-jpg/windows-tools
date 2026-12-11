@@ -1,3 +1,5 @@
+using WindowsTools.Core.Hotkeys;
+
 namespace WindowsTools.Modules.Input;
 
 /// <summary>
@@ -70,4 +72,64 @@ public sealed class MouseButtonMapper
     /// <summary>Returns the action bound to the button, or <see langword="null"/>.</summary>
     public string? ResolveAction(int xButton) =>
         _bindings.TryGetValue(xButton, out var action) ? action : null;
+}
+
+/// <summary>
+/// Turns the user's per-button text into a key chord and back into virtual keys (#80).
+/// </summary>
+public static class MouseButtonMapping
+{
+    /// <summary>XBUTTON1, usually the "back" thumb button.</summary>
+    public const int BackButton = 1;
+
+    /// <summary>XBUTTON2, usually the "forward" thumb button.</summary>
+    public const int ForwardButton = 2;
+
+    /// <summary>
+    /// Returns the chord configured for <paramref name="xButton"/>, or <see langword="null"/> when
+    /// the text is empty or invalid (the button then keeps its native behaviour).
+    /// </summary>
+    public static HotkeyGesture? Resolve(int xButton, string? backMapping, string? forwardMapping)
+    {
+        var text = xButton switch
+        {
+            BackButton => backMapping,
+            ForwardButton => forwardMapping,
+            _ => null,
+        };
+
+        return HotkeyGesture.TryParse(text, out var gesture) ? gesture : null;
+    }
+
+    /// <summary>
+    /// Expands a gesture into the virtual keys to press: modifiers first, the main key last.
+    /// </summary>
+    public static int[] ToVirtualKeys(HotkeyGesture gesture)
+    {
+        ArgumentNullException.ThrowIfNull(gesture);
+
+        var keys = new List<int>(5);
+        if (gesture.Modifiers.HasFlag(HotkeyModifiers.Control))
+        {
+            keys.Add(0x11);
+        }
+
+        if (gesture.Modifiers.HasFlag(HotkeyModifiers.Alt))
+        {
+            keys.Add(0x12);
+        }
+
+        if (gesture.Modifiers.HasFlag(HotkeyModifiers.Shift))
+        {
+            keys.Add(0x10);
+        }
+
+        if (gesture.Modifiers.HasFlag(HotkeyModifiers.Win))
+        {
+            keys.Add(0x5B);
+        }
+
+        keys.Add(gesture.VirtualKey);
+        return [.. keys];
+    }
 }

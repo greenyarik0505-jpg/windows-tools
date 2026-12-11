@@ -21,4 +21,13 @@
   <data name="Input_CloseProtection" xml:space="preserve">
     <value>Вимагати друге натискання для Alt+F4, Ctrl+W або Ctrl+Q</value>
   </data>
+  <data name="Input_MouseBack" xml:space="preserve">
+    <value>Комбінація для кнопки «назад» (порожньо = назад)</value>
+  </data>
+  <data name="Input_MouseForward" xml:space="preserve">
+    <value>Комбінація для кнопки «вперед» (порожньо = вперед)</value>
+  </data>
+  <data name="Input_MouseHint" xml:space="preserve">
+    <value>Наприклад: Ctrl+Alt+Left. Некоректний текст ігнорується, кнопка працює як звичайно.</value>
+  </data>
 </root>

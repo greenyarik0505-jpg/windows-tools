@@ -67,6 +67,12 @@ public sealed class CloseProtectionService : IDisposable
 
     private bool OnKey(KeyboardHookEvent args)
     {
+        // Synthetic keys (for example from a remapped mouse button) must not be swallowed.
+        if (args.IsInjected)
+        {
+            return false;
+        }
+
         if (IsModifier(args.VirtualKey))
         {
             if (args.IsKeyDown)

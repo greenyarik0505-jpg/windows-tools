@@ -60,4 +60,19 @@ public sealed class MouseFeaturesTests
         mapper.SetBinding(1, "SwitchDesktopLeft");
         Assert.Equal("SwitchDesktopLeft", mapper.ResolveAction(1));
     }
+
+    /// <summary>
+    /// Verifies: a configured chord is parsed per button, and empty or invalid text keeps the native action.
+    /// </summary>
+    [Fact]
+    public void MouseButtonMappingParsesConfiguredChords()
+    {
+        var gesture = MouseButtonMapping.Resolve(MouseButtonMapping.BackButton, "Ctrl+Alt+Left", null);
+
+        Assert.NotNull(gesture);
+        Assert.Equal([0x11, 0x12, 0x25], MouseButtonMapping.ToVirtualKeys(gesture));
+
+        Assert.Null(MouseButtonMapping.Resolve(MouseButtonMapping.BackButton, string.Empty, null));
+        Assert.Null(MouseButtonMapping.Resolve(MouseButtonMapping.ForwardButton, null, "not a chord"));
+    }
 }
