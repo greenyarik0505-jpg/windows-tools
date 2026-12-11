@@ -10,11 +10,13 @@ using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
+using WindowsTools.Core.Telemetry;
 using WindowsTools.Core.Tray;
 using WindowsTools.Modules.Monitor.Gpu;
 using WindowsTools.Modules.Monitor.NetworkDisk;
 using WindowsTools.Modules.Monitor.Power;
 using WindowsTools.Modules.Monitor.SystemMetrics;
+using WindowsTools.Modules.Monitor.Thermal;
 using WindowsTools.Modules.Monitor.Usb;
 using WindowsTools.Modules.Monitor.Widgets;
 
@@ -50,6 +52,11 @@ public sealed class MonitorModule : IModule, IDisposable
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<IPowerTelemetrySource, WindowsPowerTelemetrySource>();
         services.TryAddSingleton<PowerMonitorService>();
+        services.TryAddSingleton(sp => new ThermalMonitorService(
+            sp.GetService<ISystemThermalSource>() ?? new NamedPipeThermalSource(),
+            sp.GetRequiredService<PowerMonitorService>(),
+            sp.GetService<ITrayHost>(),
+            sp.GetService<ISettingsStore>()));
         services.TryAddSingleton(sp => new MonitorWidgetsService(
             sp.GetRequiredService<PowerMonitorService>(),
             sp.GetRequiredService<ILocalizationService>(),
@@ -90,6 +97,12 @@ public sealed class MonitorModule : IModule, IDisposable
             await widgetsService.StartAsync(ct).ConfigureAwait(false);
         }
 
+        var thermalService = _services.GetService<ThermalMonitorService>();
+        if (thermalService is not null)
+        {
+            await thermalService.StartAsync(ct).ConfigureAwait(false);
+        }
+
         var metricsService = _services.GetService<SystemMetricsService>();
         var netDiskService = _services.GetService<NetworkDiskService>();
         var gpuService = _services.GetService<GpuMonitorService>();
@@ -101,9 +114,9 @@ public sealed class MonitorModule : IModule, IDisposable
         }
 
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, localization);
+        RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, thermalService, localization);
 
-        _languageChangedHandler = (_, _) => RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, localization);
+        _languageChangedHandler = (_, _) => RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, thermalService, localization);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -121,6 +134,11 @@ public sealed class MonitorModule : IModule, IDisposable
         {
             _traySectionRegistration?.Dispose();
             _traySectionRegistration = null;
+        }
+
+        if (_services?.GetService<ThermalMonitorService>() is { } thermalService)
+        {
+            await thermalService.StopAsync().ConfigureAwait(false);
         }
 
         if (_services?.GetService<MonitorWidgetsService>() is { } widgetsService)
@@ -165,6 +183,7 @@ public sealed class MonitorModule : IModule, IDisposable
         UsbMonitorService? usbService,
         GpuMonitorService? gpuService,
         MonitorWidgetsService? widgetsService,
+        ThermalMonitorService? thermalService,
         ILocalizationService localization)
     {
         lock (_trayGate)
@@ -174,7 +193,7 @@ public sealed class MonitorModule : IModule, IDisposable
                 ModuleId,
                 localization.GetString(ModuleId, "Power_SectionTitle"),
                 Order: 20,
-                () => BuildFlyoutContent(monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, localization)));
+                () => BuildFlyoutContent(monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, thermalService, localization)));
         }
     }
 
@@ -185,6 +204,7 @@ public sealed class MonitorModule : IModule, IDisposable
         UsbMonitorService? usbService,
         GpuMonitorService? gpuService,
         MonitorWidgetsService? widgetsService,
+        ThermalMonitorService? thermalService,
         ILocalizationService localization)
     {
         var panel = new StackPanel { Spacing = 8 };
@@ -392,6 +412,11 @@ public sealed class MonitorModule : IModule, IDisposable
             panel.Children.Add(new MonitorWidgetsPanel(widgetsService, localization));
         }
 
+        if (thermalService is not null)
+        {
+            panel.Children.Add(BuildThermalAndBadgeSection(thermalService, localization));
+        }
+
         if (metricsService is not null)
         {
             panel.Children.Add(new Border
@@ -437,6 +462,97 @@ public sealed class MonitorModule : IModule, IDisposable
         }
 
         return panel;
+    }
+
+    private static StackPanel BuildThermalAndBadgeSection(ThermalMonitorService thermalService, ILocalizationService localization)
+    {
+        var box = new StackPanel { Spacing = 6 };
+        var badgePicker = new ComboBox
+        {
+            Header = localization.GetString(ModuleId, "Thermal_TrayBadgeHeader"),
+            ItemsSource = new[]
+            {
+                localization.GetString(ModuleId, "Thermal_Badge_Off"),
+                localization.GetString(ModuleId, "Thermal_Badge_Battery"),
+                localization.GetString(ModuleId, "Thermal_Badge_Temp")
+            },
+            SelectedIndex = (int)thermalService.BadgeMetric
+        };
+        badgePicker.SelectionChanged += async (_, _) =>
+        {
+            if (badgePicker.SelectedIndex >= 0)
+            {
+                await thermalService.SetBadgeMetricAsync((TrayBadgeMetric)badgePicker.SelectedIndex);
+            }
+        };
+
+        var sensorsPanel = new StackPanel { Spacing = 3 };
+        var launchHelperBtn = new Button
+        {
+            Content = localization.GetString(ModuleId, "Thermal_LaunchHelper"),
+            Padding = new Thickness(8, 4, 8, 4)
+        };
+        var helperHintText = new TextBlock
+        {
+            Opacity = 0.75,
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed
+        };
+        launchHelperBtn.Click += (_, _) =>
+        {
+            if (!ThermalMonitorService.TryLaunchElevatedHelper())
+            {
+                helperHintText.Text = localization.GetString(ModuleId, "Thermal_HelperMissing");
+                helperHintText.Visibility = Visibility.Visible;
+            }
+        };
+
+        void Render()
+        {
+            sensorsPanel.Children.Clear();
+            var snap = thermalService.LatestSnapshot;
+            if (!snap.HelperAvailable)
+            {
+                sensorsPanel.Children.Add(new TextBlock
+                {
+                    Text = localization.GetString(ModuleId, "Thermal_Unavailable"),
+                    Opacity = 0.75,
+                    TextWrapping = TextWrapping.Wrap
+                });
+                launchHelperBtn.Visibility = Visibility.Visible;
+                return;
+            }
+
+            launchHelperBtn.Visibility = Visibility.Collapsed;
+            helperHintText.Visibility = Visibility.Collapsed;
+            foreach (var r in snap.Readings.Take(4))
+            {
+                sensorsPanel.Children.Add(CreateMetricRow(
+                    new TextBlock { Text = r.Name, Opacity = 0.75 },
+                    new TextBlock { Text = string.Create(CultureInfo.CurrentCulture, $"{r.Value:0.#} {r.Unit}"), HorizontalAlignment = HorizontalAlignment.Right }));
+            }
+        }
+
+        void OnUpdated(object? sender, EventArgs e) => box.DispatcherQueue?.TryEnqueue(Render);
+        box.Loaded += async (_, _) =>
+        {
+            thermalService.Updated += OnUpdated;
+            Render();
+            await thermalService.SetFlyoutVisibleAsync(true);
+        };
+        box.Unloaded += async (_, _) =>
+        {
+            thermalService.Updated -= OnUpdated;
+            await thermalService.SetFlyoutVisibleAsync(false);
+        };
+
+        box.Children.Add(new TextBlock { Text = localization.GetString(ModuleId, "Thermal_Header"), FontWeight = FontWeights.SemiBold, Opacity = 0.8 });
+        box.Children.Add(sensorsPanel);
+        box.Children.Add(launchHelperBtn);
+        box.Children.Add(helperHintText);
+        box.Children.Add(badgePicker);
+        Render();
+        return box;
     }
 
     private static Grid CreateMetricRow(TextBlock label, TextBlock value)
