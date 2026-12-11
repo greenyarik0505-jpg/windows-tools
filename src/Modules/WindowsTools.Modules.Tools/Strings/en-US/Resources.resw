@@ -42,4 +42,16 @@
   <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
     <value>2 hours</value>
   </data>
+  <data name="PortManager_Title" xml:space="preserve">
+    <value>Port Manager</value>
+  </data>
+  <data name="PortManager_SearchPlaceholder" xml:space="preserve">
+    <value>Filter by port, protocol, or process...</value>
+  </data>
+  <data name="PortManager_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="PortManager_Empty" xml:space="preserve">
+    <value>No active ports found</value>
+  </data>
 </root>
