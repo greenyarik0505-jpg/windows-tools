@@ -1,0 +1,123 @@
+namespace WindowsTools.Modules.Island;
+
+/// <summary>
+/// Pure timing and layout math for Island animations, kept free of WinUI so it can be unit tested.
+/// </summary>
+public static class IslandMotion
+{
+    /// <summary>Duration of the pill growing into the expanded card.</summary>
+    public static readonly TimeSpan ExpandDuration = TimeSpan.FromMilliseconds(260);
+
+    /// <summary>Duration of the card shrinking back into the pill.</summary>
+    public static readonly TimeSpan CollapseDuration = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>Duration of a size change while the Island stays in the same mode.</summary>
+    public static readonly TimeSpan ResizeDuration = TimeSpan.FromMilliseconds(180);
+
+    /// <summary>Height of one agent row in the expanded list, including spacing, in DIPs.</summary>
+    public const double AgentRowHeight = 50;
+
+    /// <summary>Rows shown before the list starts scrolling; the half row hints that more content exists.</summary>
+    public const double MaxVisibleAgentRows = 3.5;
+
+    private const double _agentCardChromeHeight = 76;
+    private const double _indicatorsRowHeight = 42;
+
+    /// <summary>
+    /// Fluent "decelerate" curve, cubic-bezier(0.1, 0.9, 0.2, 1): fast start, gentle landing.
+    /// </summary>
+    /// <param name="t">Normalized time in [0, 1].</param>
+    public static double Decelerate(double t) => CubicBezier(0.1, 0.9, 0.2, 1.0, t);
+
+    /// <summary>
+    /// Fluent "easy ease" curve, cubic-bezier(0.33, 0, 0.67, 1).
+    /// </summary>
+    /// <param name="t">Normalized time in [0, 1].</param>
+    public static double EasyEase(double t) => CubicBezier(0.33, 0.0, 0.67, 1.0, t);
+
+    /// <summary>
+    /// Evaluates a CSS-style cubic Bézier easing curve with endpoints (0, 0) and (1, 1).
+    /// </summary>
+    /// <param name="x1">First control point X.</param>
+    /// <param name="y1">First control point Y.</param>
+    /// <param name="x2">Second control point X.</param>
+    /// <param name="y2">Second control point Y.</param>
+    /// <param name="t">Normalized time in [0, 1]; values outside are clamped.</param>
+    public static double CubicBezier(double x1, double y1, double x2, double y2, double t)
+    {
+        if (t <= 0)
+        {
+            return 0;
+        }
+
+        if (t >= 1)
+        {
+            return 1;
+        }
+
+        // Solve x(s) = t for the curve parameter s with bisection: robust for every valid curve and cheap enough per frame.
+        double lo = 0, hi = 1, s = t;
+        for (var i = 0; i < 24; i++)
+        {
+            s = (lo + hi) / 2;
+            var x = Bezier(x1, x2, s);
+            if (Math.Abs(x - t) < 1e-5)
+            {
+                break;
+            }
+
+            if (x < t)
+            {
+                lo = s;
+            }
+            else
+            {
+                hi = s;
+            }
+        }
+
+        return Bezier(y1, y2, s);
+    }
+
+    /// <summary>
+    /// Interpolates a whole-pixel value between <paramref name="from"/> and <paramref name="to"/>.
+    /// </summary>
+    /// <param name="from">Start value.</param>
+    /// <param name="to">End value.</param>
+    /// <param name="progress">Eased progress; may overshoot [0, 1].</param>
+    public static int Lerp(int from, int to, double progress) =>
+        (int)Math.Round(from + ((to - from) * progress));
+
+    /// <summary>
+    /// Returns normalized progress of an animation, clamped to [0, 1]. A zero duration is complete immediately.
+    /// </summary>
+    /// <param name="elapsed">Time since the animation started.</param>
+    /// <param name="duration">Total duration.</param>
+    public static double Progress(TimeSpan elapsed, TimeSpan duration)
+    {
+        if (duration <= TimeSpan.Zero)
+        {
+            return 1;
+        }
+
+        return Math.Clamp(elapsed / duration, 0, 1);
+    }
+
+    /// <summary>
+    /// Height of the expanded agents card in DIPs for the given number of sessions.
+    /// </summary>
+    /// <param name="sessionCount">Number of agent sessions in the list.</param>
+    /// <param name="hasIndicators">Whether the row of other (non-agent) activities is shown.</param>
+    public static double AgentCardHeight(int sessionCount, bool hasIndicators)
+    {
+        var rows = Math.Clamp(sessionCount, 1, int.MaxValue);
+        var visibleRows = rows <= 3 ? rows : MaxVisibleAgentRows;
+        return _agentCardChromeHeight + (visibleRows * AgentRowHeight) + (hasIndicators ? _indicatorsRowHeight : 0);
+    }
+
+    private static double Bezier(double p1, double p2, double s)
+    {
+        var inv = 1 - s;
+        return (3 * inv * inv * s * p1) + (3 * inv * s * s * p2) + (s * s * s);
+    }
+}
