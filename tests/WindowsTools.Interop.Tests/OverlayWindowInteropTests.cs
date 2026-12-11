@@ -17,6 +17,20 @@ public sealed class OverlayWindowInteropTests
         OverlayWindowInterop.RemoveTopMostGuard(0);
     }
 
+    /// <summary>
+    /// Ensures QUNS_BUSY (Focus Assist / toast suppression) does not hide the overlay,
+    /// while D3D exclusive fullscreen and presentation mode do.
+    /// </summary>
+    [Fact]
+    public void ShouldHideForNotificationStateIgnoresBusyAndHonorsFullscreenStates()
+    {
+        Assert.False(OverlayWindowInterop.ShouldHideForNotificationState(1)); // QUNS_NOT_PRESENT
+        Assert.False(OverlayWindowInterop.ShouldHideForNotificationState(2)); // QUNS_BUSY
+        Assert.True(OverlayWindowInterop.ShouldHideForNotificationState(3));  // QUNS_RUNNING_D3D_FULL_SCREEN
+        Assert.True(OverlayWindowInterop.ShouldHideForNotificationState(4));  // QUNS_PRESENTATION_MODE
+        Assert.False(OverlayWindowInterop.ShouldHideForNotificationState(5)); // QUNS_ACCEPTS_NOTIFICATIONS
+    }
+
     /// <summary>Ensures configuring a Win32 overlay window applies and preserves WS_EX_TOPMOST.</summary>
     [Fact]
     public void ConfigureAndRepositionKeepTopMostExtendedStyle()
