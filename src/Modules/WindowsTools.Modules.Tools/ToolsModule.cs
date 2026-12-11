@@ -8,6 +8,7 @@ using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Tools.KeepAwake;
+using WindowsTools.Modules.Tools.PortManager;
 
 namespace WindowsTools.Modules.Tools;
 
@@ -45,6 +46,8 @@ public sealed class ToolsModule : IModule
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<IPowerExecutionInterop, PowerExecutionInterop>();
         services.TryAddSingleton<KeepAwakeController>();
+        services.TryAddSingleton<IPortService, SystemPortService>();
+        services.TryAddSingleton<PortManagerController>();
     }
 
     /// <inheritdoc />
@@ -70,11 +73,12 @@ public sealed class ToolsModule : IModule
             controller.Enable(settings.KeepDisplayOn, settings.Duration);
         }
 
+        var portManager = _services.GetRequiredService<PortManagerController>();
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterKeepAwakeSection(trayHost, controller, settingsStore, localization, settings);
+        RegisterKeepAwakeSection(trayHost, controller, portManager, settingsStore, localization, settings);
 
         _languageChangedHandler = (_, _) =>
-            RegisterKeepAwakeSection(trayHost, controller, settingsStore, localization, settings);
+            RegisterKeepAwakeSection(trayHost, controller, portManager, settingsStore, localization, settings);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -105,6 +109,7 @@ public sealed class ToolsModule : IModule
     private void RegisterKeepAwakeSection(
         ITrayHost trayHost,
         KeepAwakeController controller,
+        PortManagerController portManager,
         ISettingsStore settingsStore,
         ILocalizationService localization,
         KeepAwakeSettings settings)
@@ -116,7 +121,7 @@ public sealed class ToolsModule : IModule
                 ModuleId,
                 localization.GetString(ModuleId, "KeepAwake_Title"),
                 Order: 10,
-                () => BuildFlyoutContent(controller, settingsStore, localization, settings)));
+                () => BuildFlyoutContent(controller, portManager, settingsStore, localization, settings)));
         }
     }
 
@@ -131,6 +136,7 @@ public sealed class ToolsModule : IModule
 
     private static StackPanel BuildFlyoutContent(
         KeepAwakeController controller,
+        PortManagerController portManager,
         ISettingsStore settingsStore,
         ILocalizationService localization,
         KeepAwakeSettings settings)
@@ -186,6 +192,8 @@ public sealed class ToolsModule : IModule
         panel.Children.Add(toggle);
         panel.Children.Add(keepScreenCheck);
         panel.Children.Add(durationCombo);
+        panel.Children.Add(new MenuFlyoutSeparator());
+        panel.Children.Add(PortManagerFlyoutBuilder.Build(portManager, localization));
         return panel;
     }
 }
