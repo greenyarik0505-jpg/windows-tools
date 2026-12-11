@@ -126,6 +126,48 @@
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Unknown artist</value>
   </data>
+  <data name="Island_Notifications_GrantAccess" xml:space="preserve">
+    <value>Grant permission</value>
+  </data>
+  <data name="Island_Notifications_Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Island_Notifications_MuteAppPrefix" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="Island_Notifications_Empty" xml:space="preserve">
+    <value>No new notifications</value>
+  </data>
+  <data name="Island_Notifications_DeniedHelp" xml:space="preserve">
+    <value>Notification access is denied. Open Windows Settings &gt; Privacy &amp; security &gt; Notifications and allow WindowsTools.</value>
+  </data>
+  <data name="Island_Notifications_PromptHelp" xml:space="preserve">
+    <value>Grant Windows notification permission to display incoming alerts in Island.</value>
+  </data>
+  <data name="Island_Notifications_DeniedShort" xml:space="preserve">
+    <value>Notifications blocked</value>
+  </data>
+  <data name="Island_Notifications_PromptShort" xml:space="preserve">
+    <value>Allow notifications</value>
+  </data>
+  <data name="Island_Notifications_SettingsHeader" xml:space="preserve">
+    <value>System notifications in Island</value>
+  </data>
+  <data name="Island_Notifications_ShowToggle" xml:space="preserve">
+    <value>Show incoming Windows notifications</value>
+  </data>
+  <data name="Island_Notifications_DndToggle" xml:space="preserve">
+    <value>Respect Windows Do Not Disturb / Focus</value>
+  </data>
+  <data name="Island_Notifications_FilterHeader" xml:space="preserve">
+    <value>Exclude apps (comma-separated)</value>
+  </data>
+  <data name="Island_Notifications_ApplyFilter" xml:space="preserve">
+    <value>Save app filter</value>
+  </data>
+  <data name="Island_Notifications_StatusAllowed" xml:space="preserve">
+    <value>Windows notification access: Granted.</value>
+  </data>
   <data name="Island_Gestures_Header" xml:space="preserve">
     <value>Touchpad and scroll gestures</value>
   </data>
