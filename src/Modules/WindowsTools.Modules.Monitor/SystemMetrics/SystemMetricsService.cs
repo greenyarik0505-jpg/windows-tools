@@ -29,16 +29,10 @@ internal sealed class WindowsSystemMetricsSource : ISystemMetricsSource
             var processes = new List<ProcessMetricsSample>();
             foreach (var proc in ProcessDiagnosticInfo.GetForProcesses())
             {
-                var pCpu = proc.CpuUsage.GetReport();
-                var pMem = proc.MemoryUsage.GetReport();
-                var name = string.IsNullOrWhiteSpace(proc.ExecutableFileName)
-                    ? $"PID {proc.ProcessId}"
-                    : Path.GetFileNameWithoutExtension(proc.ExecutableFileName);
-                processes.Add(new ProcessMetricsSample(
-                    proc.ProcessId,
-                    name,
-                    pCpu.KernelTime + pCpu.UserTime,
-                    checked((long)pMem.WorkingSetSizeInBytes)));
+                if (TryCaptureProcess(proc) is { } sample)
+                {
+                    processes.Add(sample);
+                }
             }
 
             return new RawSystemMetricsSample(
@@ -49,6 +43,34 @@ internal sealed class WindowsSystemMetricsSource : ISystemMetricsSource
                 processes);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or COMException or InvalidOperationException or OverflowException)
+        {
+            return null;
+        }
+    }
+
+    // GetReport() returns null for processes we may not query (protected, elevated or already exited),
+    // and any per-process failure must only drop that process, not the whole sample.
+    private static ProcessMetricsSample? TryCaptureProcess(ProcessDiagnosticInfo proc)
+    {
+        try
+        {
+            var pCpu = proc.CpuUsage?.GetReport();
+            var pMem = proc.MemoryUsage?.GetReport();
+            if (pCpu is null || pMem is null)
+            {
+                return null;
+            }
+
+            var name = string.IsNullOrWhiteSpace(proc.ExecutableFileName)
+                ? $"PID {proc.ProcessId}"
+                : Path.GetFileNameWithoutExtension(proc.ExecutableFileName);
+            return new ProcessMetricsSample(
+                proc.ProcessId,
+                name,
+                pCpu.KernelTime + pCpu.UserTime,
+                checked((long)pMem.WorkingSetSizeInBytes));
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or COMException or InvalidOperationException or OverflowException or ArgumentException)
         {
             return null;
         }
@@ -104,7 +126,7 @@ public sealed class SystemMetricsService : IDisposable
             _activeViewers = isVisible ? _activeViewers + 1 : Math.Max(0, _activeViewers - 1);
             if (_activeViewers > 0 && _pollTimer is null)
             {
-                _pollTimer = _timeProvider.CreateTimer(static s => ((SystemMetricsService)s!).SampleNow(), this, _pollInterval, _pollInterval);
+                _pollTimer = _timeProvider.CreateTimer(static s => ((SystemMetricsService)s!).OnTimerTick(), this, _pollInterval, _pollInterval);
                 shouldSample = true;
             }
             else if (_activeViewers == 0 && _pollTimer is not null)
@@ -137,6 +159,21 @@ public sealed class SystemMetricsService : IDisposable
         }
 
         SnapshotChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // An exception escaping a thread-pool timer callback terminates the whole app, so a failed
+    // tick is dropped and the next one simply tries again.
+    private void OnTimerTick()
+    {
+        try
+        {
+            SampleNow();
+        }
+#pragma warning disable CA1031 // Any failure here would crash the tray app; skipping one sample is the safe outcome.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+        }
     }
 
     /// <summary>Stops polling immediately (called when the module stops).</summary>
