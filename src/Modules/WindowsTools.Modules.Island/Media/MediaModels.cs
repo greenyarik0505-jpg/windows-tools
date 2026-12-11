@@ -31,6 +31,7 @@ public enum MediaPlaybackState
 /// <param name="CanNext">Whether Next track command is currently enabled.</param>
 /// <param name="CanPrevious">Whether Previous track command is currently enabled.</param>
 /// <param name="CanSeek">Whether timeline seeking is supported.</param>
+/// <param name="UpNextTracks">Optional upcoming track titles reported by player adapters that expose playback queues.</param>
 public sealed record MediaTrackInfo(
     string SourceId,
     string SourceDisplayName,
@@ -46,8 +47,14 @@ public sealed record MediaTrackInfo(
     bool CanPause = true,
     bool CanNext = true,
     bool CanPrevious = true,
-    bool CanSeek = true)
+    bool CanSeek = true,
+    IReadOnlyList<string>? UpNextTracks = null)
 {
+    /// <summary>
+    /// Returns whether the expanded Island view should display the "Up next" queue block for <paramref name="track"/>.
+    /// </summary>
+    public static bool ShouldShowUpNext(MediaTrackInfo? track) =>
+        track?.UpNextTracks is { Count: > 0 };
     /// <summary>
     /// Computes the estimated playback position at <paramref name="utcNow"/>.
     /// </summary>

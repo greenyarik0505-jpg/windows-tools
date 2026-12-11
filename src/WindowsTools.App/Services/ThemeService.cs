@@ -237,8 +237,10 @@ public sealed class ThemeService : IDisposable
             titleBar.InactiveBackgroundColor = barBg;
             titleBar.ForegroundColor = fg;
             titleBar.InactiveForegroundColor = inactiveFg;
-            titleBar.ButtonBackgroundColor = barBg;
-            titleBar.ButtonInactiveBackgroundColor = barBg;
+            // Windows that draw their own title bar let the Mica backdrop show behind the caption buttons.
+            var buttonBg = window.ExtendsContentIntoTitleBar ? Colors.Transparent : barBg;
+            titleBar.ButtonBackgroundColor = buttonBg;
+            titleBar.ButtonInactiveBackgroundColor = buttonBg;
             titleBar.ButtonForegroundColor = fg;
             titleBar.ButtonInactiveForegroundColor = inactiveFg;
             titleBar.ButtonHoverForegroundColor = fg;
