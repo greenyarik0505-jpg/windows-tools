@@ -63,6 +63,7 @@ public sealed class AntigravityProviderTests : IDisposable
             """);
 
         var recentIso = (_now - TimeSpan.FromMinutes(2)).ToString("O");
+        var staleRunningIso = (_now - TimeSpan.FromHours(4)).ToString("O");
         var oldCliIso = (_now - TimeSpan.FromMinutes(10)).ToString("O");
         var staleIso = (_now - TimeSpan.FromHours(3)).ToString("O");
 
@@ -73,6 +74,7 @@ public sealed class AntigravityProviderTests : IDisposable
                 ('conv_run', 'Feature Work', 'CASCADE_RUN_STATUS_RUNNING', 1, 0, '{recentIso}', '["file:///d%3A/Windows_tools"]', NULL, ''),
                 ('conv_wait', '', 'CASCADE_RUN_STATUS_WAITING_FOR_USER', 1, 0, '{recentIso}', '["file:///c%3A/Repo/Demo"]', '', ''),
                 ('conv_idle', 'Recent Done', 'CASCADE_RUN_STATUS_IDLE', 0, 0, '{recentIso}', '[]', NULL, ''),
+                ('conv_abandoned', '', 'CASCADE_RUN_STATUS_RUNNING', 1, 0, '{staleRunningIso}', '["file:///D:/Temp/zoom_bridge_agy_cwd"]', NULL, ''),
                 ('conv_cli_idle', '', 'CASCADE_RUN_STATUS_IDLE', 0, 0, '{recentIso}', '["file:///D:/Temp/zoom_bridge_agy_cwd"]', NULL, 'CORTEX_TRAJECTORY_SOURCE_CLI'),
                 ('conv_cli_stale', '', 'CASCADE_RUN_STATUS_RUNNING', 1, 0, '{oldCliIso}', '["file:///D:/Temp/zoom_bridge_agy_cwd"]', NULL, 'CORTEX_TRAJECTORY_SOURCE_CLI'),
                 ('conv_killed', 'Killed', 'CASCADE_RUN_STATUS_RUNNING', 1, 1, '{recentIso}', '[]', NULL, ''),
