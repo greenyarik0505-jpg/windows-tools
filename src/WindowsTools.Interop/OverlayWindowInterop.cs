@@ -187,9 +187,7 @@ public static class OverlayWindowInterop
     public static unsafe bool IsFullscreenApplicationActive(nint overlayHwnd)
     {
         if (PInvoke.SHQueryUserNotificationState(out var state).Succeeded &&
-            state is QUERY_USER_NOTIFICATION_STATE.QUNS_BUSY
-                or QUERY_USER_NOTIFICATION_STATE.QUNS_RUNNING_D3D_FULL_SCREEN
-                or QUERY_USER_NOTIFICATION_STATE.QUNS_PRESENTATION_MODE)
+            ShouldHideForNotificationState(state))
         {
             return true;
         }
@@ -263,6 +261,15 @@ public static class OverlayWindowInterop
             && windowRect.right == info.rcMonitor.right
             && windowRect.bottom == info.rcMonitor.bottom;
     }
+
+    // QUNS_BUSY fires on Windows 11 Focus Assist / Do Not Disturb and normal desktop sessions;
+    // only exclusive D3D fullscreen and presentation mode should hide the overlay unconditionally.
+    internal static bool ShouldHideForNotificationState(int state) =>
+        (QUERY_USER_NOTIFICATION_STATE)state is QUERY_USER_NOTIFICATION_STATE.QUNS_RUNNING_D3D_FULL_SCREEN
+            or QUERY_USER_NOTIFICATION_STATE.QUNS_PRESENTATION_MODE;
+
+    private static bool ShouldHideForNotificationState(QUERY_USER_NOTIFICATION_STATE state) =>
+        ShouldHideForNotificationState((int)state);
 
     internal static unsafe nint CreateTestOverlayWindow()
     {

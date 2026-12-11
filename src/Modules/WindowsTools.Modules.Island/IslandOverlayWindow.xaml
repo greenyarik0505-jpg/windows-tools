@@ -5,9 +5,13 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Grid
     x:Name="RootGrid"
+    ManipulationMode="TranslateX"
+    ManipulationDelta="OnManipulationDelta"
+    ManipulationCompleted="OnManipulationCompleted"
     PointerEntered="OnPointerEntered"
     PointerExited="OnPointerExited"
-    PointerPressed="OnPointerPressed">
+    PointerPressed="OnPointerPressed"
+    PointerWheelChanged="OnPointerWheelChanged">
     <Border
       x:Name="PillContainer"
       CornerRadius="19"
