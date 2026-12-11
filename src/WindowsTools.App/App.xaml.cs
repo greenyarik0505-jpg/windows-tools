@@ -101,7 +101,9 @@ public partial class App : Application, IDisposable
         collection.AddSingleton<IModule>(sp =>
             new AgentsModule(
                 sp.GetRequiredService<IActivityHub>(),
-                sp.GetRequiredService<ILoggerFactory>()));
+                sp.GetRequiredService<ILoggerFactory>(),
+                settingsStore: sp.GetRequiredService<ISettingsStore>(),
+                trayHost: sp.GetRequiredService<ITrayHost>()));
         collection.AddSingleton<IModule>(sp =>
             new DisplayModule(
                 sp.GetRequiredService<ILocalizationService>(),
