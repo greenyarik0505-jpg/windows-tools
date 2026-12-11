@@ -2,7 +2,8 @@
 <Window
   x:Class="WindowsTools.Modules.Island.IslandOverlayWindow"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:media="using:WindowsTools.Modules.Island.Media">
   <Grid
     x:Name="RootGrid"
     ManipulationMode="TranslateX"
@@ -19,6 +20,15 @@
       Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}"
       Padding="14,6">
       <Grid>
+        <!-- Music bars sit over the status dot while media plays; the opaque backdrop hides the dot. A collapsed child leaves the border empty. -->
+        <Border
+          Canvas.ZIndex="1"
+          HorizontalAlignment="Left"
+          VerticalAlignment="Center"
+          Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
+          <media:MusicBarsView x:Name="CollapsedMusicBars" x:FieldModifier="internal" Visibility="Collapsed" />
+        </Border>
+
         <!-- Collapsed Pill View -->
         <Grid x:Name="CollapsedPanel" ColumnSpacing="8">
           <Grid.ColumnDefinitions>

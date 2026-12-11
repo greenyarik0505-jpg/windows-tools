@@ -123,6 +123,12 @@
   <data name="Island_Media_SourceLabel" xml:space="preserve">
     <value>Source</value>
   </data>
+  <data name="Island_Media_BarsOnTooltip" xml:space="preserve">
+    <value>Music bars: on. Click to turn off</value>
+  </data>
+  <data name="Island_Media_BarsOffTooltip" xml:space="preserve">
+    <value>Music bars: off. Click to turn on</value>
+  </data>
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Unknown artist</value>
   </data>

@@ -10,6 +10,7 @@ using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
+using WindowsTools.Interop;
 using WindowsTools.Modules.Island.Accessories;
 using WindowsTools.Modules.Island.Calendar;
 using WindowsTools.Modules.Island.Companion;
@@ -61,6 +62,9 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     private MediaActivityPublisher? _mediaPublisher;
     private MediaLyricsService? _lyricsService;
     private MediaExpandedView? _mediaExpandedView;
+    private MusicBarsPreferences? _musicBarsPreferences;
+    private CollapsedMusicBarsPresenter? _collapsedMusicBars;
+    private AudioPeakMeter? _audioPeakMeter;
     private CalendarService? _calendarService;
     private CalendarExpandedView? _calendarExpandedView;
     private AccessoryMonitorService? _accessoryService;
@@ -272,6 +276,11 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
 
             _watchService ??= new IslandWatchService(_activityHub, _timeProvider);
 
+            if (_musicBarsPreferences is not null)
+            {
+                await _musicBarsPreferences.LoadAsync(ct).ConfigureAwait(false);
+            }
+
             if (_companionService is null)
             {
                 Func<IslandCompanionService, object>? companionExpandedFactory = _dispatcherQueue is null
@@ -331,6 +340,16 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
                         _localization,
                         _gestureEvaluator,
                         HandleGestureActionAsync);
+                    if (_collapsedMusicBars is null && _mediaPublisher is not null && _musicBarsPreferences is not null)
+                    {
+                        _collapsedMusicBars = new CollapsedMusicBarsPresenter(
+                            _viewModel,
+                            _mediaPublisher,
+                            _musicBarsPreferences,
+                            _overlayWindow.CollapsedMusicBars,
+                            CreateMusicBarsLevelSource());
+                    }
+
                     tcs.TrySetResult();
                 }
                 catch (Exception ex)
@@ -429,6 +448,8 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
             {
                 try
                 {
+                    _collapsedMusicBars?.Dispose();
+                    _collapsedMusicBars = null;
                     _overlayWindow?.Shutdown();
                     _overlayWindow = null;
                     _timerExpandedView = null;
@@ -1109,9 +1130,18 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
             return;
         }
 
+        _musicBarsPreferences = new MusicBarsPreferences(_settingsStore);
+        var barsPreferences = _musicBarsPreferences;
+
+        // Creating the meter is free; it opens the audio endpoint only when the bars first poll it while media plays.
+        _audioPeakMeter = _dispatcherQueue is null ? null : new AudioPeakMeter();
         Func<MediaActivityPublisher, object>? expandedContentFactory = _dispatcherQueue is null
             ? null
-            : publisher => _mediaExpandedView ??= new MediaExpandedView(publisher, _lyricsService);
+            : publisher => _mediaExpandedView ??= new MediaExpandedView(
+                publisher,
+                barsPreferences,
+                CreateMusicBarsLevelSource(),
+                _lyricsService);
 
         _lyricsService ??= new MediaLyricsService(settingsStore: _settingsStore);
         _mediaPublisher = new MediaActivityPublisher(_activityHub, _mediaSource, expandedContentFactory);
@@ -1162,6 +1192,9 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         _mediaPublisher?.Dispose();
         _mediaPublisher = null;
 
+        // Bars still polling until the UI tear-down below fall back to the decorative pattern once the meter is gone.
+        _audioPeakMeter?.Dispose();
+        _audioPeakMeter = null;
         if (_lyricsService is not null)
         {
             await _lyricsService.DisposeAsync().ConfigureAwait(false);
@@ -1186,6 +1219,13 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
             _mediaSource = null;
             _ownsMediaSource = false;
         }
+    }
+
+    private PeakMeterAudioLevelSource? CreateMusicBarsLevelSource()
+    {
+        // Each view gets its own source so the pill and the card keep separate envelopes; they share the one meter.
+        var meter = _audioPeakMeter;
+        return meter is null ? null : new PeakMeterAudioLevelSource(new AudioPeakMeterLevelMeter(meter), _logger);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Media session source failed to start.")]

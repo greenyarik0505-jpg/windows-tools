@@ -123,6 +123,12 @@
   <data name="Island_Media_SourceLabel" xml:space="preserve">
     <value>Джерело</value>
   </data>
+  <data name="Island_Media_BarsOnTooltip" xml:space="preserve">
+    <value>Смужки музики: увімкнено. Натисніть, щоб вимкнути</value>
+  </data>
+  <data name="Island_Media_BarsOffTooltip" xml:space="preserve">
+    <value>Смужки музики: вимкнено. Натисніть, щоб увімкнути</value>
+  </data>
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Невідомий виконавець</value>
   </data>

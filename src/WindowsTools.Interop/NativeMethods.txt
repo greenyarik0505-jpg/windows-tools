@@ -59,6 +59,9 @@ IAudioMeterInformation
 IMMDevice
 IMMDeviceEnumerator
 IMMNotificationClient
+HWND_MESSAGE
+IsZoomed
+MMDeviceEnumerator
 IsZoomed
 MMDeviceEnumerator
 HWND_MESSAGE
