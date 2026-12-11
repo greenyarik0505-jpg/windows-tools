@@ -98,11 +98,12 @@ public sealed partial class IslandOverlayWindow : Window
         _collapseDelayTimer.IsRepeating = false;
         _collapseDelayTimer.Tick += OnCollapseDelayTick;
 
-        // Only polls while the Island actually has an active activity visible on screen (0% CPU when idle).
+        // Polls every second while the Island module is active so fullscreen apps suppress the overlay cleanly.
         _fullscreenTimer = DispatcherQueue.CreateTimer();
         _fullscreenTimer.Interval = TimeSpan.FromSeconds(1);
         _fullscreenTimer.IsRepeating = true;
         _fullscreenTimer.Tick += OnFullscreenCheckTick;
+        _fullscreenTimer.Start();
 
         // Drives the window size only while a size transition is in flight; stopped the rest of the time.
         _sizeAnimationTimer = DispatcherQueue.CreateTimer();
@@ -223,7 +224,7 @@ public sealed partial class IslandOverlayWindow : Window
             RenderState();
             RepositionAndSyncVisibility(animate: true);
 
-            if (_viewModel.FeaturedActivity is null || _viewModel.IsHiddenForFullscreen)
+            if (!_viewModel.IsVisible)
             {
                 return;
             }
@@ -320,6 +321,7 @@ public sealed partial class IslandOverlayWindow : Window
 
         CollapsedPanel.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
         ExpandedPanel.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        PillContainer.CornerRadius = new CornerRadius(expanded ? 20 : 19);
         PillContainer.Padding = expanded ? new Thickness(16, 12, 16, 12) : new Thickness(14, 6, 14, 6);
 
         if (featured is null)
@@ -327,6 +329,7 @@ public sealed partial class IslandOverlayWindow : Window
             CollapsedTitleText.Text = IslandStrings.Get("Island_IdleTitle", "WindowsTools");
             ExpandedTitleText.Text = IslandStrings.Get("Island_IdleTitle", "WindowsTools");
             ExpandedSubtitleText.Text = IslandStrings.Get("Island_IdleSubtitle", "No active events");
+            ExpandedSubtitleText.Visibility = Visibility.Visible;
             CollapsedExtraBadge.Visibility = Visibility.Collapsed;
             CollapsedWaitingBadge.Visibility = Visibility.Collapsed;
             WaitingBadge.Visibility = Visibility.Collapsed;
@@ -344,20 +347,29 @@ public sealed partial class IslandOverlayWindow : Window
             return;
         }
 
-        var isWaiting = featured.State == ActivityState.WaitingForUser;
+        var agentSessions = _viewModel.AgentSessions;
+        var multiAgentMode = AgentSessionTracker.IsAgentActivity(featured) && agentSessions.Count > 1;
+        var agentSummary = multiAgentMode ? AgentSessionSummary.From(agentSessions) : default;
+        var isWaiting = multiAgentMode ? agentSummary.Waiting > 0 : featured.State == ActivityState.WaitingForUser;
+
         StatusDot.Fill = isWaiting
             ? (Brush)Application.Current.Resources["SystemFillColorCautionBrush"]
             : (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
         CollapsedWaitingBadge.Visibility = isWaiting ? Visibility.Visible : Visibility.Collapsed;
         SyncCollapsedPulse(isWaiting && !expanded);
 
-        CollapsedTitleText.Text = featured.Title;
+        CollapsedTitleText.Text = multiAgentMode
+            ? AgentElapsedFormatter.FormatSummary(agentSummary)
+            : featured.Title;
         ExpandedIcon.Glyph = string.IsNullOrWhiteSpace(featured.IconGlyph) ? "" : featured.IconGlyph;
 
-        if (secondary.Count > 0)
+        var collapsedExtraCount = multiAgentMode
+            ? secondary.Count(static s => !AgentSessionTracker.IsAgentActivity(s))
+            : secondary.Count;
+        if (collapsedExtraCount > 0)
         {
             var fmt = IslandStrings.Get("Island_MoreActivitiesFormat", "+{0}");
-            CollapsedExtraText.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, fmt, secondary.Count);
+            CollapsedExtraText.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, fmt, collapsedExtraCount);
             CollapsedExtraBadge.Visibility = Visibility.Visible;
         }
         else
@@ -440,7 +452,7 @@ public sealed partial class IslandOverlayWindow : Window
                 CustomContentHost.Visibility = Visibility.Collapsed;
                 ActivityProgressBar.Visibility = Visibility.Collapsed;
 
-                _targetWidth = isWaiting ? _collapsedWaitingWidth : _collapsedWidth;
+                _targetWidth = isWaiting || multiAgentMode ? _collapsedWaitingWidth : _collapsedWidth;
                 _targetHeight = _collapsedHeight;
             }
         }
@@ -455,13 +467,22 @@ public sealed partial class IslandOverlayWindow : Window
                 IndicatorsPanel.Visibility = Visibility.Visible;
                 foreach (var item in indicators)
                 {
+                    var chipLabel = new TextBlock
+                    {
+                        Text = item.Title,
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                        TextWrapping = TextWrapping.NoWrap,
+                        MaxWidth = 136,
+                        Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                    };
                     var chip = new Button
                     {
-                        Content = item.Title,
+                        Content = chipLabel,
                         Padding = new Thickness(8, 2, 8, 2),
                         Tag = item.Id,
                         Style = (Style)Application.Current.Resources["SubtleButtonStyle"]
                     };
+                    ToolTipService.SetToolTip(chip, item.Title);
                     chip.Click += OnIndicatorClicked;
                     IndicatorsPanel.Children.Add(chip);
                 }
@@ -502,20 +523,7 @@ public sealed partial class IslandOverlayWindow : Window
 
     private void RepositionAndSyncVisibility(bool animate = false)
     {
-        var hasActivity = _viewModel.FeaturedActivity is not null;
-        if (hasActivity)
-        {
-            if (!_fullscreenTimer.IsRunning)
-            {
-                _fullscreenTimer.Start();
-            }
-        }
-        else
-        {
-            _fullscreenTimer.Stop();
-        }
-
-        if (!hasActivity || _viewModel.IsHiddenForFullscreen)
+        if (!_viewModel.IsVisible)
         {
             StopSizeAnimation();
             SyncCollapsedPulse(false);
@@ -564,6 +572,7 @@ public sealed partial class IslandOverlayWindow : Window
         var heightPx = target.Height;
         var pos = IslandPlacementCalculator.ComputeTopCenterPosition(bounds, widthPx, heightPx, topOffsetPx);
 
+        AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(pos.X, pos.Y, widthPx, heightPx));
         AppWindow.Show(activateWindow: false);
         _isWindowShown = true;
         var positioned = OverlayWindowInterop.SetTopMostBoundsNoActivate(_hwnd, pos.X, pos.Y, widthPx, heightPx);
@@ -579,6 +588,9 @@ public sealed partial class IslandOverlayWindow : Window
             LogTopMostFailed(_logger);
         }
 
+        var radiusPx = (int)Math.Round((_viewModel.IsExpanded ? 20 : 19) * scale);
+        _ = OverlayWindowInterop.SetRoundedRegion(_hwnd, widthPx, heightPx, radiusPx);
+
         // Re-clamp once if moving across monitors changed the window's effective DPI.
         var updatedDpi = WindowPlacementInterop.GetWindowDpi(_hwnd);
         if (updatedDpi != dpi)
@@ -587,8 +599,10 @@ public sealed partial class IslandOverlayWindow : Window
             widthPx = (int)Math.Round(_targetWidth * updatedScale);
             heightPx = (int)Math.Round(_targetHeight * updatedScale);
             topOffsetPx = (int)Math.Round(_topOffset * updatedScale);
+            radiusPx = (int)Math.Round((_viewModel.IsExpanded ? 20 : 19) * updatedScale);
             pos = IslandPlacementCalculator.ComputeTopCenterPosition(bounds, widthPx, heightPx, topOffsetPx);
             _ = OverlayWindowInterop.SetTopMostBoundsNoActivate(_hwnd, pos.X, pos.Y, widthPx, heightPx);
+            _ = OverlayWindowInterop.SetRoundedRegion(_hwnd, widthPx, heightPx, radiusPx);
         }
 
         _currentSizePx = (widthPx, heightPx);
@@ -641,6 +655,9 @@ public sealed partial class IslandOverlayWindow : Window
         var pos = IslandPlacementCalculator.ComputeTopCenterPosition(_animationBounds, width, height, _animationTopOffsetPx);
 
         _ = OverlayWindowInterop.SetTopMostBoundsNoActivate(_hwnd, pos.X, pos.Y, width, height);
+        var animScale = WindowPlacementInterop.GetWindowDpi(_hwnd) / 96.0;
+        var radiusPx = (int)Math.Round((_lastExpanded ? 20 : 19) * animScale);
+        _ = OverlayWindowInterop.SetRoundedRegion(_hwnd, width, height, radiusPx);
         _currentSizePx = (width, height);
 
         if (progress >= 1)

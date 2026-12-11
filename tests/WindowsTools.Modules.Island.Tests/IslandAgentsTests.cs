@@ -212,6 +212,32 @@ public sealed class IslandAgentsTests
         Assert.True(IslandMotion.AgentCardHeight(2, hasIndicators: true) > IslandMotion.AgentCardHeight(2, hasIndicators: false));
     }
 
+    /// <summary>
+    /// Verifies IslandViewModel stays visible when idle, hides only in fullscreen, and summarizes sessions across different programs.
+    /// </summary>
+    [Fact]
+    public void IslandViewModelTracksMultiProgramAgentSummaryAndIdleVisibility()
+    {
+        var hub = new ActivityHub();
+        using var vm = new IslandViewModel(hub, new ManualTimeProvider());
+
+        Assert.True(vm.IsVisible);
+        vm.SetFullscreenHidden(true);
+        Assert.False(vm.IsVisible);
+        vm.SetFullscreenHidden(false);
+        Assert.True(vm.IsVisible);
+
+        hub.Update(new ActivityDescriptor("agents:Antigravity:a1", "agents", "WindowsTools", "Antigravity · Working", "\uE99A", ActivityPriority.High, ActivityState.Active));
+        hub.Update(new ActivityDescriptor("agents:OpenCode:o1", "agents", "MyApp", "OpenCode · Working · bash", "\uE99A", ActivityPriority.High, ActivityState.Active));
+        hub.Update(new ActivityDescriptor("agents:ZCode:z1", "agents", "Auth", "ZCode · Needs you", "\uE99A", ActivityPriority.Critical, ActivityState.WaitingForUser));
+
+        var summary = AgentSessionSummary.From(vm.AgentSessions);
+        Assert.Equal(3, summary.Total);
+        Assert.Equal(1, summary.Waiting);
+        Assert.Equal(2, summary.Working);
+        Assert.Equal("agents:ZCode:z1", vm.AgentSessions[0].Id);
+    }
+
     private sealed class ManualTimeProvider : TimeProvider
     {
         private DateTimeOffset _now = new(2026, 12, 9, 10, 0, 0, TimeSpan.Zero);
