@@ -42,4 +42,13 @@
   <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
     <value>2 год</value>
   </data>
+  <data name="CommandBar_Title" xml:space="preserve">
+    <value>Панель команд</value>
+  </data>
+  <data name="CommandBar_SearchPlaceholder" xml:space="preserve">
+    <value>Введіть команду...</value>
+  </data>
+  <data name="CommandBar_Empty" xml:space="preserve">
+    <value>Команд не знайдено</value>
+  </data>
 </root>
