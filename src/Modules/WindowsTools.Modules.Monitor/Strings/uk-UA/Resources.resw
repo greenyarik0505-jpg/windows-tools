@@ -129,6 +129,9 @@
   <data name="Widget_Metric_Power" xml:space="preserve">
     <value>Потужність</value>
   </data>
+  <data name="Widget_MetricUnavailable" xml:space="preserve">
+    <value>Немає батареї</value>
+  </data>
   <data name="Widget_PinToIslandToggle" xml:space="preserve">
     <value>Закріпити показник в Island</value>
   </data>

@@ -67,6 +67,49 @@ public sealed class MonitorWidgetsTests
         power.Stop();
     }
 
+    /// <summary>Verifies desktop systems without battery telemetry still publish clear fallback labels when Battery or Power is pinned.</summary>
+    [Fact]
+    public async Task PublishesUnavailableFallbackForBatteryAndPowerOnDesktop()
+    {
+        var hub = new ActivityHub();
+        var settingsStore = new FakeSettingsStore();
+        var localization = new LocalizationService(settingsStore, () => CultureInfo.GetCultureInfo("en-US"));
+        await localization.InitializeAsync();
+        localization.RegisterProvider(
+            new ReswStringResourceProvider(MonitorModule.ModuleId, typeof(MonitorModule).Assembly, "WindowsTools.Modules.Monitor"));
+
+        var power = new PowerMonitorService(new DesktopNoBatteryPowerSource());
+        await power.StartAsync();
+
+        await using var widgets = new MonitorWidgetsService(power, localization, settingsStore, hub);
+        await widgets.StartAsync(CancellationToken.None);
+
+        Assert.True(widgets.IsPinned(PinnedMetricId.BatteryCharge));
+        await widgets.ToggleFlyoutPinAsync(PinnedMetricId.PowerRate);
+        Assert.True(widgets.IsPinned(PinnedMetricId.PowerRate));
+
+        await widgets.SetIslandWidgetAsync(true, PinnedMetricId.PowerRate);
+        var activity = Assert.Single(hub.Activities, a => a.Id == MonitorWidgetsService.IslandActivityId);
+        Assert.Contains("No battery", activity.Title, StringComparison.Ordinal);
+
+        await widgets.StopAsync();
+        power.Stop();
+    }
+
+    private sealed class DesktopNoBatteryPowerSource : IPowerTelemetrySource
+    {
+        public event EventHandler? TelemetryChanged { add { } remove { } }
+        public void StartObserving() { }
+        public void StopObserving() { }
+
+        public Task<PowerStatusSnapshot> ReadSnapshotAsync(CancellationToken ct) =>
+            Task.FromResult(new PowerStatusSnapshot(
+                SystemPowerSnapshot.FromStatusFlags(true, false, false, false, null, null),
+                BatteryDetailsSnapshot.FromMeasurements(null, null, null, null)));
+
+        public void Dispose() { }
+    }
+
     private sealed class StubPowerSource : IPowerTelemetrySource
     {
         public event EventHandler? TelemetryChanged { add { } remove { } }
