@@ -522,13 +522,20 @@ public sealed class MonitorModule : IModule, IDisposable
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed
         };
-        launchHelperBtn.Click += (_, _) =>
+        launchHelperBtn.Click += async (_, _) =>
         {
-            if (!ThermalMonitorService.TryLaunchElevatedHelper())
+            if (ThermalMonitorService.TryLaunchElevatedHelper())
             {
-                helperHintText.Text = localization.GetString(ModuleId, "Thermal_HelperMissing");
-                helperHintText.Visibility = Visibility.Visible;
+                helperHintText.Visibility = Visibility.Collapsed;
+                await Task.Delay(750);
+                await thermalService.RefreshOnceAsync();
+                return;
             }
+
+            helperHintText.Text = ThermalMonitorService.IsHelperInstalled()
+                ? localization.GetString(ModuleId, "Thermal_HelperDenied")
+                : localization.GetString(ModuleId, "Thermal_HelperMissing");
+            helperHintText.Visibility = Visibility.Visible;
         };
 
         void Render()
@@ -549,6 +556,17 @@ public sealed class MonitorModule : IModule, IDisposable
 
             launchHelperBtn.Visibility = Visibility.Collapsed;
             helperHintText.Visibility = Visibility.Collapsed;
+            if (snap.Readings.Count == 0)
+            {
+                sensorsPanel.Children.Add(new TextBlock
+                {
+                    Text = localization.GetString(ModuleId, "Thermal_NoSensors"),
+                    Opacity = 0.75,
+                    TextWrapping = TextWrapping.Wrap
+                });
+                return;
+            }
+
             foreach (var r in snap.Readings.Take(4))
             {
                 sensorsPanel.Children.Add(CreateMetricRow(
