@@ -24,4 +24,34 @@
   <data name="Metric_Tokens" xml:space="preserve">
     <value>{0} tokens</value>
   </data>
+  <data name="Hooks_StatusOff" xml:space="preserve">
+    <value>Instant status is off. "Needs you" is detected from Claude Code logs, which can take a while.</value>
+  </data>
+  <data name="Hooks_StatusOn" xml:space="preserve">
+    <value>Instant status is on: Claude Code tells WindowsTools right away when it needs you or finishes a turn.</value>
+  </data>
+  <data name="Hooks_SetUp" xml:space="preserve">
+    <value>Turn on instant status…</value>
+  </data>
+  <data name="Hooks_Explain" xml:space="preserve">
+    <value>WindowsTools will add these hooks to your Claude Code settings. Nothing else in the file changes, and a backup is kept next to it. The hooks send only the session id, event name and tool name, never your prompts or code.</value>
+  </data>
+  <data name="Hooks_File" xml:space="preserve">
+    <value>File: {0}</value>
+  </data>
+  <data name="Hooks_Install" xml:space="preserve">
+    <value>Add hooks</value>
+  </data>
+  <data name="Hooks_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Hooks_Remove" xml:space="preserve">
+    <value>Remove hooks</value>
+  </data>
+  <data name="Hooks_Error" xml:space="preserve">
+    <value>Couldn't change Claude Code settings: {0}</value>
+  </data>
+  <data name="Hooks_InvalidSettings" xml:space="preserve">
+    <value>Claude Code settings.json is not valid JSON, so it was left untouched.</value>
+  </data>
 </root>

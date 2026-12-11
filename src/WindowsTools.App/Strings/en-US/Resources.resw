@@ -183,4 +183,34 @@
   <data name="Install_UninstallDialog_Cancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="Module_tools_Name" xml:space="preserve">
+    <value>Tools</value>
+  </data>
+  <data name="Module_tools_Description" xml:space="preserve">
+    <value>Everyday utilities including keep-awake.</value>
+  </data>
+  <data name="Module_monitor_Name" xml:space="preserve">
+    <value>System Monitor</value>
+  </data>
+  <data name="Module_monitor_Description" xml:space="preserve">
+    <value>Power status, battery health, and power mode monitor.</value>
+  </data>
+  <data name="Module_island_Name" xml:space="preserve">
+    <value>Island</value>
+  </data>
+  <data name="Module_island_Description" xml:space="preserve">
+    <value>Top-screen activity overlay pill for active modules and AI agents.</value>
+  </data>
+  <data name="Module_agents_Name" xml:space="preserve">
+    <value>AI Agents</value>
+  </data>
+  <data name="Module_agents_Description" xml:space="preserve">
+    <value>Live sessions, tokens and state of local coding agents.</value>
+  </data>
+  <data name="HotkeyBox_Placeholder" xml:space="preserve">
+    <value>Press shortcut...</value>
+  </data>
+  <data name="HotkeyBox_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
 </root>

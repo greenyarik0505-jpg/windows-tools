@@ -5,6 +5,8 @@ using Microsoft.UI.Xaml;
 using WindowsTools.App.Services;
 using WindowsTools.Core;
 using WindowsTools.Core.Activities;
+using WindowsTools.Core.Hooks;
+using WindowsTools.Core.Hotkeys;
 using WindowsTools.Core.Installing;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
@@ -14,6 +16,8 @@ using WindowsTools.Core.Tray;
 using WindowsTools.Core.Updates;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Agents;
+using WindowsTools.Modules.Display;
+using WindowsTools.Modules.Input;
 using WindowsTools.Modules.Island;
 using WindowsTools.Modules.Monitor;
 using WindowsTools.Modules.Tools;
@@ -44,6 +48,11 @@ public partial class App : Application, IDisposable
         var uiDispatcher = DispatcherQueue.GetForCurrentThread();
         var collection = new ServiceCollection();
         var modules = CreateModules();
+
+        // Backends first: the container disposes services in reverse order, so hooks and
+        // hotkeys are released before the Win32 backends that own their threads.
+        collection.AddSingleton<IHookBackend, GlobalHookBackend>();
+        collection.AddSingleton<IHotkeyBackend, GlobalHotkeyBackend>();
         collection.AddWindowsToolsCore(modules);
         collection.AddSingleton<ThemeService>();
         collection.AddSingleton<IInstallRegistrationStore, WindowsInstallStore>();
@@ -93,6 +102,11 @@ public partial class App : Application, IDisposable
             new AgentsModule(
                 sp.GetRequiredService<IActivityHub>(),
                 sp.GetRequiredService<ILoggerFactory>()));
+        collection.AddSingleton<IModule>(sp =>
+            new DisplayModule(
+                sp.GetRequiredService<ILocalizationService>(),
+                sp.GetRequiredService<ITrayHost>(),
+                sp.GetRequiredService<ILogger<DisplayModule>>()));
         _services = collection.BuildServiceProvider();
 
         foreach (var module in modules)
@@ -104,6 +118,10 @@ public partial class App : Application, IDisposable
             else if (module is MonitorModule monitorModule)
             {
                 monitorModule.AttachServices(_services);
+            }
+            else if (module is InputModule inputModule)
+            {
+                inputModule.AttachServices(_services);
             }
         }
     }
@@ -156,6 +174,7 @@ public partial class App : Application, IDisposable
 
         var trayHost = _services.GetRequiredService<ITrayHost>();
         trayHost.SettingsRequested += OnSettingsRequested;
+        trayHost.BadgeChanged += OnTrayBadgeChanged;
 
         _trayFlyoutWindow = new TrayFlyoutWindow(trayHost, localizationService, themeService);
         _trayIconHost = new TrayIconHost(
@@ -167,7 +186,18 @@ public partial class App : Application, IDisposable
         _trayIconHost.SecondInstanceActivated += OnSecondInstanceActivated;
         _trayIconHost.SettingsClicked += OnTraySettingsClicked;
         _trayIconHost.ExitClicked += OnTrayExitClicked;
+        _trayIconHost.SetBadgeText(trayHost.BadgeText);
         localizationService.LanguageChanged += OnLanguageChanged;
+    }
+
+    private void OnTrayBadgeChanged(object? sender, EventArgs e)
+    {
+        if (sender is not ITrayHost trayHost)
+        {
+            return;
+        }
+
+        _trayFlyoutWindow?.DispatcherQueue.TryEnqueue(() => _trayIconHost?.SetBadgeText(trayHost.BadgeText));
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)
@@ -182,7 +212,7 @@ public partial class App : Application, IDisposable
     }
 
     private static IReadOnlyList<IModule> CreateModules() =>
-        (IModule[])[new ToolsModule(), new MonitorModule()];
+        (IModule[])[new ToolsModule(), new MonitorModule(), new InputModule()];
 
     private void OnTrayPrimaryClicked(object? sender, (int X, int Y) anchor)
     {
@@ -305,6 +335,7 @@ public partial class App : Application, IDisposable
         if (trayHost is not null)
         {
             trayHost.SettingsRequested -= OnSettingsRequested;
+            trayHost.BadgeChanged -= OnTrayBadgeChanged;
         }
 
         var localizationService = _services.GetService<ILocalizationService>();
