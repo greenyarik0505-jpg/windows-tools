@@ -159,6 +159,30 @@
   <data name="Settings_Updates_Status_Error" xml:space="preserve">
     <value>Не вдалося перевірити або підтвердити оновлення.</value>
   </data>
+  <data name="Module_tools_Name" xml:space="preserve">
+    <value>Інструменти</value>
+  </data>
+  <data name="Module_tools_Description" xml:space="preserve">
+    <value>Щоденні утиліти, включно з забороною сну (keep-awake).</value>
+  </data>
+  <data name="Module_monitor_Name" xml:space="preserve">
+    <value>Системний монітор</value>
+  </data>
+  <data name="Module_monitor_Description" xml:space="preserve">
+    <value>Стан живлення, здоров'я батареї та режим продуктивності.</value>
+  </data>
+  <data name="Module_island_Name" xml:space="preserve">
+    <value>Island</value>
+  </data>
+  <data name="Module_island_Description" xml:space="preserve">
+    <value>Верхній оверлей-пігулка для активностей модулів та AI-агентів.</value>
+  </data>
+  <data name="Module_agents_Name" xml:space="preserve">
+    <value>AI-агенти</value>
+  </data>
+  <data name="Module_agents_Description" xml:space="preserve">
+    <value>Живі сесії, токени та стан локальних AI-агентів.</value>
+  </data>
   <data name="HotkeyBox_Placeholder" xml:space="preserve">
     <value>Натисніть комбінацію клавіш...</value>
   </data>
