@@ -6,6 +6,7 @@ using WindowsTools.App.Services;
 using WindowsTools.Core;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Hooks;
+using WindowsTools.Core.Hotkeys;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
@@ -45,9 +46,10 @@ public partial class App : Application, IDisposable
         var collection = new ServiceCollection();
         var modules = CreateModules();
 
-        // Backends first: the container disposes services in reverse order, so hooks
-        // are released before the Win32 backend that owns their thread.
+        // Backends first: the container disposes services in reverse order, so hooks and
+        // hotkeys are released before the Win32 backends that own their threads.
         collection.AddSingleton<IHookBackend, GlobalHookBackend>();
+        collection.AddSingleton<IHotkeyBackend, GlobalHotkeyBackend>();
         collection.AddWindowsToolsCore(modules);
         collection.AddSingleton<ThemeService>();
         collection.AddSingleton<IAutostartStore, RegistryAutostartStore>();
