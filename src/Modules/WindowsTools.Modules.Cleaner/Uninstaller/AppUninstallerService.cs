@@ -165,15 +165,21 @@ public sealed class AppUninstallerService
 
             foreach (var dir in Directory.EnumerateDirectories(root))
             {
-                var dirName = Path.GetFileName(dir);
-                if (tokens.Any(t => dirName.Contains(t, StringComparison.OrdinalIgnoreCase)))
+                // Look one level deeper as well: leftovers often live in Vendor\AppName.
+                var match = MatchDirectory(dir, tokens);
+                if (match is not null)
                 {
-                    results.Add(new LeftoverCandidate
+                    results.Add(match);
+                    continue;
+                }
+
+                foreach (var nested in Directory.EnumerateDirectories(dir))
+                {
+                    match = MatchDirectory(nested, tokens);
+                    if (match is not null)
                     {
-                        TargetPath = dir,
-                        IsRegistryKey = false,
-                        IsSelected = false
-                    });
+                        results.Add(match);
+                    }
                 }
             }
         }
@@ -321,11 +327,30 @@ public sealed class AppUninstallerService
         return removed;
     }
 
-    private static string[] GetMatchTokens(InstalledAppEntry app) =>
-        new[] { app.DisplayName, app.Publisher }
-            .Where(static t => !string.IsNullOrWhiteSpace(t) && t.Length >= 3)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+    private static LeftoverCandidate? MatchDirectory(string path, string[] tokens)
+    {
+        var name = Path.GetFileName(path);
+        return tokens.Any(t => name.Contains(t, StringComparison.OrdinalIgnoreCase))
+            ? new LeftoverCandidate { TargetPath = path, IsRegistryKey = false, IsSelected = false }
+            : null;
+    }
+
+    // Only the app's own name is used. A publisher such as "Microsoft" would match
+    // thousands of unrelated folders, and the user could delete the wrong ones.
+    private static string[] GetMatchTokens(InstalledAppEntry app)
+    {
+        if (string.IsNullOrWhiteSpace(app.DisplayName))
+        {
+            return [];
+        }
+
+        var tokens = new List<string> { app.DisplayName };
+        tokens.AddRange(app.DisplayName
+            .Split([' ', '-', '_', '.', '(', ')', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(static word => word.Length >= 4));
+
+        return tokens.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
 
     private static (string FileName, string Arguments) SplitCommand(string command)
     {

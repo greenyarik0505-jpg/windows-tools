@@ -224,7 +224,9 @@ internal sealed class CleanerSettingsView
         {
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
         };
 
         _leftovers = [.. AppUninstallerService.FindLeftoverDirectories(app, roots), .. AppUninstallerService.FindLeftoverRegistryKeys(app)];

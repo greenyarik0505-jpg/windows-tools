@@ -132,6 +132,19 @@ public sealed class CleanerModuleTests : IDisposable
     }
 
     [Fact]
+    public void LeftoverFinderIgnoresPublisherOnlyFoldersAndFindsNestedAppFolders()
+    {
+        Directory.CreateDirectory(Path.Combine(_tempDir, "Acme"));
+        Directory.CreateDirectory(Path.Combine(_tempDir, "Acme", "MyCoolApp"));
+
+        var app = new InstalledAppEntry("id1", "MyCoolApp", "Acme", "1.0", "uninstall.exe", false);
+        var leftovers = AppUninstallerService.FindLeftoverDirectories(app, [_tempDir]);
+
+        Assert.Single(leftovers);
+        Assert.EndsWith(@"Acme\MyCoolApp", leftovers[0].TargetPath, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void RegistryLeftoversAreBackedUpBeforeRemoval()
     {
         const string keyPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\WindowsToolsTestApp";
