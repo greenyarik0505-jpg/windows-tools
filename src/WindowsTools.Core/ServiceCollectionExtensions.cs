@@ -3,10 +3,12 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Hooks;
+using WindowsTools.Core.Hotkeys;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Logging;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
+using WindowsTools.Core.Telemetry;
 using WindowsTools.Core.Tray;
 using WindowsTools.Core.Updates;
 
@@ -56,7 +58,9 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<ILocalizationService, LocalizationService>();
         services.TryAddSingleton<ITrayHost, TrayHost>();
         services.TryAddSingleton<IActivityHub, ActivityHub>();
+        services.TryAddSingleton<ISystemThermalSource>(_ => new NamedPipeThermalSource());
         services.TryAddSingleton<IHookService, HookService>();
+        services.TryAddSingleton<IHotkeyService, HotkeyService>();
         services.TryAddSingleton<IUpdateService>(_ => new GitHubUpdateService());
 
         var moduleList = modules.ToList();
