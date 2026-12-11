@@ -42,4 +42,37 @@
   <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
     <value>2 hours</value>
   </data>
+  <data name="KillProcess_Title" xml:space="preserve">
+    <value>Kill Process</value>
+  </data>
+  <data name="KillProcess_SearchPlaceholder" xml:space="preserve">
+    <value>Search by name, title, or PID...</value>
+  </data>
+  <data name="KillProcess_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="KillProcess_Kill" xml:space="preserve">
+    <value>Kill</value>
+  </data>
+  <data name="KillProcess_KillTree" xml:space="preserve">
+    <value>Kill tree</value>
+  </data>
+  <data name="KillProcess_KillTreeConfirm" xml:space="preserve">
+    <value>Terminate process tree for {0} ({1})?</value>
+  </data>
+  <data name="KillProcess_Confirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="KillProcess_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="KillProcess_Restart" xml:space="preserve">
+    <value>Restart</value>
+  </data>
+  <data name="KillProcess_Protected" xml:space="preserve">
+    <value>Protected</value>
+  </data>
+  <data name="KillProcess_Empty" xml:space="preserve">
+    <value>No matching processes</value>
+  </data>
 </root>
