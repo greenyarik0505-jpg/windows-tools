@@ -7,6 +7,7 @@ CreateBitmap
 CreateDIBSection
 CreateIconIndirect
 CreatePopupMenu
+CreateRoundRectRgn
 CreateWindowExW
 DefSubclassProc
 DefWindowProcW
@@ -23,6 +24,7 @@ DisplayConfigGetDeviceInfo
 DUPLICATE_HANDLE_OPTIONS
 DuplicateHandle
 DwmGetWindowAttribute
+DwmSetWindowAttribute
 DWMWINDOWATTRIBUTE
 EVENT_SYSTEM_FOREGROUND
 EVENT_SYSTEM_MINIMIZEEND
@@ -79,6 +81,7 @@ SetVCPFeature
 SetWinEventHook
 SetWindowLongPtrW
 SetWindowPos
+SetWindowRgn
 SetWindowSubclass
 SetWindowsHookExW
 Shell_NotifyIconGetRect

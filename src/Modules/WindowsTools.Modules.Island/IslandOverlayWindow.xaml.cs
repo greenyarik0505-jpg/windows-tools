@@ -108,11 +108,12 @@ public sealed partial class IslandOverlayWindow : Window
         _collapseDelayTimer.IsRepeating = false;
         _collapseDelayTimer.Tick += OnCollapseDelayTick;
 
-        // Only polls while the Island actually has an active activity visible on screen (0% CPU when idle).
+        // Polls every second while the Island module is active so fullscreen apps suppress the overlay cleanly.
         _fullscreenTimer = DispatcherQueue.CreateTimer();
         _fullscreenTimer.Interval = TimeSpan.FromSeconds(1);
         _fullscreenTimer.IsRepeating = true;
         _fullscreenTimer.Tick += OnFullscreenCheckTick;
+        _fullscreenTimer.Start();
 
         // Drives the window size only while a size transition is in flight; stopped the rest of the time.
         _sizeAnimationTimer = DispatcherQueue.CreateTimer();
@@ -233,7 +234,7 @@ public sealed partial class IslandOverlayWindow : Window
             RenderState();
             RepositionAndSyncVisibility(animate: true);
 
-            if (_viewModel.FeaturedActivity is null || _viewModel.IsHiddenForFullscreen)
+            if (!_viewModel.IsVisible)
             {
                 return;
             }
@@ -404,6 +405,7 @@ public sealed partial class IslandOverlayWindow : Window
             CollapsedTitleText.Text = IslandStrings.Get("Island_IdleTitle", "WindowsTools");
             ExpandedTitleText.Text = IslandStrings.Get("Island_IdleTitle", "WindowsTools");
             ExpandedSubtitleText.Text = IslandStrings.Get("Island_IdleSubtitle", "No active events");
+            ExpandedSubtitleText.Visibility = Visibility.Visible;
             CollapsedExtraBadge.Visibility = Visibility.Collapsed;
             CollapsedWaitingBadge.Visibility = Visibility.Collapsed;
             WaitingBadge.Visibility = Visibility.Collapsed;
@@ -579,20 +581,7 @@ public sealed partial class IslandOverlayWindow : Window
 
     private void RepositionAndSyncVisibility(bool animate = false)
     {
-        var hasActivity = _viewModel.FeaturedActivity is not null;
-        if (hasActivity)
-        {
-            if (!_fullscreenTimer.IsRunning)
-            {
-                _fullscreenTimer.Start();
-            }
-        }
-        else
-        {
-            _fullscreenTimer.Stop();
-        }
-
-        if (!hasActivity || _viewModel.IsHiddenForFullscreen)
+        if (!_viewModel.IsVisible)
         {
             StopSizeAnimation();
             SyncCollapsedPulse(false);
@@ -641,6 +630,7 @@ public sealed partial class IslandOverlayWindow : Window
         var heightPx = target.Height;
         var pos = IslandPlacementCalculator.ComputeTopCenterPosition(bounds, widthPx, heightPx, topOffsetPx);
 
+        AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(pos.X, pos.Y, widthPx, heightPx));
         AppWindow.Show(activateWindow: false);
         _isWindowShown = true;
         var positioned = OverlayWindowInterop.SetTopMostBoundsNoActivate(_hwnd, pos.X, pos.Y, widthPx, heightPx);
