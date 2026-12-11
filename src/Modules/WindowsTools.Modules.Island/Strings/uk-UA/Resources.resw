@@ -126,6 +126,33 @@
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Невідомий виконавець</value>
   </data>
+  <data name="Island_Watch_Monitoring" xml:space="preserve">
+    <value>Стеження за областю</value>
+  </data>
+  <data name="Island_Watch_Triggered" xml:space="preserve">
+    <value>Умову виконано!</value>
+  </data>
+  <data name="Island_Watch_StartFirst" xml:space="preserve">
+    <value>Стежити за вікном</value>
+  </data>
+  <data name="Island_Watch_Stop" xml:space="preserve">
+    <value>Зупинити стеження</value>
+  </data>
+  <data name="Island_Watch_PickWindow" xml:space="preserve">
+    <value>Оберіть вікно</value>
+  </data>
+  <data name="Island_Watch_ModeChange" xml:space="preserve">
+    <value>Будь-яка зміна</value>
+  </data>
+  <data name="Island_Watch_ModeSettled" xml:space="preserve">
+    <value>Перестало змінюватися</value>
+  </data>
+  <data name="Island_Watch_ModeText" xml:space="preserve">
+    <value>З'явився текст</value>
+  </data>
+  <data name="Island_Watch_TargetText" xml:space="preserve">
+    <value>Текст для пошуку...</value>
+  </data>
   <data name="Island_Calendar_Title" xml:space="preserve">
     <value>Календар</value>
   </data>
