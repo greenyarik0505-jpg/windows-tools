@@ -372,12 +372,14 @@ public sealed class MonitorModule : IModule, IDisposable
 
         void OnSnapshotChanged(object? sender, EventArgs e)
         {
-            if (panel.XamlRoot?.IsHostVisible != true)
+            // Raised on a thread-pool timer: XamlRoot may only be read on the UI thread.
+            panel.DispatcherQueue?.TryEnqueue(() =>
             {
-                return;
-            }
-
-            panel.DispatcherQueue?.TryEnqueue(() => ApplySnapshot(service.LatestSnapshot));
+                if (panel.XamlRoot?.IsHostVisible == true)
+                {
+                    ApplySnapshot(service.LatestSnapshot);
+                }
+            });
         }
 
         XamlRoot? trackedRoot = null;
@@ -716,12 +718,14 @@ public sealed class MonitorModule : IModule, IDisposable
 
         void OnMetricsChanged(object? sender, EventArgs e)
         {
-            if (panel.XamlRoot?.IsHostVisible != true)
+            // Raised on a thread-pool timer: XamlRoot may only be read on the UI thread.
+            panel.DispatcherQueue?.TryEnqueue(() =>
             {
-                return;
-            }
-
-            panel.DispatcherQueue?.TryEnqueue(() => ApplyMetrics(service.LatestSnapshot));
+                if (panel.XamlRoot?.IsHostVisible == true)
+                {
+                    ApplyMetrics(service.LatestSnapshot);
+                }
+            });
         }
 
         XamlRoot? trackedRoot = null;
@@ -906,12 +910,14 @@ public sealed class MonitorModule : IModule, IDisposable
 
         void OnChanged(object? sender, EventArgs e)
         {
-            if (panel.XamlRoot?.IsHostVisible != true)
+            // Raised on a thread-pool timer: XamlRoot may only be read on the UI thread.
+            panel.DispatcherQueue?.TryEnqueue(() =>
             {
-                return;
-            }
-
-            panel.DispatcherQueue?.TryEnqueue(() => ApplySnapshot(service.LatestSnapshot));
+                if (panel.XamlRoot?.IsHostVisible == true)
+                {
+                    ApplySnapshot(service.LatestSnapshot);
+                }
+            });
         }
 
         XamlRoot? trackedRoot = null;
@@ -1024,12 +1030,14 @@ public sealed class MonitorModule : IModule, IDisposable
 
         void OnUsbChanged(object? sender, EventArgs e)
         {
-            if (panel.XamlRoot?.IsHostVisible != true)
+            // Raised on a thread-pool timer: XamlRoot may only be read on the UI thread.
+            panel.DispatcherQueue?.TryEnqueue(() =>
             {
-                return;
-            }
-
-            panel.DispatcherQueue?.TryEnqueue(RenderUsb);
+                if (panel.XamlRoot?.IsHostVisible == true)
+                {
+                    RenderUsb();
+                }
+            });
         }
 
         panel.Loaded += (_, _) =>
@@ -1113,8 +1121,14 @@ public sealed class MonitorModule : IModule, IDisposable
 
         void OnGpuChanged(object? sender, EventArgs e)
         {
-            if (panel.XamlRoot?.IsHostVisible != true) { return; }
-            panel.DispatcherQueue?.TryEnqueue(() => ApplyGpu(gpuService.LatestSnapshot));
+            // Raised on a thread-pool timer: XamlRoot may only be read on the UI thread.
+            panel.DispatcherQueue?.TryEnqueue(() =>
+            {
+                if (panel.XamlRoot?.IsHostVisible == true)
+                {
+                    ApplyGpu(gpuService.LatestSnapshot);
+                }
+            });
         }
 
         XamlRoot? trackedRoot = null;

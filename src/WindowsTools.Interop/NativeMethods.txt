@@ -19,6 +19,9 @@ DestroyPhysicalMonitors
 DestroyWindow
 DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS
 DispatchMessageW
+DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO
+DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2
+DISPLAYCONFIG_SDR_WHITE_LEVEL
 DISPLAYCONFIG_SOURCE_DEVICE_NAME
 DISPLAYCONFIG_TARGET_DEVICE_NAME
 DisplayConfigGetDeviceInfo
@@ -59,6 +62,14 @@ IMMNotificationClient
 HWND_MESSAGE
 IsZoomed
 MMDeviceEnumerator
+IsZoomed
+MMDeviceEnumerator
+HWND_MESSAGE
+IsZoomed
+MagGetFullscreenColorEffect
+MagInitialize
+MagSetFullscreenColorEffect
+MagUninitialize
 KBDLLHOOKSTRUCT
 MonitorFromPoint
 MonitorFromWindow

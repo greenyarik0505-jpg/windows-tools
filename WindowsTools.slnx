@@ -5,6 +5,11 @@
     <Platform Name="x64" />
   </Configurations>
   <Folder Name="/src/">
+    <Project Path="src/Modules/WindowsTools.Modules.Tools/WindowsTools.Modules.Tools.csproj">
+      <Platform Solution="*|Any CPU" Project="x64" />
+      <Platform Solution="*|ARM64" Project="ARM64" />
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
     <Project Path="src/WindowsTools.App/WindowsTools.App.csproj">
       <Platform Solution="*|Any CPU" Project="x64" />
       <Platform Solution="*|ARM64" Project="ARM64" />
@@ -16,14 +21,14 @@
       <Platform Solution="*|ARM64" Project="ARM64" />
       <Platform Solution="*|x64" Project="x64" />
     </Project>
-    <Project Path="src/Modules/WindowsTools.Modules.Tools/WindowsTools.Modules.Tools.csproj">
+  </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/WindowsTools.Modules.Agents/WindowsTools.Modules.Agents.csproj">
       <Platform Solution="*|Any CPU" Project="x64" />
       <Platform Solution="*|ARM64" Project="ARM64" />
       <Platform Solution="*|x64" Project="x64" />
     </Project>
-  </Folder>
-  <Folder Name="/src/Modules/">
-    <Project Path="src/Modules/WindowsTools.Modules.Agents/WindowsTools.Modules.Agents.csproj">
+    <Project Path="src/Modules/WindowsTools.Modules.Display/WindowsTools.Modules.Display.csproj">
       <Platform Solution="*|Any CPU" Project="x64" />
       <Platform Solution="*|ARM64" Project="ARM64" />
       <Platform Solution="*|x64" Project="x64" />
@@ -67,6 +72,11 @@
       <Platform Solution="*|x64" Project="x64" />
     </Project>
     <Project Path="tests/WindowsTools.Modules.Agents.Tests/WindowsTools.Modules.Agents.Tests.csproj">
+      <Platform Solution="*|Any CPU" Project="x64" />
+      <Platform Solution="*|ARM64" Project="ARM64" />
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
+    <Project Path="tests/WindowsTools.Modules.Display.Tests/WindowsTools.Modules.Display.Tests.csproj">
       <Platform Solution="*|Any CPU" Project="x64" />
       <Platform Solution="*|ARM64" Project="ARM64" />
       <Platform Solution="*|x64" Project="x64" />
