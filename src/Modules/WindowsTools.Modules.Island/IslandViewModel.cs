@@ -118,6 +118,12 @@ public sealed class IslandViewModel : IDisposable
     }
 
     /// <summary>
+    /// Gets a value indicating whether the Island overlay should be visible on screen.
+    /// Remains visible in idle state unless suppressed by a fullscreen application.
+    /// </summary>
+    public bool IsVisible => !IsHiddenForFullscreen;
+
+    /// <summary>
     /// Expands the Island overlay.
     /// </summary>
     public void Expand()
