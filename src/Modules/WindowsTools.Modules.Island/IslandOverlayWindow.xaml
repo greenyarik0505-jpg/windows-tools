@@ -22,15 +22,28 @@
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
 
-          <Ellipse
-            x:Name="StatusDot"
+          <Grid
             Grid.Column="0"
             Width="8"
             Height="8"
-            VerticalAlignment="Center"
-            Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+            VerticalAlignment="Center">
+            <!-- Soft halo that breathes around the dot while something waits for the user. -->
+            <Ellipse
+              x:Name="StatusHalo"
+              Width="8"
+              Height="8"
+              Opacity="0"
+              IsHitTestVisible="False"
+              Fill="{ThemeResource SystemFillColorCautionBrush}" />
+            <Ellipse
+              x:Name="StatusDot"
+              Width="8"
+              Height="8"
+              Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+          </Grid>
 
           <TextBlock
             x:Name="CollapsedTitleText"
@@ -40,8 +53,22 @@
             Style="{StaticResource CaptionTextBlockStyle}" />
 
           <Border
-            x:Name="CollapsedExtraBadge"
+            x:Name="CollapsedWaitingBadge"
             Grid.Column="2"
+            Visibility="Collapsed"
+            CornerRadius="8"
+            Padding="6,1"
+            Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
+            VerticalAlignment="Center">
+            <TextBlock
+              x:Name="CollapsedWaitingText"
+              Foreground="{ThemeResource SystemFillColorCautionBrush}"
+              Style="{StaticResource CaptionTextBlockStyle}" />
+          </Border>
+
+          <Border
+            x:Name="CollapsedExtraBadge"
+            Grid.Column="3"
             Visibility="Collapsed"
             CornerRadius="8"
             Padding="6,1"
