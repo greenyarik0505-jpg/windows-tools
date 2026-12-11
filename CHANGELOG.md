@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/greenyarik0505-jpg/windows-tools/compare/v0.3.0...v0.4.0) (2026-12-11)
+
+
+### Features
+
+* **island:** add music bars that move while media plays ([#172](https://github.com/greenyarik0505-jpg/windows-tools/issues/172)) ([fa6253b](https://github.com/greenyarik0505-jpg/windows-tools/commit/fa6253b159e3356d6a96d5f1638cd2b74ab485ac))
+
 ## [0.3.0](https://github.com/greenyarik0505-jpg/windows-tools/compare/v0.2.0...v0.3.0) (2026-12-11)
 
 
