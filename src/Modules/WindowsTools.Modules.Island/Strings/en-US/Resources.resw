@@ -159,4 +159,7 @@
   <data name="Island_Agents_ListName" xml:space="preserve">
     <value>Agent sessions</value>
   </data>
+  <data name="Island_Media_UpNextHeader" xml:space="preserve">
+    <value>Up next</value>
+  </data>
 </root>

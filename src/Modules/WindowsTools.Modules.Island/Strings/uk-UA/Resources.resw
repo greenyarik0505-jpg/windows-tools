@@ -159,4 +159,7 @@
   <data name="Island_Agents_ListName" xml:space="preserve">
     <value>Сесії агентів</value>
   </data>
+  <data name="Island_Media_UpNextHeader" xml:space="preserve">
+    <value>Далі в черзі</value>
+  </data>
 </root>
