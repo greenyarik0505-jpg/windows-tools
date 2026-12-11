@@ -126,4 +126,7 @@
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Unknown artist</value>
   </data>
+  <data name="Island_Media_UpNextHeader" xml:space="preserve">
+    <value>Up next</value>
+  </data>
 </root>
