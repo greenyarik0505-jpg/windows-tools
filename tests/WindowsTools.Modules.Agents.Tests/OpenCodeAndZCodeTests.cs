@@ -86,9 +86,11 @@ public sealed class OpenCodeAndZCodeTests : IDisposable
                 ('ses_idle_recent', NULL, 'C:\Work\Api', 'gpt-6-luna', 100, 20, 0, 0, 0, {{{nowMs - 60000}}}, {{{nowMs - 30000}}}, NULL),
                 ('ses_sub', 'ses_active', 'D:/Repos/MyApp', 'gpt-6-luna', 999, 999, 0, 0, 0, {{{nowMs}}}, {{{nowMs}}}, NULL),
                 ('ses_arch', NULL, 'D:/Repos/MyApp', 'gpt-6-luna', 999, 999, 0, 0, 0, {{{nowMs}}}, {{{nowMs}}}, {{{nowMs}}}),
-                ('ses_stale', NULL, 'D:/Repos/Old', 'gpt-6-luna', 10, 10, 0, 0, 0, {{{oldMs}}}, {{{oldMs}}}, NULL);
+                ('ses_stale', NULL, 'D:/Repos/Old', 'gpt-6-luna', 10, 10, 0, 0, 0, {{{oldMs}}}, {{{oldMs}}}, NULL),
+                ('ses_crashed_run', NULL, 'D:/Repos/Crashed', 'gpt-6-luna', 10, 10, 0, 0, 0, {{{oldMs}}}, {{{oldMs}}}, NULL);
             INSERT INTO part VALUES
-                ('prt_1', 'ses_active', {{{nowMs - 500}}}, '{"type":"tool","tool":"bash","state":{"status":"running"}}');
+                ('prt_1', 'ses_active', {{{nowMs - 500}}}, '{"type":"tool","tool":"bash","state":{"status":"running"}}'),
+                ('prt_2', 'ses_crashed_run', {{{oldMs + 100}}}, '{"type":"tool","tool":"bash","state":{"status":"running"}}');
             """);
 
         var provider = new OpenCodeProvider(
@@ -198,12 +200,14 @@ public sealed class OpenCodeAndZCodeTests : IDisposable
             """);
 
         var nowMs = _now.ToUnixTimeMilliseconds();
+        var crashedMs = (_now - TimeSpan.FromHours(2)).ToUnixTimeMilliseconds();
         ExecuteSql(
             dbPath,
             $"""
             INSERT INTO session VALUES
                 ('z_1', 'D:\Projects\AppOne', 'Refactor Auth', 'running', {nowMs - 5000}, {nowMs - 100}),
-                ('z_2', 'D:\Projects\AppTwo', 'Review', 'waiting_permission', {nowMs - 4000}, {nowMs - 200});
+                ('z_2', 'D:\Projects\AppTwo', 'Review', 'waiting_permission', {nowMs - 4000}, {nowMs - 200}),
+                ('z_crashed', 'D:\Projects\OldCrash', 'Abandoned', 'running', {crashedMs - 1000}, {crashedMs});
             INSERT INTO model_usage VALUES
                 ('mu_1', 'z_1', 'glm-5.4', 500, 120, 30, 10, 200);
             INSERT INTO tool_usage VALUES

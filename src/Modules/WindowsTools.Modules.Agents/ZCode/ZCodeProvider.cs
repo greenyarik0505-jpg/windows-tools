@@ -14,6 +14,8 @@ namespace WindowsTools.Modules.Agents.ZCode;
 public sealed partial class ZCodeProvider : IAgentProvider
 {
     private static readonly TimeSpan _recentWindow = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan _runningStaleWindow = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan _waitingStaleWindow = TimeSpan.FromMinutes(60);
     private static readonly string[] _processFragments = ["zcode"];
     private static readonly string[] _configKeys = ["dataBaseDir", "dataStoragePath", "dataDir"];
     private static readonly string[] _sessionTables = ["session", "sessions", "tasks", "task_index"];
@@ -381,7 +383,9 @@ public sealed partial class ZCodeProvider : IAgentProvider
             var statusRaw = SqliteReadOnlyDatabase.ReadString(reader, ordinals, "status");
             var state = MapStatus(statusRaw, !string.IsNullOrWhiteSpace(activeTool));
 
-            if (state == AgentSessionState.Idle && updated < cutoff)
+            if ((state == AgentSessionState.Idle && updated < cutoff) ||
+                (state == AgentSessionState.Working && updated < now - _runningStaleWindow) ||
+                (state == AgentSessionState.WaitingForUser && updated < now - _waitingStaleWindow))
             {
                 continue;
             }

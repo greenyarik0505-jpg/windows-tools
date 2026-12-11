@@ -13,6 +13,7 @@ namespace WindowsTools.Modules.Agents.OpenCode;
 public sealed partial class OpenCodeProvider : IAgentProvider
 {
     private static readonly TimeSpan _recentWindow = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan _runningStaleWindow = TimeSpan.FromMinutes(10);
     private static readonly string[] _processFragments = ["opencode"];
     private static readonly string[] _sessionColumns =
     [
@@ -339,7 +340,8 @@ public sealed partial class OpenCodeProvider : IAgentProvider
                 ? AgentSessionState.Working
                 : AgentSessionState.Idle;
 
-            if (state == AgentSessionState.Idle && updated < cutoff)
+            if ((state == AgentSessionState.Idle && updated < cutoff) ||
+                (state == AgentSessionState.Working && updated < now - _runningStaleWindow))
             {
                 continue;
             }
