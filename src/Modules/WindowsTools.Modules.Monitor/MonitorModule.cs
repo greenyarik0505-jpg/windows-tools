@@ -9,12 +9,14 @@ using Microsoft.UI.Xaml.Media;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
+using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
 using WindowsTools.Modules.Monitor.Gpu;
 using WindowsTools.Modules.Monitor.NetworkDisk;
 using WindowsTools.Modules.Monitor.Power;
 using WindowsTools.Modules.Monitor.SystemMetrics;
 using WindowsTools.Modules.Monitor.Usb;
+using WindowsTools.Modules.Monitor.Widgets;
 
 namespace WindowsTools.Modules.Monitor;
 
@@ -48,6 +50,12 @@ public sealed class MonitorModule : IModule, IDisposable
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<IPowerTelemetrySource, WindowsPowerTelemetrySource>();
         services.TryAddSingleton<PowerMonitorService>();
+        services.TryAddSingleton(sp => new MonitorWidgetsService(
+            sp.GetRequiredService<PowerMonitorService>(),
+            sp.GetRequiredService<ILocalizationService>(),
+            sp.GetService<ISettingsStore>(),
+            sp.GetService<IActivityHub>(),
+            expandedFactory: svc => new MonitorWidgetsPanel(svc, sp.GetRequiredService<ILocalizationService>())));
         services.TryAddSingleton<ISystemMetricsSource, WindowsSystemMetricsSource>();
         services.TryAddSingleton<SystemMetricsService>();
         services.TryAddSingleton<INetworkDiskSource, WindowsNetworkDiskSource>();
@@ -75,6 +83,13 @@ public sealed class MonitorModule : IModule, IDisposable
 
         var monitorService = _services.GetRequiredService<PowerMonitorService>();
         await monitorService.StartAsync(ct).ConfigureAwait(false);
+
+        var widgetsService = _services.GetService<MonitorWidgetsService>();
+        if (widgetsService is not null)
+        {
+            await widgetsService.StartAsync(ct).ConfigureAwait(false);
+        }
+
         var metricsService = _services.GetService<SystemMetricsService>();
         var netDiskService = _services.GetService<NetworkDiskService>();
         var gpuService = _services.GetService<GpuMonitorService>();
@@ -86,9 +101,9 @@ public sealed class MonitorModule : IModule, IDisposable
         }
 
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, gpuService, localization);
+        RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, localization);
 
-        _languageChangedHandler = (_, _) => RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, gpuService, localization);
+        _languageChangedHandler = (_, _) => RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, localization);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -106,6 +121,11 @@ public sealed class MonitorModule : IModule, IDisposable
         {
             _traySectionRegistration?.Dispose();
             _traySectionRegistration = null;
+        }
+
+        if (_services?.GetService<MonitorWidgetsService>() is { } widgetsService)
+        {
+            await widgetsService.StopAsync().ConfigureAwait(false);
         }
 
         _services?.GetService<PowerMonitorService>()?.Stop();
@@ -144,6 +164,7 @@ public sealed class MonitorModule : IModule, IDisposable
         NetworkDiskService? netDiskService,
         UsbMonitorService? usbService,
         GpuMonitorService? gpuService,
+        MonitorWidgetsService? widgetsService,
         ILocalizationService localization)
     {
         lock (_trayGate)
@@ -153,7 +174,7 @@ public sealed class MonitorModule : IModule, IDisposable
                 ModuleId,
                 localization.GetString(ModuleId, "Power_SectionTitle"),
                 Order: 20,
-                () => BuildFlyoutContent(monitorService, metricsService, netDiskService, usbService, gpuService, localization)));
+                () => BuildFlyoutContent(monitorService, metricsService, netDiskService, usbService, gpuService, widgetsService, localization)));
         }
     }
 
@@ -163,6 +184,7 @@ public sealed class MonitorModule : IModule, IDisposable
         NetworkDiskService? netDiskService,
         UsbMonitorService? usbService,
         GpuMonitorService? gpuService,
+        MonitorWidgetsService? widgetsService,
         ILocalizationService localization)
     {
         var panel = new StackPanel { Spacing = 8 };
@@ -365,6 +387,11 @@ public sealed class MonitorModule : IModule, IDisposable
         panel.Children.Add(batteryPanel);
         panel.Children.Add(energySaverBadge);
         panel.Children.Add(modeRow);
+        if (widgetsService is not null)
+        {
+            panel.Children.Add(new MonitorWidgetsPanel(widgetsService, localization));
+        }
+
         if (metricsService is not null)
         {
             panel.Children.Add(new Border
