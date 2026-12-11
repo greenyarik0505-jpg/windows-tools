@@ -145,8 +145,8 @@ public sealed class IslandViewModel : IDisposable
     }
 
     /// <summary>
-    /// Gets a value indicating whether the Island overlay should be visible on screen.
-    /// Remains visible in idle state unless suppressed by a fullscreen application.
+    /// Gets a value indicating whether the Island overlay should remain visible on screen.
+    /// Keeps the pill visible when idle unless suppressed by a fullscreen application.
     /// </summary>
     public bool IsVisible => !IsHiddenForFullscreen;
 

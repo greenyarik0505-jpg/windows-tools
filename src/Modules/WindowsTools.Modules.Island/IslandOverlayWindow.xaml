@@ -14,9 +14,8 @@
     PointerWheelChanged="OnPointerWheelChanged">
     <Border
       x:Name="PillContainer"
-      CornerRadius="20"
-      BorderThickness="1"
-      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+      CornerRadius="19"
+      BorderThickness="0"
       Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}"
       Padding="14,6">
       <Grid>
@@ -155,12 +154,18 @@
             Maximum="1"
             VerticalAlignment="Center" />
 
-          <StackPanel
-            x:Name="IndicatorsPanel"
+          <ScrollViewer
             Grid.Row="2"
-            Orientation="Horizontal"
-            Spacing="6"
-            Visibility="Collapsed" />
+            HorizontalScrollBarVisibility="Hidden"
+            VerticalScrollBarVisibility="Disabled"
+            HorizontalScrollMode="Enabled"
+            VerticalScrollMode="Disabled">
+            <StackPanel
+              x:Name="IndicatorsPanel"
+              Orientation="Horizontal"
+              Spacing="6"
+              Visibility="Collapsed" />
+          </ScrollViewer>
         </Grid>
       </Grid>
     </Border>
