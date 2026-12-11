@@ -13,7 +13,14 @@ public sealed record KeyboardHookEvent(
     int ScanCode,
     bool IsKeyDown,
     bool IsExtended,
-    bool IsInjected);
+    bool IsInjected)
+{
+    /// <summary>
+    /// Gets or sets a value indicating whether an interceptor swallowed the event.
+    /// The hook returns without passing it to the focused application.
+    /// </summary>
+    public bool Handled { get; set; }
+}
 
 /// <summary>
 /// Event data for a low-level mouse hook (<c>WH_MOUSE_LL</c>).
@@ -28,7 +35,14 @@ public sealed record MouseHookEvent(
     int X,
     int Y,
     int MouseData,
-    bool IsInjected);
+    bool IsInjected)
+{
+    /// <summary>
+    /// Gets or sets a value indicating whether an interceptor swallowed the event.
+    /// The hook returns without passing it to the focused application.
+    /// </summary>
+    public bool Handled { get; set; }
+}
 
 /// <summary>
 /// Event data for a WinEvent hook (<c>SetWinEventHook</c>).

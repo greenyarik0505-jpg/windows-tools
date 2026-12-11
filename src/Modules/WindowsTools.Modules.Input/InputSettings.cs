@@ -19,4 +19,9 @@ public sealed class InputSettings
     /// Gets or sets a value indicating whether pointer acceleration is turned off while the module runs.
     /// </summary>
     public bool DisablePointerAcceleration { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether Alt+F4, Ctrl+W and Ctrl+Q need a second press.
+    /// </summary>
+    public bool CloseProtection { get; set; }
 }

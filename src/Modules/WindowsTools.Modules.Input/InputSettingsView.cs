@@ -15,6 +15,7 @@ internal sealed class InputSettingsView
     private readonly ILocalizationService _localization;
     private readonly CheckBox _focusFollowsMouse;
     private readonly CheckBox _disablePointerAcceleration;
+    private readonly CheckBox _closeProtection;
 
     public InputSettingsView(
         InputSettings settings,
@@ -34,6 +35,11 @@ internal sealed class InputSettingsView
             Content = L("Input_DisablePointerAcceleration"),
             IsChecked = settings.DisablePointerAcceleration
         };
+        _closeProtection = new CheckBox
+        {
+            Content = L("Input_CloseProtection"),
+            IsChecked = settings.CloseProtection
+        };
     }
 
     public UIElement Create()
@@ -42,10 +48,13 @@ internal sealed class InputSettingsView
         _focusFollowsMouse.Unchecked += OnChanged;
         _disablePointerAcceleration.Checked += OnChanged;
         _disablePointerAcceleration.Unchecked += OnChanged;
+        _closeProtection.Checked += OnChanged;
+        _closeProtection.Unchecked += OnChanged;
 
         var panel = new StackPanel { Spacing = 8 };
         panel.Children.Add(_focusFollowsMouse);
         panel.Children.Add(_disablePointerAcceleration);
+        panel.Children.Add(_closeProtection);
         return panel;
     }
 
@@ -55,6 +64,7 @@ internal sealed class InputSettingsView
     {
         _settings.FocusFollowsMouse = _focusFollowsMouse.IsChecked == true;
         _settings.DisablePointerAcceleration = _disablePointerAcceleration.IsChecked == true;
+        _settings.CloseProtection = _closeProtection.IsChecked == true;
         await _apply(_settings);
     }
 }

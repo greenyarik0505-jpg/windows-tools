@@ -54,6 +54,11 @@ public static class PointerInterop
     }
 
     /// <summary>
+    /// Gets the current foreground window, or <see cref="nint.Zero"/>.
+    /// </summary>
+    public static unsafe nint GetForegroundWindow() => (nint)PInvoke.GetForegroundWindow().Value;
+
+    /// <summary>
     /// Returns <see langword="true"/> when the window belongs to the current process.
     /// </summary>
     public static unsafe bool IsOwnedByCurrentProcess(nint hwnd)

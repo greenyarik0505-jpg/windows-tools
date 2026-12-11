@@ -37,6 +37,7 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<PointerAccelerationService>();
         services.TryAddSingleton<FocusFollowsMouseService>();
+        services.TryAddSingleton<CloseProtectionService>();
     }
 
     /// <summary>
@@ -72,6 +73,7 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
     {
         _services?.GetService<PointerAccelerationService>()?.Restore();
         _services?.GetService<FocusFollowsMouseService>()?.Stop();
+        _services?.GetService<CloseProtectionService>()?.Stop();
         return Task.CompletedTask;
     }
 
@@ -114,6 +116,16 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
         else
         {
             focusFollowsMouse.Stop();
+        }
+
+        var closeProtection = _services.GetRequiredService<CloseProtectionService>();
+        if (settings.CloseProtection)
+        {
+            closeProtection.Start();
+        }
+        else
+        {
+            closeProtection.Stop();
         }
     }
 

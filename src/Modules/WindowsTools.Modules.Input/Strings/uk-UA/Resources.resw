@@ -18,4 +18,7 @@
   <data name="Input_DisablePointerAcceleration" xml:space="preserve">
     <value>Вимкнути прискорення вказівника</value>
   </data>
+  <data name="Input_CloseProtection" xml:space="preserve">
+    <value>Вимагати друге натискання для Alt+F4, Ctrl+W або Ctrl+Q</value>
+  </data>
 </root>

@@ -18,4 +18,7 @@
   <data name="Input_DisablePointerAcceleration" xml:space="preserve">
     <value>Disable pointer acceleration</value>
   </data>
+  <data name="Input_CloseProtection" xml:space="preserve">
+    <value>Require a second press for Alt+F4, Ctrl+W or Ctrl+Q</value>
+  </data>
 </root>
