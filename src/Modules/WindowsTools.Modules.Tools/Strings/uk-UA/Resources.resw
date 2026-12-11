@@ -42,4 +42,7 @@
   <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
     <value>2 год</value>
   </data>
+  <data name="ColorPicker_Title" xml:space="preserve">
+    <value>Піпетка</value>
+  </data>
 </root>
