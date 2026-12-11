@@ -72,6 +72,27 @@
   <data name="Power_HealthWearFormat" xml:space="preserve">
     <value>{0:0.#}% ({1:0.#}% wear)</value>
   </data>
+  <data name="NetDisk_NetworkLabel" xml:space="preserve">
+    <value>Network</value>
+  </data>
+  <data name="NetDisk_AllAdapters" xml:space="preserve">
+    <value>All adapters</value>
+  </data>
+  <data name="NetDisk_SpeedFormat" xml:space="preserve">
+    <value>↓ {0}  ↑ {1}</value>
+  </data>
+  <data name="NetDisk_DisksLabel" xml:space="preserve">
+    <value>Storage</value>
+  </data>
+  <data name="NetDisk_DriveFreeFormat" xml:space="preserve">
+    <value>{0} free / {1}</value>
+  </data>
+  <data name="NetDisk_RemovableSuffix" xml:space="preserve">
+    <value> (Removable)</value>
+  </data>
+  <data name="NetDisk_RefreshTooltip" xml:space="preserve">
+    <value>Refresh network &amp; storage</value>
+  </data>
   <data name="System_SectionTitle" xml:space="preserve">
     <value>CPU &amp; Memory</value>
   </data>
