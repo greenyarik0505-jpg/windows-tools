@@ -183,4 +183,10 @@
   <data name="Module_agents_Description" xml:space="preserve">
     <value>Live sessions, tokens and state of local coding agents.</value>
   </data>
+  <data name="HotkeyBox_Placeholder" xml:space="preserve">
+    <value>Press shortcut...</value>
+  </data>
+  <data name="HotkeyBox_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
 </root>

@@ -183,4 +183,10 @@
   <data name="Module_agents_Description" xml:space="preserve">
     <value>Живі сесії, токени та стан локальних AI-агентів.</value>
   </data>
+  <data name="HotkeyBox_Placeholder" xml:space="preserve">
+    <value>Натисніть комбінацію клавіш...</value>
+  </data>
+  <data name="HotkeyBox_Clear" xml:space="preserve">
+    <value>Очистити</value>
+  </data>
 </root>
