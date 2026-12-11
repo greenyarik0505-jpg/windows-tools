@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Win32;
 using WindowsTools.Core.Settings;
 using WindowsTools.Modules.Cleaner.Cleanup;
 using WindowsTools.Modules.Cleaner.Uninstaller;
@@ -100,5 +101,46 @@ public sealed class CleanerModuleTests : IDisposable
         var filtered = service.FilterExcluded(parsed);
         Assert.Single(filtered);
         Assert.Equal("Microsoft.VSCode", filtered[0].Id);
+    }
+
+    [Fact]
+    public void RegistryLeftoversAreBackedUpBeforeRemoval()
+    {
+        const string keyPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\WindowsToolsTestApp";
+        using (var key = Registry.CurrentUser.CreateSubKey(keyPath)
+            ?? throw new InvalidOperationException("Could not create the test registry key."))
+        {
+            key.SetValue("DisplayName", "WindowsTools Test App");
+            key.SetValue("Publisher", "WindowsToolsTests");
+        }
+
+        try
+        {
+            var app = new InstalledAppEntry(
+                "WindowsToolsTestApp", "WindowsTools Test App", "WindowsToolsTests", "1.0", "uninstall.exe", false);
+
+            var leftovers = AppUninstallerService.FindLeftoverRegistryKeys(app);
+            Assert.Contains(
+                leftovers,
+                leftover => leftover.IsRegistryKey &&
+                            leftover.TargetPath.EndsWith("WindowsToolsTestApp", StringComparison.OrdinalIgnoreCase));
+
+            foreach (var leftover in leftovers)
+            {
+                leftover.IsSelected = true;
+            }
+
+            var backupDir = Path.Combine(_tempDir, "registry-backup");
+            var removed = AppUninstallerService.RemoveSelectedLeftovers(leftovers, backupDir, confirmed: true);
+
+            Assert.True(removed >= 1);
+            Assert.NotEmpty(Directory.GetFiles(backupDir, "*.reg"));
+            using var check = Registry.CurrentUser.OpenSubKey(keyPath);
+            Assert.Null(check);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(keyPath, throwOnMissingSubKey: false);
+        }
     }
 }

@@ -398,22 +398,25 @@ public sealed class AppUninstallerService
         }
 
         var prefix = path[..separator];
-        subKey = path[(separator + 1)..];
-        hive = prefix.ToUpperInvariant() switch
+        var candidateSubKey = path[(separator + 1)..];
+        // RegistryHive values are negative ints, so a numeric range check cannot detect "unknown".
+        RegistryHive? parsed = prefix.ToUpperInvariant() switch
         {
             "HKCU" or "HKEY_CURRENT_USER" => RegistryHive.CurrentUser,
             "HKLM" or "HKEY_LOCAL_MACHINE" => RegistryHive.LocalMachine,
             "HKCR" or "HKEY_CLASSES_ROOT" => RegistryHive.ClassesRoot,
             "HKU" or "HKEY_USERS" => RegistryHive.Users,
-            _ => (RegistryHive)(-1)
+            _ => null
         };
 
-        if ((int)hive < 0)
+        if (parsed is not { } parsedHive)
         {
             subKey = string.Empty;
             return false;
         }
 
+        hive = parsedHive;
+        subKey = candidateSubKey;
         return true;
     }
 }
