@@ -25,6 +25,9 @@ public sealed partial class AgentHub : IAsyncDisposable
     private readonly Dictionary<AgentKind, IReadOnlyList<AgentSession>> _lastKnown = [];
     private readonly Dictionary<string, ActivityDescriptor> _published = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ClaudeHookEvent> _hookStates = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<AgentKind, PlanLimits> _limits = [];
+    private readonly Dictionary<(AgentKind, string), PlanLimitLevel> _limitLevels = [];
+    private readonly TimeProvider _time;
 
     // Hook events arrive on the pipe thread while polls run on the timer; both rebuild and publish under this lock.
     private readonly Lock _gate = new();
@@ -35,7 +38,7 @@ public sealed partial class AgentHub : IAsyncDisposable
     /// <summary>
     /// Initializes a new instance of the <see cref="AgentHub"/> class.
     /// </summary>
-    public AgentHub(IEnumerable<IAgentProvider> providers, IActivityHub activityHub, ILogger<AgentHub> logger, TimeSpan? interval = null)
+    public AgentHub(IEnumerable<IAgentProvider> providers, IActivityHub activityHub, ILogger<AgentHub> logger, TimeSpan? interval = null, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(providers);
         ArgumentNullException.ThrowIfNull(activityHub);
@@ -45,7 +48,18 @@ public sealed partial class AgentHub : IAsyncDisposable
         _activityHub = activityHub;
         _logger = logger;
         _interval = interval ?? TimeSpan.FromSeconds(2);
+        _time = time ?? TimeProvider.System;
     }
+
+    /// <summary>
+    /// Occurs when a plan limit window reaches <see cref="PlanLimitWindow.NearPercent"/> or
+    /// <see cref="PlanLimitWindow.CriticalPercent"/>; raised again after the window resets and fills up again.
+    /// Raised on the polling thread, outside the hub's lock.
+    /// </summary>
+    public event EventHandler<PlanLimitThresholdCrossed>? LimitThresholdCrossed;
+
+    /// <summary>Gets the latest plan limits of every agent that reports them locally.</summary>
+    public IReadOnlyList<PlanLimits> Limits { get; private set; } = [];
 
     /// <summary>Gets the latest merged sessions from all providers.</summary>
     public IReadOnlyList<AgentSession> Sessions { get; private set; } = [];
@@ -87,6 +101,9 @@ public sealed partial class AgentHub : IAsyncDisposable
         {
             _lastKnown.Clear();
             _hookStates.Clear();
+            _limits.Clear();
+            _limitLevels.Clear();
+            Limits = [];
             Sessions = [];
             Publish([]);
         }
@@ -115,10 +132,47 @@ public sealed partial class AgentHub : IAsyncDisposable
             }
         }
 
+        List<PlanLimitThresholdCrossed> crossed;
         lock (_gate)
         {
+            foreach (var source in _providers.OfType<IPlanLimitSource>())
+            {
+                if (source.PlanLimits is { } limits)
+                {
+                    _limits[limits.Agent] = limits;
+                }
+            }
+
+            crossed = TrackLevels(_time.GetUtcNow());
             Rebuild();
         }
+
+        foreach (var args in crossed)
+        {
+            LimitThresholdCrossed?.Invoke(this, args);
+        }
+    }
+
+    // Caller holds _gate. Reports only rises, so a window that stays high does not repeat the event every poll.
+    private List<PlanLimitThresholdCrossed> TrackLevels(DateTimeOffset now)
+    {
+        var crossed = new List<PlanLimitThresholdCrossed>();
+        foreach (var limits in _limits.Values)
+        {
+            foreach (var window in limits.Windows)
+            {
+                var level = PlanLimitWindow.LevelOf(window.UsageAt(now).UsedPercent);
+                var key = (limits.Agent, window.Id);
+                if (level > _limitLevels.GetValueOrDefault(key))
+                {
+                    crossed.Add(new PlanLimitThresholdCrossed(limits.Agent, window, level));
+                }
+
+                _limitLevels[key] = level;
+            }
+        }
+
+        return crossed;
     }
 
     /// <summary>
@@ -169,7 +223,9 @@ public sealed partial class AgentHub : IAsyncDisposable
         Sessions = polled
             .Select(s => s.Agent == AgentKind.ClaudeCode ? Merge(s, _hookStates.GetValueOrDefault(s.SessionId)) : s)
             .ToList();
-        Publish(Sessions.Select(ToActivity).ToList());
+        Limits = _limits.Values.ToList();
+        var now = _time.GetUtcNow();
+        Publish([.. Sessions.Select(ToActivity), .. Limits.Select(l => ToLimitActivity(l, now, TimeZoneInfo.Local))]);
     }
 
     /// <inheritdoc />
@@ -218,6 +274,48 @@ public sealed partial class AgentHub : IAsyncDisposable
                 _ => ActivityState.Active,
             });
     }
+
+    /// <summary>Maps an agent's plan limits to one activity: a bar for the fullest window and a line per window.</summary>
+    internal static ActivityDescriptor ToLimitActivity(PlanLimits limits, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        var parts = new List<string>();
+        var maxUsed = 0d;
+        foreach (var window in limits.Windows)
+        {
+            var (used, estimate) = window.UsageAt(now);
+            maxUsed = Math.Max(maxUsed, used);
+            var name = WindowName(window.WindowMinutes);
+            var usedText = AgentStrings.Percent(used, estimate);
+            var left = AgentStrings.Percent(Math.Max(0, 100 - used), estimate);
+            parts.Add(window.ResetsAt is { } reset && reset > now
+                ? AgentStrings.Format("Limit_Window", "{0}: {1} used, {2} left, resets {3}", name, usedText, left, PlanLimitWindow.FormatReset(reset, now, zone, CultureInfo.CurrentCulture))
+                : AgentStrings.Format("Limit_WindowNoReset", "{0}: {1} used, {2} left", name, usedText, left));
+        }
+
+        return new ActivityDescriptor(
+            Id: $"{ModuleId}:limits:{limits.Agent}",
+            ModuleId: ModuleId,
+            Title: AgentStrings.Format("Limit_Title", "{0} plan limits", AgentDisplayName(limits.Agent)),
+            Subtitle: string.Join(" · ", parts),
+            IconGlyph: _agentGlyph,
+            Priority: PlanLimitWindow.LevelOf(maxUsed) switch
+            {
+                PlanLimitLevel.Critical => ActivityPriority.High,
+                PlanLimitLevel.Near => ActivityPriority.Normal,
+                _ => ActivityPriority.Low,
+            },
+            State: ActivityState.Active,
+            Progress: Math.Clamp(maxUsed / 100, 0, 1));
+    }
+
+    private static string WindowName(int? minutes) => minutes switch
+    {
+        10_080 => AgentStrings.Get("Limit_Week", "Week"),
+        { } m when m >= 1_440 && m % 1_440 == 0 => AgentStrings.Format("Limit_Days", "{0} d", (m / 1_440).ToString(CultureInfo.CurrentCulture)),
+        { } m when m >= 60 && m % 60 == 0 => AgentStrings.Format("Limit_Hours", "{0} h", (m / 60).ToString(CultureInfo.CurrentCulture)),
+        { } m when m > 0 => AgentStrings.Format("Limit_Minutes", "{0} min", m.ToString(CultureInfo.CurrentCulture)),
+        _ => AgentStrings.Get("Limit_Unknown", "Limit"),
+    };
 
     /// <summary>Formats a counter compactly with invariant digits: 950, 12.3k, 4.1M.</summary>
     internal static string FormatCount(long value) => value switch
