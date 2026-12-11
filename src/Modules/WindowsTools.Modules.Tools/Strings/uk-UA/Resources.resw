@@ -42,4 +42,25 @@
   <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
     <value>2 год</value>
   </data>
+  <data name="Scratchpad_Title" xml:space="preserve">
+    <value>Нотатки</value>
+  </data>
+  <data name="Scratchpad_Placeholder" xml:space="preserve">
+    <value>Швидка нотатка...</value>
+  </data>
+  <data name="Scratchpad_Add" xml:space="preserve">
+    <value>Додати</value>
+  </data>
+  <data name="Scratchpad_Pin" xml:space="preserve">
+    <value>Закріпити</value>
+  </data>
+  <data name="Scratchpad_Unpin" xml:space="preserve">
+    <value>Відкріпити</value>
+  </data>
+  <data name="Scratchpad_Delete" xml:space="preserve">
+    <value>Видалити</value>
+  </data>
+  <data name="Scratchpad_Empty" xml:space="preserve">
+    <value>Нотаток ще немає</value>
+  </data>
 </root>
