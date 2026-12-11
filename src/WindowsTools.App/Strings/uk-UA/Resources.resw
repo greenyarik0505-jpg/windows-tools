@@ -160,7 +160,7 @@
     <value>Не вдалося перевірити або підтвердити оновлення.</value>
   </data>
   <data name="HotkeyBox_Placeholder" xml:space="preserve">
-    <value>Натисніть комбінацію...</value>
+    <value>Натисніть комбінацію клавіш...</value>
   </data>
   <data name="HotkeyBox_Clear" xml:space="preserve">
     <value>Очистити</value>

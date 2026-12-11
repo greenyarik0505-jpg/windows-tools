@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Graphics;
 using WindowsTools.App.Services;
+using WindowsTools.App.Styles;
 using WindowsTools.Core.Hotkeys;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
@@ -19,6 +21,8 @@ public sealed partial class MainWindow : Window
 {
     private const int _defaultWidth = 960;
     private const int _defaultHeight = 680;
+    private const double _pageEntranceOffset = 28;
+    private const double _cardEntranceOffset = 16;
 
     private readonly ILocalizationService _localizationService;
 
@@ -51,6 +55,15 @@ public sealed partial class MainWindow : Window
         _localizationService = localizationService;
 
         InitializeComponent();
+
+        // Must happen before RegisterWindow: the theme service keeps caption buttons transparent for extended title bars.
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+        if (AppWindow is not null)
+        {
+            AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        }
+
         themeService.RegisterWindow(this, useAcrylicBackdrop: false);
         ResizeForCurrentDpi();
 
@@ -74,6 +87,7 @@ public sealed partial class MainWindow : Window
     {
         var title = AppStrings.Get("SettingsPlaceholder_Title", "WindowsTools Settings");
         Title = title;
+        AppTitleText.Text = title;
         if (AppWindow is not null)
         {
             AppWindow.Title = title;
@@ -108,9 +122,18 @@ public sealed partial class MainWindow : Window
         AboutView.Visibility = tag == "About" ? Visibility.Visible : Visibility.Collapsed;
         PageScroller.ChangeView(null, 0, null, disableAnimation: true);
 
+        UIElement page = tag switch
+        {
+            "Modules" => ModulesView,
+            "About" => AboutView,
+            _ => GeneralView,
+        };
+        Motion.PlayEntrance(page, _pageEntranceOffset);
+
         if (tag == "Modules")
         {
             ModulesView.Rebuild();
+            Motion.PlayStaggeredEntrance(ModulesView.Cards, _cardEntranceOffset);
         }
     }
 
