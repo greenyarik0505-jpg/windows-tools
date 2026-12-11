@@ -72,6 +72,18 @@
   <data name="Power_HealthWearFormat" xml:space="preserve">
     <value>{0:0.#}% (знос {1:0.#}%)</value>
   </data>
+  <data name="Usb_HeaderFormat" xml:space="preserve">
+    <value>USB-пристрої ({0})</value>
+  </data>
+  <data name="Usb_NoneConnected" xml:space="preserve">
+    <value>Зовнішніх USB-пристроїв не підключено.</value>
+  </data>
+  <data name="Usb_ConnectedNotice" xml:space="preserve">
+    <value>USB підключено</value>
+  </data>
+  <data name="Usb_DisconnectedNotice" xml:space="preserve">
+    <value>USB відключено</value>
+  </data>
   <data name="NetDisk_NetworkLabel" xml:space="preserve">
     <value>Мережа</value>
   </data>

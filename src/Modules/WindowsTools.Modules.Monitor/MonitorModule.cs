@@ -6,12 +6,14 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Tray;
 using WindowsTools.Modules.Monitor.NetworkDisk;
 using WindowsTools.Modules.Monitor.Power;
 using WindowsTools.Modules.Monitor.SystemMetrics;
+using WindowsTools.Modules.Monitor.Usb;
 
 namespace WindowsTools.Modules.Monitor;
 
@@ -49,6 +51,11 @@ public sealed class MonitorModule : IModule, IDisposable
         services.TryAddSingleton<SystemMetricsService>();
         services.TryAddSingleton<INetworkDiskSource, WindowsNetworkDiskSource>();
         services.TryAddSingleton<NetworkDiskService>();
+        services.TryAddSingleton<IUsbDeviceSource, WindowsUsbDeviceSource>();
+        services.TryAddSingleton<UsbMonitorService>(sp => new UsbMonitorService(
+            sp.GetRequiredService<IUsbDeviceSource>(),
+            sp.GetService<IActivityHub>(),
+            sp.GetService<ILocalizationService>()));
     }
 
     /// <inheritdoc />
@@ -68,15 +75,21 @@ public sealed class MonitorModule : IModule, IDisposable
         var metricsService = _services.GetService<SystemMetricsService>();
         var netDiskService = _services.GetService<NetworkDiskService>();
 
-        var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterSections(trayHost, monitorService, metricsService, netDiskService, localization);
+        var usbService = _services.GetService<UsbMonitorService>();
+        if (usbService is not null)
+        {
+            await usbService.StartAsync(ct).ConfigureAwait(false);
+        }
 
-        _languageChangedHandler = (_, _) => RegisterSections(trayHost, monitorService, metricsService, netDiskService, localization);
+        var trayHost = _services.GetRequiredService<ITrayHost>();
+        RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, localization);
+
+        _languageChangedHandler = (_, _) => RegisterSections(trayHost, monitorService, metricsService, netDiskService, usbService, localization);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
     /// <inheritdoc />
-    public Task StopAsync(CancellationToken ct)
+    public async Task StopAsync(CancellationToken ct)
     {
         if (_languageChangedHandler is not null &&
             _services?.GetService<ILocalizationService>() is { } localization)
@@ -94,7 +107,10 @@ public sealed class MonitorModule : IModule, IDisposable
         _services?.GetService<PowerMonitorService>()?.Stop();
         _services?.GetService<SystemMetricsService>()?.Stop();
         _services?.GetService<NetworkDiskService>()?.Stop();
-        return Task.CompletedTask;
+        if (_services?.GetService<UsbMonitorService>() is { } usbService)
+        {
+            await usbService.StopAsync(ct).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -121,6 +137,7 @@ public sealed class MonitorModule : IModule, IDisposable
         PowerMonitorService monitorService,
         SystemMetricsService? metricsService,
         NetworkDiskService? netDiskService,
+        UsbMonitorService? usbService,
         ILocalizationService localization)
     {
         lock (_trayGate)
@@ -130,7 +147,7 @@ public sealed class MonitorModule : IModule, IDisposable
                 ModuleId,
                 localization.GetString(ModuleId, "Power_SectionTitle"),
                 Order: 20,
-                () => BuildFlyoutContent(monitorService, metricsService, netDiskService, localization)));
+                () => BuildFlyoutContent(monitorService, metricsService, netDiskService, usbService, localization)));
         }
     }
 
@@ -138,6 +155,7 @@ public sealed class MonitorModule : IModule, IDisposable
         PowerMonitorService service,
         SystemMetricsService? metricsService,
         NetworkDiskService? netDiskService,
+        UsbMonitorService? usbService,
         ILocalizationService localization)
     {
         var panel = new StackPanel { Spacing = 8 };
@@ -360,6 +378,17 @@ public sealed class MonitorModule : IModule, IDisposable
                 Background = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"]
             });
             panel.Children.Add(BuildNetworkDiskPanel(netDiskService, localization));
+        }
+
+        if (usbService is not null)
+        {
+            panel.Children.Add(new Border
+            {
+                Height = 1,
+                Margin = new Thickness(0, 2, 0, 2),
+                Background = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"]
+            });
+            panel.Children.Add(BuildUsbPanel(usbService, localization));
         }
 
         return panel;
@@ -760,6 +789,77 @@ public sealed class MonitorModule : IModule, IDisposable
         panel.Children.Add(speedText);
         panel.Children.Add(drivesLabel);
         panel.Children.Add(drivesPanel);
+        return panel;
+    }
+
+    private static StackPanel BuildUsbPanel(UsbMonitorService usbService, ILocalizationService localization)
+    {
+        var panel = new StackPanel { Spacing = 4 };
+        var headerText = new TextBlock { Opacity = 0.75 };
+        var noticeText = new TextBlock { FontWeight = FontWeights.SemiBold, Visibility = Visibility.Collapsed };
+        var listPanel = new StackPanel { Spacing = 2 };
+
+        void RenderUsb()
+        {
+            var devices = usbService.GetDevices();
+            var fmt = CompositeFormat.Parse(localization.GetString(ModuleId, "Usb_HeaderFormat"));
+            headerText.Text = string.Format(CultureInfo.CurrentCulture, fmt, devices.Count);
+
+            if (usbService.LastNotice is { } notice)
+            {
+                var status = notice.IsConnected
+                    ? localization.GetString(ModuleId, "Usb_ConnectedNotice")
+                    : localization.GetString(ModuleId, "Usb_DisconnectedNotice");
+                noticeText.Text = $"{status}: {notice.Device.Name}";
+                noticeText.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                noticeText.Visibility = Visibility.Collapsed;
+            }
+
+            listPanel.Children.Clear();
+            if (devices.Count == 0)
+            {
+                listPanel.Children.Add(new TextBlock
+                {
+                    Text = localization.GetString(ModuleId, "Usb_NoneConnected"),
+                    Opacity = 0.65,
+                    TextWrapping = TextWrapping.Wrap
+                });
+                return;
+            }
+
+            foreach (var d in devices)
+            {
+                var tag = UsbDeviceClassifier.ExtractHardwareIdTag(d.InstanceId);
+                listPanel.Children.Add(CreateMetricRow(
+                    new TextBlock { Text = d.Name, TextTrimming = TextTrimming.CharacterEllipsis },
+                    new TextBlock { Text = tag ?? d.Manufacturer ?? string.Empty, Opacity = 0.65, HorizontalAlignment = HorizontalAlignment.Right }));
+            }
+        }
+
+        void OnUsbChanged(object? sender, EventArgs e)
+        {
+            if (panel.XamlRoot?.IsHostVisible != true)
+            {
+                return;
+            }
+
+            panel.DispatcherQueue?.TryEnqueue(RenderUsb);
+        }
+
+        panel.Loaded += (_, _) =>
+        {
+            usbService.StateChanged += OnUsbChanged;
+            RenderUsb();
+        };
+
+        panel.Unloaded += (_, _) => usbService.StateChanged -= OnUsbChanged;
+
+        panel.Children.Add(headerText);
+        panel.Children.Add(noticeText);
+        panel.Children.Add(listPanel);
         return panel;
     }
 }
