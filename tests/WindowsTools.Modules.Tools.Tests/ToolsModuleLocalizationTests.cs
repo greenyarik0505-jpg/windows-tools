@@ -31,26 +31,29 @@ public sealed class ToolsModuleLocalizationTests
         module.AttachServices(provider);
 
         await module.StartAsync(CancellationToken.None);
-        Assert.Equal(4, trayHost.Sections.Count);
+        Assert.Equal(5, trayHost.Sections.Count);
         Assert.Equal("Keep Awake", trayHost.Sections[0].Title);
         Assert.Equal("Cleaning Mode", trayHost.Sections[1].Title);
         Assert.Equal("Scratchpad", trayHost.Sections[2].Title);
         Assert.Equal("tools.scratchpad", trayHost.Sections[2].ModuleId);
         Assert.Equal("Command Bar", trayHost.Sections[3].Title);
+        Assert.Equal("Quick Panel", trayHost.Sections[4].Title);
 
         await localization.SetLanguageAsync(AppLanguage.UkUa);
-        Assert.Equal(4, trayHost.Sections.Count);
+        Assert.Equal(5, trayHost.Sections.Count);
         Assert.Equal("Не засинати", trayHost.Sections[0].Title);
         Assert.Equal("Режим прибирання", trayHost.Sections[1].Title);
         Assert.Equal("Нотатки", trayHost.Sections[2].Title);
         Assert.Equal("Панель команд", trayHost.Sections[3].Title);
+        Assert.Equal("Швидка панель", trayHost.Sections[4].Title);
 
         await localization.SetLanguageAsync(AppLanguage.EnUs);
-        Assert.Equal(4, trayHost.Sections.Count);
+        Assert.Equal(5, trayHost.Sections.Count);
         Assert.Equal("Keep Awake", trayHost.Sections[0].Title);
         Assert.Equal("Cleaning Mode", trayHost.Sections[1].Title);
         Assert.Equal("Scratchpad", trayHost.Sections[2].Title);
         Assert.Equal("Command Bar", trayHost.Sections[3].Title);
+        Assert.Equal("Quick Panel", trayHost.Sections[4].Title);
 
         await module.StopAsync(CancellationToken.None);
         Assert.Empty(trayHost.Sections);
