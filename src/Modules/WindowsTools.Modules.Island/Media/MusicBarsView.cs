@@ -1,5 +1,6 @@
 using System.Numerics;
 using Microsoft.UI.Composition;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
@@ -10,9 +11,14 @@ using Windows.UI.ViewManagement;
 namespace WindowsTools.Modules.Island.Media;
 
 /// <summary>
-/// Small equalizer-style bars. They move on the compositor thread while <see cref="State"/> is
-/// <see cref="MusicBarsState.Animating"/> and the control is loaded; otherwise every animation is stopped.
+/// Small equalizer-style bars. They move while <see cref="State"/> is <see cref="MusicBarsState.Animating"/> and the
+/// control is loaded; otherwise every animation and poll is stopped.
 /// </summary>
+/// <remarks>
+/// Without a <see cref="LevelSource"/> the bars play a looping decorative animation on the compositor thread.
+/// With one, a <see cref="MusicBarsLevelPump"/> polls it about 30 times per second in the background and the newest
+/// levels are applied on the UI thread.
+/// </remarks>
 public sealed partial class MusicBarsView : Grid
 {
     private const int _barCount = 4;
@@ -41,7 +47,10 @@ public sealed partial class MusicBarsView : Grid
     });
 
     private readonly Rectangle[] _bars = new Rectangle[_barCount];
+    private readonly Visual[] _visuals = new Visual[_barCount];
     private MusicBarsState _state = MusicBarsState.Resting;
+    private IAudioLevelSource? _levelSource;
+    private MusicBarsLevelPump? _pump;
     private bool _isAnimating;
 
     /// <summary>
@@ -73,6 +82,7 @@ public sealed partial class MusicBarsView : Grid
             visual.Scale = new Vector3(1, MusicBarsMotion.RestLevel, 1);
 
             _bars[i] = bar;
+            _visuals[i] = visual;
             Children.Add(bar);
         }
 
@@ -112,6 +122,27 @@ public sealed partial class MusicBarsView : Grid
         }
     }
 
+    /// <summary>
+    /// Gets or sets the source of live levels. <c>null</c> plays the decorative loop.
+    /// </summary>
+    public IAudioLevelSource? LevelSource
+    {
+        get => _levelSource;
+        set
+        {
+            if (ReferenceEquals(_levelSource, value))
+            {
+                return;
+            }
+
+            StopAnimations(settle: false);
+            _pump?.Dispose();
+            _pump = null;
+            _levelSource = value;
+            Sync();
+        }
+    }
+
     private void Sync()
     {
         if (_state == MusicBarsState.Animating && IsLoaded && AnimationsEnabled)
@@ -132,6 +163,19 @@ public sealed partial class MusicBarsView : Grid
         }
 
         _isAnimating = true;
+        if (_levelSource is not null && DispatcherQueue is { } dispatcherQueue)
+        {
+            // The pump always queues the same callback, so wrap it once instead of allocating a handler 30 times a second.
+            DispatcherQueueHandler? handler = null;
+            _pump ??= new MusicBarsLevelPump(
+                _levelSource,
+                _barCount,
+                apply => dispatcherQueue.TryEnqueue(handler ??= new DispatcherQueueHandler(apply)),
+                ApplyLevels);
+            _pump.Start();
+            return;
+        }
+
         var frames = _loopKeyFrames.Value;
         for (var i = 0; i < _barCount; i++)
         {
@@ -151,12 +195,25 @@ public sealed partial class MusicBarsView : Grid
         }
     }
 
+    private void ApplyLevels(float[] levels)
+    {
+        if (!_isAnimating)
+        {
+            return;
+        }
+
+        for (var i = 0; i < _barCount; i++)
+        {
+            _visuals[i].Scale = new Vector3(1, Math.Clamp(levels[i], 0f, 1f), 1);
+        }
+    }
+
     private void StopAnimations(bool settle)
     {
         _isAnimating = false;
-        foreach (var bar in _bars)
+        _pump?.Stop();
+        foreach (var visual in _visuals)
         {
-            var visual = ElementCompositionPreview.GetElementVisual(bar);
             visual.StopAnimation("Scale.Y");
             if (!settle)
             {
