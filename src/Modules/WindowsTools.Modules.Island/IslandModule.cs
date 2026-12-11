@@ -4,22 +4,26 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.Storage.Pickers;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
+using WindowsTools.Modules.Island.Downloads;
 using WindowsTools.Modules.Island.Media;
 using WindowsTools.Modules.Island.Timers;
+using WinRT.Interop;
 
 namespace WindowsTools.Modules.Island;
 
 /// <summary>
 /// Optional top-screen Island overlay module displaying prioritized activities from other modules.
 /// </summary>
-public sealed partial class IslandModule : IModule, IAsyncDisposable
+public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAsyncDisposable
 {
     internal const string ModuleId = "island";
+    private const string _downloadsSettingsKey = "island.downloads";
 
     private readonly IActivityHub _activityHub;
     private readonly DispatcherQueue? _dispatcherQueue;
@@ -42,6 +46,9 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
     private bool _ownsMediaSource;
     private MediaActivityPublisher? _mediaPublisher;
     private MediaExpandedView? _mediaExpandedView;
+    private DownloadsWatcherService? _downloadsWatcher;
+    private DownloadsExpandedView? _downloadsExpandedView;
+    private DownloadMonitorSettings _downloadSettings = new();
     private CancellationTokenSource? _mediaCts;
     private Task? _mediaStartTask;
     private EventHandler? _languageChangedHandler;
@@ -137,6 +144,11 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
     /// </summary>
     public IslandTimerService? TimerService => _timerService;
 
+    /// <summary>
+    /// Gets the active downloads folder watcher while the module is running, or <c>null</c> when stopped.
+    /// </summary>
+    public DownloadsWatcherService? DownloadsWatcher => _downloadsWatcher;
+
     /// <inheritdoc />
     public void ConfigureServices(IServiceCollection services)
     {
@@ -151,7 +163,7 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
         ct.ThrowIfCancellationRequested();
 
         IslandStrings.Configure(_localization);
-        _viewModel ??= new IslandViewModel(_activityHub);
+        _viewModel ??= new IslandViewModel(_activityHub, _timeProvider);
         StartMediaMonitoring();
 
         try
@@ -179,6 +191,7 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
             }
 
             await _timerService.StartAsync(ct).ConfigureAwait(false);
+            await StartDownloadsWatcherAsync(ct).ConfigureAwait(false);
 
             if (_trayHost is not null)
             {
@@ -191,6 +204,8 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
                 {
                     _mediaPublisher?.Refresh();
                     _timerService?.EvaluateAndPublish(suppressAlerts: true);
+                    _downloadsWatcher?.RefreshLocalization();
+                    _downloadsExpandedView?.Refresh();
                     if (_trayHost is not null && _timerService is not null)
                     {
                         RegisterTimerTraySection(_trayHost, _timerService);
@@ -255,6 +270,9 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
         _ownedAlertPlayer?.Dispose();
         _ownedAlertPlayer = null;
 
+        _downloadsWatcher?.Dispose();
+        _downloadsWatcher = null;
+
         await StopMediaMonitoringAsync(ct).ConfigureAwait(false);
 
         if (_overlayWindow is not null && _dispatcherQueue is not null)
@@ -268,6 +286,7 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
                     _overlayWindow = null;
                     _timerExpandedView = null;
                     _mediaExpandedView = null;
+                    _downloadsExpandedView = null;
                     _viewModel?.Dispose();
                     _viewModel = null;
                     tcs.TrySetResult();
@@ -280,6 +299,7 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
             {
                 _timerExpandedView = null;
                 _mediaExpandedView = null;
+                _downloadsExpandedView = null;
                 _viewModel?.Dispose();
                 _viewModel = null;
                 tcs.TrySetResult();
@@ -291,12 +311,158 @@ public sealed partial class IslandModule : IModule, IAsyncDisposable
 
         _timerExpandedView = null;
         _mediaExpandedView = null;
+        _downloadsExpandedView = null;
         _viewModel?.Dispose();
         _viewModel = null;
     }
 
     /// <inheritdoc />
     public ValueTask DisposeAsync() => new(StopAsync(CancellationToken.None));
+
+    /// <inheritdoc />
+    public object CreateSettingsContent()
+    {
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = GetLocalized("Island_Downloads_SettingsHeader", "Downloads folder monitor"),
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
+        });
+
+        var toggle = new ToggleSwitch
+        {
+            Header = GetLocalized("Island_Downloads_EnableLabel", "Watch folder for new downloads"),
+            IsOn = _downloadSettings.IsEnabled
+        };
+
+        var folderText = new TextBlock
+        {
+            Text = DownloadFileClassifier.ResolveWatchFolder(_downloadSettings.WatchFolderPath),
+            Opacity = 0.8,
+            TextWrapping = TextWrapping.Wrap
+        };
+        var missingHint = new TextBlock
+        {
+            Text = GetLocalized("Island_Downloads_FolderMissing", "Selected folder does not exist."),
+            Opacity = 0.75,
+            Visibility = Directory.Exists(folderText.Text) ? Visibility.Collapsed : Visibility.Visible
+        };
+
+        async Task PersistDownloadsSettingsAsync()
+        {
+            try
+            {
+                if (_settingsStore is not null)
+                {
+                    await _settingsStore.SaveAsync(_downloadsSettingsKey, _downloadSettings);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Keep live watcher active even if disk persistence fails.
+            }
+
+            ApplyDownloadWatcherSettings();
+            var resolved = DownloadFileClassifier.ResolveWatchFolder(_downloadSettings.WatchFolderPath);
+            folderText.Text = resolved;
+            missingHint.Visibility = Directory.Exists(resolved) ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        async Task RunSettingsActionAsync(Func<Task> action)
+        {
+            try
+            {
+                await action();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+            {
+                if (_logger is not null) { LogMediaStartFailed(_logger, ex); }
+            }
+        }
+
+        toggle.Toggled += async (_, _) => await RunSettingsActionAsync(async () =>
+        {
+            _downloadSettings.IsEnabled = toggle.IsOn;
+            await PersistDownloadsSettingsAsync();
+        });
+
+        var browseBtn = new Button { Content = GetLocalized("Island_Downloads_BrowseFolder", "Choose folder...") };
+        browseBtn.Click += async (_, _) => await RunSettingsActionAsync(async () =>
+        {
+            if (panel.XamlRoot?.ContentIslandEnvironment?.AppWindowId is not { Value: not 0 } appWindowId) { return; }
+            var picker = new FolderPicker { SuggestedStartLocation = PickerLocationId.Downloads };
+            picker.FileTypeFilter.Add("*");
+            InitializeWithWindow.Initialize(picker, Microsoft.UI.Win32Interop.GetWindowFromWindowId(appWindowId));
+            var folder = await picker.PickSingleFolderAsync();
+            if (folder is null || string.IsNullOrWhiteSpace(folder.Path)) { return; }
+            _downloadSettings.WatchFolderPath = folder.Path;
+            await PersistDownloadsSettingsAsync();
+        });
+
+        var resetBtn = new Button { Content = GetLocalized("Island_Downloads_ResetFolder", "Default (Downloads)") };
+        resetBtn.Click += async (_, _) => await RunSettingsActionAsync(async () =>
+        {
+            _downloadSettings.WatchFolderPath = null;
+            await PersistDownloadsSettingsAsync();
+        });
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        actions.Children.Add(browseBtn);
+        actions.Children.Add(resetBtn);
+        panel.Children.Add(toggle);
+        panel.Children.Add(folderText);
+        panel.Children.Add(missingHint);
+        panel.Children.Add(actions);
+        return panel;
+    }
+
+    private async Task StartDownloadsWatcherAsync(CancellationToken ct)
+    {
+        if (_settingsStore is not null)
+        {
+            try
+            {
+                _downloadSettings = await _settingsStore
+                    .LoadAsync(_downloadsSettingsKey, new DownloadMonitorSettings(), ct)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _downloadSettings = new DownloadMonitorSettings();
+            }
+        }
+
+        if (_downloadsWatcher is null)
+        {
+            Func<DownloadsWatcherService, object>? expandedFactory = _dispatcherQueue is null
+                ? null
+                : service => _downloadsExpandedView ??= new DownloadsExpandedView(service);
+            _downloadsWatcher = new DownloadsWatcherService(_activityHub, expandedFactory, _timeProvider);
+        }
+
+        ApplyDownloadWatcherSettings();
+    }
+
+    private void ApplyDownloadWatcherSettings()
+    {
+        if (_downloadsWatcher is null)
+        {
+            return;
+        }
+
+        if (_downloadSettings.IsEnabled)
+        {
+            _downloadsWatcher.StartWatching(DownloadFileClassifier.ResolveWatchFolder(_downloadSettings.WatchFolderPath));
+        }
+        else
+        {
+            _downloadsWatcher.StopWatching();
+        }
+    }
 
     private void RegisterTimerTraySection(ITrayHost trayHost, IslandTimerService timerService)
     {
