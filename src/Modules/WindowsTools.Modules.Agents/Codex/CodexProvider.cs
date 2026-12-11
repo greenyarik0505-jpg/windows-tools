@@ -8,7 +8,7 @@ namespace WindowsTools.Modules.Agents.Codex;
 /// A thread is live while its Codex process holds the OS lock on <c>thread-writer-locks/&lt;thread id&gt;.lock</c>;
 /// metadata comes from the thread's plain-text rollout. See <c>docs/agents/DATA_SOURCES.md</c>.
 /// </summary>
-public sealed partial class CodexProvider : IAgentProvider, IPlanLimitSource
+public sealed partial class CodexProvider : IAgentProvider
 {
     // Win32 ERROR_LOCK_VIOLATION: the byte range is locked by another process.
     private const int _errorLockViolation = 33;
@@ -48,13 +48,6 @@ public sealed partial class CodexProvider : IAgentProvider, IPlanLimitSource
 
     /// <inheritdoc />
     public AgentKind Agent => AgentKind.Codex;
-
-    /// <inheritdoc />
-    /// <remarks>
-    /// Codex writes the account's limits into every rollout with each model response, so the freshest reading of
-    /// any live thread (sub-agents included) wins. It is kept after the thread closes.
-    /// </remarks>
-    public PlanLimits? PlanLimits { get; private set; }
 
     private static string DefaultRoot
     {
@@ -100,12 +93,6 @@ public sealed partial class CodexProvider : IAgentProvider, IPlanLimitSource
                 LogRolloutReadFailed(_logger, threadId, ex);
                 _readers.Remove(threadId);
                 continue;
-            }
-
-            if (reader.RateLimits is [var first, ..] limits
-                && (PlanLimits is not { Windows: [var known, ..] } || first.ObservedAt > known.ObservedAt))
-            {
-                PlanLimits = new PlanLimits(AgentKind.Codex, limits);
             }
 
             if (!reader.IsSubagent)

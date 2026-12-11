@@ -54,9 +54,6 @@ internal sealed class CodexRolloutReader
 
     public DateTimeOffset? StartedAt { get; private set; }
 
-    /// <summary>Gets the plan limit windows from the latest <c>token_count</c> event that carried them.</summary>
-    public IReadOnlyList<PlanLimitWindow>? RateLimits { get; private set; }
-
     public DateTimeOffset? LastEventAt { get; private set; }
 
     /// <summary>
@@ -223,13 +220,8 @@ internal sealed class CodexRolloutReader
                 IsWorking = false;
                 PendingTool = null;
                 break;
-            case "token_count":
-                if (payload.TryGetProperty("info", out var info) && info.ValueKind == JsonValueKind.Object)
-                {
-                    ReadUsage(info, "total_token_usage");
-                }
-
-                ReadRateLimits(payload);
+            case "token_count" when payload.TryGetProperty("info", out var info) && info.ValueKind == JsonValueKind.Object:
+                ReadUsage(info, "total_token_usage");
                 break;
             default:
                 break;
@@ -268,40 +260,6 @@ internal sealed class CodexRolloutReader
             CacheRead: cached);
     }
 
-    // Codex writes the plan's own limits ("codex", or no id in older versions) and sometimes extra per-model limits;
-    // only the plan's own are shown. See RateLimitSnapshot in codex-rs/protocol/src/protocol.rs.
-    private void ReadRateLimits(JsonElement payload)
-    {
-        if (!payload.TryGetProperty("rate_limits", out var limits) || limits.ValueKind != JsonValueKind.Object
-            || GetString(limits, "limit_id") is { } limitId && limitId != "codex")
-        {
-            return;
-        }
-
-        var observed = LastEventAt ?? DateTimeOffset.UtcNow;
-        var windows = new List<PlanLimitWindow>(2);
-        foreach (var id in (ReadOnlySpan<string>)["primary", "secondary"])
-        {
-            if (!limits.TryGetProperty(id, out var window) || window.ValueKind != JsonValueKind.Object
-                || !window.TryGetProperty("used_percent", out var used) || !used.TryGetDouble(out var usedPercent))
-            {
-                continue;
-            }
-
-            // Newer versions write an absolute "resets_at" (Unix seconds); older ones "resets_in_seconds".
-            DateTimeOffset? resetsAt = GetLong(window, "resets_at") is > 0 and var at ? DateTimeOffset.FromUnixTimeSeconds(at)
-                : GetLong(window, "resets_in_seconds") is > 0 and var inSeconds ? observed.AddSeconds(inSeconds)
-                : null;
-            var minutes = GetLong(window, "window_minutes");
-            windows.Add(new PlanLimitWindow(id, usedPercent, minutes is > 0 and <= int.MaxValue ? (int)minutes : null, resetsAt, observed));
-        }
-
-        if (windows.Count > 0)
-        {
-            RateLimits = windows;
-        }
-    }
-
     private void ReadFirstLine(FileStream stream)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(_maxFirstLineBytes);
@@ -334,7 +292,6 @@ internal sealed class CodexRolloutReader
         IsSubagent = false;
         StartedAt = null;
         LastEventAt = null;
-        RateLimits = null;
     }
 
     private static string? GetString(JsonElement element, string name) =>

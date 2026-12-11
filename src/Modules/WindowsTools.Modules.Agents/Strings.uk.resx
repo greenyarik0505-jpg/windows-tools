@@ -32,46 +32,6 @@
     <value>ціна невідома</value>
     <comment>Shown instead of a cost when the session's model is not in the price table.</comment>
   </data>
-  <data name="Limit_Title" xml:space="preserve">
-    <value>Ліміти плану {0}</value>
-    <comment>Title of the plan-limits activity. {0} is the agent name.</comment>
-  </data>
-  <data name="Limit_Window" xml:space="preserve">
-    <value>{0}: використано {1}, лишилось {2}, скидання {3}</value>
-    <comment>{0} window name, {1} used share, {2} remaining share, {3} reset time.</comment>
-  </data>
-  <data name="Limit_WindowNoReset" xml:space="preserve">
-    <value>{0}: використано {1}, лишилось {2}</value>
-    <comment>Same as Limit_Window when the reset time is unknown.</comment>
-  </data>
-  <data name="Limit_Percent" xml:space="preserve">
-    <value>{0}%</value>
-    <comment>Exact usage share reported by the agent.</comment>
-  </data>
-  <data name="Limit_PercentEstimate" xml:space="preserve">
-    <value>≈{0}%</value>
-    <comment>Estimated usage share (old reading or after a reset); must look different from Limit_Percent.</comment>
-  </data>
-  <data name="Limit_Week" xml:space="preserve">
-    <value>Тиждень</value>
-    <comment>Name of a 7-day limit window.</comment>
-  </data>
-  <data name="Limit_Days" xml:space="preserve">
-    <value>{0} дн</value>
-    <comment>Name of a limit window of {0} days.</comment>
-  </data>
-  <data name="Limit_Hours" xml:space="preserve">
-    <value>{0} год</value>
-    <comment>Name of a limit window of {0} hours.</comment>
-  </data>
-  <data name="Limit_Minutes" xml:space="preserve">
-    <value>{0} хв</value>
-    <comment>Name of a limit window of {0} minutes.</comment>
-  </data>
-  <data name="Limit_Unknown" xml:space="preserve">
-    <value>Ліміт</value>
-    <comment>Name of a limit window of unknown length.</comment>
-  </data>
   <data name="Hooks_StatusOff" xml:space="preserve">
     <value>Миттєвий статус вимкнено. «Чекає на тебе» визначається з журналів Claude Code, а це може тривати довше.</value>
   </data>

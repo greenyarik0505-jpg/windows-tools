@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Module_Name" xml:space="preserve">
+    <value>Дисплеї</value>
+  </data>
+  <data name="Module_Description" xml:space="preserve">
+    <value>Яскравість і живлення кожного монітора.</value>
+  </data>
+  <data name="Flyout_Title" xml:space="preserve">
+    <value>Дисплеї</value>
+  </data>
+  <data name="Flyout_Loading" xml:space="preserve">
+    <value>Читаю монітори…</value>
+  </data>
+  <data name="Flyout_Error" xml:space="preserve">
+    <value>Не вдалося прочитати монітори. Подробиці — в журналі.</value>
+  </data>
+  <data name="Flyout_NoMonitors" xml:space="preserve">
+    <value>Моніторів не знайдено.</value>
+  </data>
+  <data name="Monitor_BuiltIn" xml:space="preserve">
+    <value>Вбудований дисплей</value>
+  </data>
+  <data name="Monitor_Generic" xml:space="preserve">
+    <value>Дисплей {0}</value>
+  </data>
+  <data name="Monitor_Unsupported" xml:space="preserve">
+    <value>Яскравість не змінити: монітор не підтримує DDC/CI або DDC/CI вимкнено в меню монітора.</value>
+  </data>
+  <data name="Monitor_ChangeFailed" xml:space="preserve">
+    <value>Монітор не прийняв зміну.</value>
+  </data>
+  <data name="Monitor_Power" xml:space="preserve">
+    <value>Екран увімкнено</value>
+  </data>
+  <data name="Monitor_Power_OnlyScreen" xml:space="preserve">
+    <value>Недоступно для єдиного екрана: звідси його вже не вдасться увімкнути назад.</value>
+  </data>
+</root>
