@@ -29,6 +29,7 @@ public sealed unsafe class TrayIconHost : IDisposable
 
     private HWND _hwnd;
     private DestroyIconSafeHandle? _currentIcon;
+    private string? _badgeText;
     private bool _iconAdded;
     private bool _disposed;
 
@@ -94,6 +95,24 @@ public sealed unsafe class TrayIconHost : IDisposable
         _settingsLabel = settingsLabel;
         _exitLabel = exitLabel;
 
+        if (_iconAdded && !_hwnd.IsNull)
+        {
+            UpdateTrayIcon(add: false);
+        }
+    }
+
+    /// <summary>
+    /// Renders or clears a compact status badge over the system tray icon.
+    /// </summary>
+    public void SetBadgeText(string? badgeText)
+    {
+        var normalized = string.IsNullOrWhiteSpace(badgeText) ? null : badgeText.Trim();
+        if (_disposed || string.Equals(_badgeText, normalized, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _badgeText = normalized;
         if (_iconAdded && !_hwnd.IsNull)
         {
             UpdateTrayIcon(add: false);
@@ -202,7 +221,7 @@ public sealed unsafe class TrayIconHost : IDisposable
         var dpi = WindowPlacementInterop.GetWindowDpi(_hwnd);
         var size = Math.Max(16, PInvoke.GetSystemMetricsForDpi(SYSTEM_METRICS_INDEX.SM_CXSMICON, dpi));
         var isLightTaskbar = IsSystemUsingLightTheme();
-        var newIcon = CreateAdaptiveTrayIcon(size, isLightTaskbar);
+        var newIcon = CreateAdaptiveTrayIcon(size, isLightTaskbar, _badgeText);
 
         var previousIcon = _currentIcon;
         _currentIcon = newIcon;
@@ -317,7 +336,7 @@ public sealed unsafe class TrayIconHost : IDisposable
         return value is int intValue && intValue != 0;
     }
 
-    private static DestroyIconSafeHandle CreateAdaptiveTrayIcon(int size, bool isLightTaskbar)
+    private static DestroyIconSafeHandle CreateAdaptiveTrayIcon(int size, bool isLightTaskbar, string? badgeText = null)
     {
         var bmi = new BITMAPINFO
         {
@@ -355,6 +374,10 @@ public sealed unsafe class TrayIconHost : IDisposable
             try
             {
                 RenderSwissGridGlyph((uint*)bitsPtr, size, isLightTaskbar);
+                if (!string.IsNullOrEmpty(badgeText))
+                {
+                    RenderNumericBadge((uint*)bitsPtr, size, badgeText);
+                }
 
                 var iconInfo = new ICONINFO
                 {
@@ -418,4 +441,75 @@ public sealed unsafe class TrayIconHost : IDisposable
             }
         }
     }
+
+    private static void RenderNumericBadge(uint* pixels, int size, string text)
+    {
+        var chars = text.Length > 3 ? text[..3] : text;
+        var scale = Math.Max(1, size / 16);
+        var glyphW = 3 * scale;
+        var glyphH = 5 * scale;
+        var pad = Math.Max(1, scale);
+        var textW = (chars.Length * glyphW) + (Math.Max(0, chars.Length - 1) * scale);
+        var pillW = Math.Min(size, textW + (pad * 2));
+        var pillH = Math.Min(size, glyphH + (pad * 2));
+        var ox = size - pillW;
+        var oy = size - pillH;
+
+        for (var y = oy; y < size; y++)
+        {
+            for (var x = ox; x < size; x++)
+            {
+                pixels[(y * size) + x] = 0xFF0F6CBDu;
+            }
+        }
+
+        var cursorX = ox + pad;
+        foreach (var ch in chars)
+        {
+            var mask = GetGlyph3x5(ch);
+            for (var row = 0; row < 5; row++)
+            {
+                for (var col = 0; col < 3; col++)
+                {
+                    if ((mask & (1 << (14 - ((row * 3) + col)))) == 0)
+                    {
+                        continue;
+                    }
+
+                    for (var sy = 0; sy < scale; sy++)
+                    {
+                        for (var sx = 0; sx < scale; sx++)
+                        {
+                            var px = cursorX + (col * scale) + sx;
+                            var py = oy + pad + (row * scale) + sy;
+                            if (px < size && py < size)
+                            {
+                                pixels[(py * size) + px] = 0xFFFFFFFFu;
+                            }
+                        }
+                    }
+                }
+            }
+
+            cursorX += glyphW + scale;
+        }
+    }
+
+    private static int GetGlyph3x5(char ch) => ch switch
+    {
+        '0' => 0b111_101_101_101_111,
+        '1' => 0b010_110_010_010_111,
+        '2' => 0b111_001_111_100_111,
+        '3' => 0b111_001_111_001_111,
+        '4' => 0b101_101_111_001_001,
+        '5' => 0b111_100_111_001_111,
+        '6' => 0b111_100_111_101_111,
+        '7' => 0b111_001_001_010_010,
+        '8' => 0b111_101_111_101_111,
+        '9' => 0b111_101_111_001_111,
+        '%' => 0b101_001_010_100_101,
+        '.' => 0b000_000_000_000_010,
+        '-' => 0b000_000_111_000_000,
+        _ => 0b000_000_000_000_000
+    };
 }

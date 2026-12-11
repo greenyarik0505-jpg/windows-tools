@@ -13,7 +13,6 @@
     <InternalsVisibleTo Include="WindowsTools.Modules.Agents.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Read-only access to OpenCode's SQLite store through the SQLite that ships with Windows (no native binaries added). -->
     <PackageReference Include="Microsoft.Data.Sqlite.Core" />
     <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
