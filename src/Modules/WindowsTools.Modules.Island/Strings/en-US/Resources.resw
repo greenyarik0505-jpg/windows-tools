@@ -126,6 +126,21 @@
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Unknown artist</value>
   </data>
+  <data name="Island_Accessory_Connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Island_Accessory_LowBattery" xml:space="preserve">
+    <value>Low battery: {0}%</value>
+  </data>
+  <data name="Island_Accessory_DismissTooltip" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Island_Accessory_NoneConnected" xml:space="preserve">
+    <value>Accessories: none connected</value>
+  </data>
+  <data name="Island_Accessory_TrayPrefix" xml:space="preserve">
+    <value>Accessories: </value>
+  </data>
   <data name="Island_Downloads_Downloading" xml:space="preserve">
     <value>Downloading...</value>
   </data>

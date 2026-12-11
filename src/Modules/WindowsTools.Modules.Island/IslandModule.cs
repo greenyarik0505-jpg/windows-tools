@@ -10,6 +10,7 @@ using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
+using WindowsTools.Modules.Island.Accessories;
 using WindowsTools.Modules.Island.Downloads;
 using WindowsTools.Modules.Island.Media;
 using WindowsTools.Modules.Island.Timers;
@@ -46,6 +47,8 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     private bool _ownsMediaSource;
     private MediaActivityPublisher? _mediaPublisher;
     private MediaExpandedView? _mediaExpandedView;
+    private AccessoryMonitorService? _accessoryService;
+    private AccessoryExpandedView? _accessoryExpandedView;
     private DownloadsWatcherService? _downloadsWatcher;
     private DownloadsExpandedView? _downloadsExpandedView;
     private DownloadMonitorSettings _downloadSettings = new();
@@ -145,6 +148,11 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     public IslandTimerService? TimerService => _timerService;
 
     /// <summary>
+    /// Gets the active Bluetooth accessories monitor while the module is running, or <c>null</c> when stopped.
+    /// </summary>
+    public AccessoryMonitorService? AccessoryService => _accessoryService;
+
+    /// <summary>
     /// Gets the active downloads folder watcher while the module is running, or <c>null</c> when stopped.
     /// </summary>
     public DownloadsWatcherService? DownloadsWatcher => _downloadsWatcher;
@@ -191,6 +199,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
             }
 
             await _timerService.StartAsync(ct).ConfigureAwait(false);
+            await StartAccessoryMonitorAsync(ct).ConfigureAwait(false);
             await StartDownloadsWatcherAsync(ct).ConfigureAwait(false);
 
             if (_trayHost is not null)
@@ -204,6 +213,8 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
                 {
                     _mediaPublisher?.Refresh();
                     _timerService?.EvaluateAndPublish(suppressAlerts: true);
+                    _accessoryService?.RefreshLocalization();
+                    _accessoryExpandedView?.Refresh();
                     _downloadsWatcher?.RefreshLocalization();
                     _downloadsExpandedView?.Refresh();
                     if (_trayHost is not null && _timerService is not null)
@@ -270,6 +281,13 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         _ownedAlertPlayer?.Dispose();
         _ownedAlertPlayer = null;
 
+        if (_accessoryService is not null)
+        {
+            await _accessoryService.StopAsync(ct).ConfigureAwait(false);
+            await _accessoryService.DisposeAsync().ConfigureAwait(false);
+            _accessoryService = null;
+        }
+
         _downloadsWatcher?.Dispose();
         _downloadsWatcher = null;
 
@@ -286,6 +304,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
                     _overlayWindow = null;
                     _timerExpandedView = null;
                     _mediaExpandedView = null;
+                    _accessoryExpandedView = null;
                     _downloadsExpandedView = null;
                     _viewModel?.Dispose();
                     _viewModel = null;
@@ -299,6 +318,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
             {
                 _timerExpandedView = null;
                 _mediaExpandedView = null;
+                _accessoryExpandedView = null;
                 _downloadsExpandedView = null;
                 _viewModel?.Dispose();
                 _viewModel = null;
@@ -311,6 +331,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
 
         _timerExpandedView = null;
         _mediaExpandedView = null;
+        _accessoryExpandedView = null;
         _downloadsExpandedView = null;
         _viewModel?.Dispose();
         _viewModel = null;
@@ -624,22 +645,43 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
             panel.DispatcherQueue?.TryEnqueue(RenderActiveTimers);
         }
 
+        var accessoriesStatusText = new TextBlock { Opacity = 0.75, TextWrapping = TextWrapping.Wrap };
+        void RenderAccessoriesStatus()
+        {
+            var devices = _accessoryService?.GetConnectedDevices() ?? [];
+            if (devices.Count == 0)
+            {
+                accessoriesStatusText.Text = GetLocalized("Island_Accessory_NoneConnected", "Accessories: none connected");
+                return;
+            }
+
+            var items = devices.Select(d => d.BatteryPercent is int pct ? $"{d.Name} ({pct}%)" : d.Name);
+            accessoriesStatusText.Text = string.Concat(GetLocalized("Island_Accessory_TrayPrefix", "Accessories: "), string.Join(", ", items));
+        }
+
+        void OnAccessoryChanged(object? sender, EventArgs e) => panel.DispatcherQueue?.TryEnqueue(RenderAccessoriesStatus);
+
         panel.Loaded += (_, _) =>
         {
             timerService.StateChanged += OnTimerChanged;
+            if (_accessoryService is not null) { _accessoryService.StateChanged += OnAccessoryChanged; }
             RenderActiveTimers();
+            RenderAccessoriesStatus();
         };
 
         panel.Unloaded += (_, _) =>
         {
             timerService.StateChanged -= OnTimerChanged;
+            if (_accessoryService is not null) { _accessoryService.StateChanged -= OnAccessoryChanged; }
         };
 
         panel.Children.Add(presetRow);
         panel.Children.Add(customRow);
         panel.Children.Add(activeListPanel);
         panel.Children.Add(hintText);
+        panel.Children.Add(accessoriesStatusText);
         RenderActiveTimers();
+        RenderAccessoriesStatus();
         return panel;
     }
 
@@ -669,6 +711,23 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
             await StopAsync(CancellationToken.None).ConfigureAwait(false);
             throw;
         }
+    }
+
+    private async Task StartAccessoryMonitorAsync(CancellationToken ct)
+    {
+        if (_accessoryService is null)
+        {
+            Func<AccessoryMonitorService, object>? expandedFactory = _dispatcherQueue is null
+                ? null
+                : service => _accessoryExpandedView ??= new AccessoryExpandedView(service);
+            _accessoryService = new AccessoryMonitorService(
+                _activityHub,
+                new WindowsBluetoothAccessorySource(),
+                expandedFactory,
+                _timeProvider);
+        }
+
+        await _accessoryService.StartAsync(ct).ConfigureAwait(false);
     }
 
     private void StartMediaMonitoring()
