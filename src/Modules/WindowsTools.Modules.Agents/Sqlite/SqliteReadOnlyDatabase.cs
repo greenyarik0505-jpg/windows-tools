@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
@@ -245,7 +246,7 @@ internal static partial class SqliteReadOnlyDatabase
                 {
                     name = process.ProcessName;
                 }
-                catch (InvalidOperationException)
+                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
                 {
                     continue;
                 }
@@ -300,6 +301,11 @@ internal static partial class SqliteReadOnlyDatabase
         catch (InvalidOperationException)
         {
             return false;
+        }
+        catch (Win32Exception)
+        {
+            // Access denied (Error 5) means the PID exists under higher integrity or protected privilege.
+            return true;
         }
     }
 
