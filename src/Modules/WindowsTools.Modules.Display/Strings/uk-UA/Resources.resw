@@ -57,4 +57,34 @@
   <data name="Bluetooth_NoRadio" xml:space="preserve">
     <value>На цьому комп’ютері немає Bluetooth.</value>
   </data>
+  <data name="Hdr_Title" xml:space="preserve">
+    <value>HDR</value>
+  </data>
+  <data name="Hdr_DisplayOn" xml:space="preserve">
+    <value>{0}: HDR увімкнено, яскравість SDR-вмісту {1} ніт</value>
+  </data>
+  <data name="Hdr_DisplayOnNoLevel" xml:space="preserve">
+    <value>{0}: HDR увімкнено</value>
+  </data>
+  <data name="Hdr_DisplayOff" xml:space="preserve">
+    <value>{0}: HDR вимкнено</value>
+  </data>
+  <data name="Hdr_Boost_Toggle" xml:space="preserve">
+    <value>Додаткова яскравість</value>
+  </data>
+  <data name="Hdr_Boost_Level" xml:space="preserve">
+    <value>Підсилення, % від яскравості SDR</value>
+  </data>
+  <data name="Hdr_Boost_Description" xml:space="preserve">
+    <value>Робить SDR-вміст яскравішим за межу «Яскравість SDR-вмісту» у Windows. Найсвітліші ділянки HDR можуть втратити деталі. Вимикається сама, коли змінюються дисплеї, вимикається HDR або ПК засинає.</value>
+  </data>
+  <data name="Hdr_Boost_NeedsHdr" xml:space="preserve">
+    <value>Додаткова яскравість доступна, лише коли HDR увімкнено на всіх дисплеях. Увімкніть HDR у Параметри › Система › Дисплей.</value>
+  </data>
+  <data name="Hdr_Boost_Failed" xml:space="preserve">
+    <value>Не вдалося ввімкнути додаткову яскравість. Можливо, вже діє інший колірний ефект, наприклад колірні фільтри або Екранна лупа.</value>
+  </data>
+  <data name="Hdr_Boost_AutoStopped" xml:space="preserve">
+    <value>Додаткову яскравість вимкнено, бо змінилися дисплеї або ПК заснув.</value>
+  </data>
 </root>

@@ -8,12 +8,13 @@ using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Display.Bluetooth;
 using WindowsTools.Modules.Display.Brightness;
+using WindowsTools.Modules.Display.Hdr;
 
 namespace WindowsTools.Modules.Display;
 
 /// <summary>
-/// Display module: per-monitor brightness and power in the tray flyout, and the optional "turn off Bluetooth while
-/// the PC sleeps" setting.
+/// Display module: per-monitor brightness and power in the tray flyout, extra brightness on HDR displays, and the
+/// optional "turn off Bluetooth while the PC sleeps" setting.
 /// </summary>
 public sealed partial class DisplayModule : IModule, IModuleSettingsProvider, IDisposable
 {
@@ -33,6 +34,7 @@ public sealed partial class DisplayModule : IModule, IModuleSettingsProvider, ID
     private readonly ILogger _logger;
     private readonly MonitorBrightnessService _brightness;
     private readonly BluetoothSleepCoordinator _bluetoothSleep;
+    private readonly HdrBoostController _hdrBoost;
     private readonly Lock _gate = new();
 
     private DisplaySettings _settings = new();
@@ -57,6 +59,8 @@ public sealed partial class DisplayModule : IModule, IModuleSettingsProvider, ID
             new InternalPanelBrightnessInterop(),
             new SuspendResumeNotifier(),
             new BluetoothRadioInterop(),
+            new HdrDisplayInterop(),
+            new ScreenColorGainInterop(),
             logger)
     {
     }
@@ -72,7 +76,10 @@ public sealed partial class DisplayModule : IModule, IModuleSettingsProvider, ID
         IInternalPanelBrightnessInterop internalPanel,
         ISuspendResumeNotifier suspendResume,
         IBluetoothRadioInterop bluetoothRadio,
-        ILogger? logger = null)
+        IHdrDisplayInterop hdrDisplays,
+        IScreenColorGainInterop screenGain,
+        ILogger? logger = null,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(trayHost);
@@ -88,6 +95,7 @@ public sealed partial class DisplayModule : IModule, IModuleSettingsProvider, ID
         _logger = logger ?? NullLogger.Instance;
         _brightness = new MonitorBrightnessService(monitors, internalPanel);
         _bluetoothSleep = new BluetoothSleepCoordinator(bluetoothRadio);
+        _hdrBoost = new HdrBoostController(hdrDisplays, screenGain, suspendResume, time, _logger);
 
         // Registered up front because the settings window reads Metadata while the module is still stopped.
         _localization.RegisterProvider(
@@ -122,6 +130,11 @@ public sealed partial class DisplayModule : IModule, IModuleSettingsProvider, ID
     /// Gets the brightness service; exposed so brightness hotkeys can call <see cref="MonitorBrightnessService.StepAllAsync"/>.
     /// </summary>
     public MonitorBrightnessService Brightness => _brightness;
+
+    /// <summary>
+    /// Gets the HDR extra brightness controller. The boost is off by default and is never restored on start.
+    /// </summary>
+    public HdrBoostController HdrBoost => _hdrBoost;
 
     /// <inheritdoc />
     public void ConfigureServices(IServiceCollection services)
@@ -170,6 +183,8 @@ public sealed partial class DisplayModule : IModule, IModuleSettingsProvider, ID
             _lifetime = null;
         }
 
+        // A disabled module must not leave the screen boosted.
+        _hdrBoost.Stop();
         return Task.CompletedTask;
     }
 
@@ -199,6 +214,7 @@ public sealed partial class DisplayModule : IModule, IModuleSettingsProvider, ID
         StopAsync(CancellationToken.None).GetAwaiter().GetResult();
         _brightness.Dispose();
         _bluetoothSleep.Dispose();
+        _hdrBoost.Dispose();
     }
 
     private DisplaySettings CurrentSettings()
@@ -232,7 +248,7 @@ public sealed partial class DisplayModule : IModule, IModuleSettingsProvider, ID
                 ModuleId,
                 _localization.GetString(ModuleId, "Flyout_Title"),
                 _trayOrder,
-                () => DisplayFlyoutView.Build(_brightness, _localization, _logger, token)));
+                () => DisplayFlyoutView.Build(_brightness, _hdrBoost, _localization, _logger, token)));
         }
     }
 

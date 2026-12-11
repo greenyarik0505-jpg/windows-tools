@@ -132,3 +132,82 @@ internal sealed class InMemorySettingsStore : ISettingsStore
         return Task.CompletedTask;
     }
 }
+
+internal sealed class FakeHdrDisplays : IHdrDisplayInterop
+{
+    public List<HdrDisplayStatus> Displays { get; } = [];
+
+    public IReadOnlyList<HdrDisplayStatus> GetDisplays() => Displays.ToList();
+
+    public static HdrDisplayStatus Hdr(string id, bool isActive = true) => new(id, "HDR " + id, true, isActive, isActive ? 240 : null);
+}
+
+internal sealed class FakeScreenGain : IScreenColorGainInterop
+{
+    public bool Accept { get; set; } = true;
+
+    /// <summary>Gain currently on screen; 1 means no boost.</summary>
+    public float CurrentGain { get; private set; } = 1f;
+
+    public List<float> Applied { get; } = [];
+
+    public int Resets { get; private set; }
+
+    public bool TryApplyGain(float gain)
+    {
+        Applied.Add(gain);
+        if (!Accept)
+        {
+            return false;
+        }
+
+        CurrentGain = gain;
+        return true;
+    }
+
+    public void Reset()
+    {
+        Resets++;
+        CurrentGain = 1f;
+    }
+}
+
+internal sealed class ManualTimeProvider : TimeProvider
+{
+    public List<ManualTimer> Timers { get; } = [];
+
+    public int ActiveTimers => Timers.Count(t => !t.IsDisposed);
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var timer = new ManualTimer(callback, state);
+        Timers.Add(timer);
+        return timer;
+    }
+
+    /// <summary>Runs every live timer once, as if its period elapsed.</summary>
+    public void Fire()
+    {
+        foreach (var timer in Timers.Where(t => !t.IsDisposed).ToList())
+        {
+            timer.Fire();
+        }
+    }
+
+    internal sealed class ManualTimer(TimerCallback callback, object? state) : ITimer
+    {
+        public bool IsDisposed { get; private set; }
+
+        public void Fire() => callback(state);
+
+        public bool Change(TimeSpan dueTime, TimeSpan period) => !IsDisposed;
+
+        public void Dispose() => IsDisposed = true;
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
+}

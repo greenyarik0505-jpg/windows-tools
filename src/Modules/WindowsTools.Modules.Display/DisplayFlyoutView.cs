@@ -5,21 +5,28 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using WindowsTools.Core.Localization;
 using WindowsTools.Modules.Display.Brightness;
+using WindowsTools.Modules.Display.Hdr;
 
 namespace WindowsTools.Modules.Display;
 
 /// <summary>
-/// Builds the tray flyout section: one brightness slider and, where supported, a power switch per monitor.
+/// Builds the tray flyout section: one brightness slider and, where supported, a power switch per monitor, followed
+/// by the HDR extra brightness controls.
 /// </summary>
 internal static partial class DisplayFlyoutView
 {
     public static StackPanel Build(
         MonitorBrightnessService brightness,
+        HdrBoostController hdrBoost,
         ILocalizationService localization,
         ILogger logger,
         CancellationToken lifetime)
     {
+        // The monitor list replaces its own children once loaded, so the HDR part lives next to it, not inside it.
+        var section = new StackPanel { Spacing = 12 };
         var root = new StackPanel { Spacing = 12 };
+        section.Children.Add(root);
+        section.Children.Add(HdrBoostView.Build(hdrBoost, localization, lifetime));
         root.Children.Add(Caption(localization.GetString(DisplayModule.ModuleId, "Flyout_Loading")));
 
         var loaded = false;
@@ -35,7 +42,7 @@ internal static partial class DisplayFlyoutView
             await PopulateAsync(root, brightness, localization, logger, lifetime);
         };
 
-        return root;
+        return section;
     }
 
     private static async Task PopulateAsync(
