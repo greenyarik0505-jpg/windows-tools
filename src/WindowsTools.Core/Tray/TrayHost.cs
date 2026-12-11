@@ -7,12 +7,30 @@ public sealed class TrayHost : ITrayHost
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<string, TraySectionDescriptor> _sections = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _badges = new(StringComparer.OrdinalIgnoreCase);
+    private string? _activeBadgeModuleId;
+    private string? _badgeText;
 
     /// <inheritdoc />
     public event EventHandler? SectionsChanged;
 
     /// <inheritdoc />
     public event EventHandler? SettingsRequested;
+
+    /// <inheritdoc />
+    public event EventHandler? BadgeChanged;
+
+    /// <inheritdoc />
+    public string? BadgeText
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _badgeText;
+            }
+        }
+    }
 
     /// <inheritdoc />
     public IReadOnlyList<TraySectionDescriptor> Sections
@@ -52,6 +70,53 @@ public sealed class TrayHost : ITrayHost
 
     /// <inheritdoc />
     public void RequestSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <inheritdoc />
+    public void SetBadgeText(string moduleId, string? badgeText)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(moduleId);
+
+        var changed = false;
+        lock (_gate)
+        {
+            if (string.IsNullOrWhiteSpace(badgeText))
+            {
+                _badges.Remove(moduleId);
+            }
+            else
+            {
+                _badges[moduleId] = badgeText.Trim();
+                _activeBadgeModuleId = moduleId;
+            }
+
+            string? next = null;
+            if (_activeBadgeModuleId is not null && _badges.TryGetValue(_activeBadgeModuleId, out var current))
+            {
+                next = current;
+            }
+            else if (_badges.Count > 0)
+            {
+                var first = _badges.First();
+                _activeBadgeModuleId = first.Key;
+                next = first.Value;
+            }
+            else
+            {
+                _activeBadgeModuleId = null;
+            }
+
+            if (!string.Equals(_badgeText, next, StringComparison.Ordinal))
+            {
+                _badgeText = next;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            BadgeChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     private void Unregister(string moduleId)
     {
