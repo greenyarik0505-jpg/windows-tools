@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using WindowsTools.Modules.Agents.Sqlite;
 
@@ -27,6 +26,7 @@ public sealed partial class AntigravityProvider : IAgentProvider
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
 
+    private readonly SqliteReadOnlyDatabase.SessionDatabaseCache _dbCache = new();
     private IReadOnlyList<AgentSession> _lastKnown = [];
 
     /// <summary>
@@ -85,6 +85,7 @@ public sealed partial class AntigravityProvider : IAgentProvider
         if (existingRoots.Count == 0)
         {
             _lastKnown = [];
+            _dbCache.Reset();
             return Task.FromResult<IReadOnlyList<AgentSession>>([]);
         }
 
@@ -92,46 +93,25 @@ public sealed partial class AntigravityProvider : IAgentProvider
         if (!alive)
         {
             _lastKnown = [];
+            _dbCache.Reset();
             return Task.FromResult<IReadOnlyList<AgentSession>>([]);
         }
 
         var now = _timeProvider.GetUtcNow();
         var cutoff = now - _recentWindow;
 
-        var merged = new List<AgentSession>();
-        var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var hadFailure = false;
+        var dbPaths = existingRoots
+            .Select(root => Path.Combine(root, "conversation_summaries.db"))
+            .Where(File.Exists)
+            .ToList();
 
-        foreach (var root in existingRoots)
-        {
-            ct.ThrowIfCancellationRequested();
-            var dbPath = Path.Combine(root, "conversation_summaries.db");
-            if (!File.Exists(dbPath))
-            {
-                continue;
-            }
-
-            try
-            {
-                foreach (var session in ReadDatabase(dbPath, cutoff, now, ct))
-                {
-                    if (seenIds.Add(session.SessionId))
-                    {
-                        merged.Add(session);
-                    }
-                }
-            }
-            catch (SqliteException ex)
-            {
-                hadFailure = true;
-                LogDatabaseReadFailed(_logger, ex.SqliteErrorCode, ex);
-            }
-        }
-
-        if (merged.Count > 0 || !hadFailure)
-        {
-            _lastKnown = merged;
-        }
+        _lastKnown = _dbCache.ReadOrReuse(
+            dbPaths,
+            now,
+            cutoff,
+            dbPath => ReadDatabase(dbPath, cutoff, now, ct),
+            ex => LogDatabaseReadFailed(_logger, ex.SqliteErrorCode, ex),
+            ct);
 
         return Task.FromResult(_lastKnown);
     }

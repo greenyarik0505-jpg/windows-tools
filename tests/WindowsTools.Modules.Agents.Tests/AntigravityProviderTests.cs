@@ -147,6 +147,33 @@ public sealed class AntigravityProviderTests : IDisposable
         Assert.Equal($"agents:{kind}:s1", activity.Id);
     }
 
+    /// <summary>Verifies SessionDatabaseCache skips re-reading unchanged files and invalidates when modified.</summary>
+    [Fact]
+    public void SessionDatabaseCacheReusesUnchangedFilesAndInvalidatesOnChange()
+    {
+        var dbPath = Path.Combine(_root, "cache.db");
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(dbPath, "v1");
+
+        var cache = new SqliteReadOnlyDatabase.SessionDatabaseCache();
+        var readCalls = 0;
+        var first = new AgentSession(AgentKind.Antigravity, "s1", "First", @"D:\Work", AgentSessionState.Working, null, null, default, _now, _now);
+
+        var r1 = cache.ReadOrReuse([dbPath], _now, _now - TimeSpan.FromMinutes(30), _ => { readCalls++; return [first]; }, _ => { }, CancellationToken.None);
+        var r2 = cache.ReadOrReuse([dbPath], _now + TimeSpan.FromSeconds(5), _now - TimeSpan.FromMinutes(25), _ => { readCalls++; return [first]; }, _ => { }, CancellationToken.None);
+
+        Assert.Equal(1, readCalls);
+        Assert.Single(r1);
+        Assert.Single(r2);
+
+        File.WriteAllText(dbPath, "v2-updated");
+        var second = first with { SessionId = "s2", Title = "Second" };
+        var r3 = cache.ReadOrReuse([dbPath], _now + TimeSpan.FromSeconds(6), _now - TimeSpan.FromMinutes(24), _ => { readCalls++; return [second]; }, _ => { }, CancellationToken.None);
+
+        Assert.Equal(2, readCalls);
+        Assert.Equal("s2", Assert.Single(r3).SessionId);
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {
