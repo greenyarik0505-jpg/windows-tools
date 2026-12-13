@@ -32,6 +32,7 @@ public sealed class MonitorWidgetsService : IAsyncDisposable
     private CancellationTokenSource? _loopCts;
     private Task? _loopTask;
     private bool _isFlyoutVisible;
+    private string? _lastPublishedIslandTitle;
 
     /// <summary>Initializes a new instance of the <see cref="MonitorWidgetsService"/> class.</summary>
     public MonitorWidgetsService(
@@ -155,7 +156,10 @@ public sealed class MonitorWidgetsService : IAsyncDisposable
         }
 
         PublishToIslandIfEnabled();
-        Updated?.Invoke(this, EventArgs.Empty);
+        if (_isFlyoutVisible)
+        {
+            Updated?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     /// <summary>Stops timers and disposes service resources.</summary>
@@ -189,7 +193,10 @@ public sealed class MonitorWidgetsService : IAsyncDisposable
         }
 
         PublishToIslandIfEnabled();
-        Updated?.Invoke(this, EventArgs.Empty);
+        if (_isFlyoutVisible)
+        {
+            Updated?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private void RecordSample(MonitorMetricSample sample)
@@ -207,14 +214,25 @@ public sealed class MonitorWidgetsService : IAsyncDisposable
 
         if (!_settings.PublishToIsland || !_latest.TryGetValue(_settings.IslandMetric, out var sample))
         {
-            _activityHub.Remove(IslandActivityId);
+            if (_lastPublishedIslandTitle is not null)
+            {
+                _lastPublishedIslandTitle = null;
+                _activityHub.Remove(IslandActivityId);
+            }
             return;
         }
 
+        var title = $"{GetMetricTitle(sample.Id)}: {sample.ValueText}";
+        if (string.Equals(title, _lastPublishedIslandTitle, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _lastPublishedIslandTitle = title;
         _activityHub.Update(new ActivityDescriptor(
             IslandActivityId,
             MonitorModule.ModuleId,
-            $"{GetMetricTitle(sample.Id)}: {sample.ValueText}",
+            title,
             _localization.GetString(MonitorModule.ModuleId, "Widget_Island_Subtitle"),
             "\uE9D9",
             ActivityPriority.Low,

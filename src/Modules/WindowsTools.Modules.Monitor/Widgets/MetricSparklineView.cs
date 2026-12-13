@@ -95,6 +95,9 @@ internal sealed class MonitorWidgetsPanel : StackPanel
     private readonly ILocalizationService _localization;
     private readonly StackPanel _chartsPanel = new() { Spacing = 6 };
     private readonly Dictionary<PinnedMetricId, MetricSparklineControl> _controls = [];
+    private string _renderedSignature = string.Empty;
+    private XamlRoot? _trackedRoot;
+    private bool _flyoutVisible;
 
     public MonitorWidgetsPanel(MonitorWidgetsService service, ILocalizationService localization)
     {
@@ -137,23 +140,65 @@ internal sealed class MonitorWidgetsPanel : StackPanel
         Loaded += (_, _) =>
         {
             _service.Updated += OnUpdated;
-            _service.SetFlyoutVisible(true);
+            if (XamlRoot is not null)
+            {
+                _trackedRoot = XamlRoot;
+                _trackedRoot.Changed += OnRootChanged;
+                UpdateFlyoutVisibility(_trackedRoot.IsHostVisible);
+            }
+            else
+            {
+                UpdateFlyoutVisibility(true);
+            }
+
             Render();
         };
         Unloaded += (_, _) =>
         {
-            _service.SetFlyoutVisible(false);
             _service.Updated -= OnUpdated;
+            if (_trackedRoot is not null)
+            {
+                _trackedRoot.Changed -= OnRootChanged;
+                _trackedRoot = null;
+            }
+
+            UpdateFlyoutVisibility(false);
         };
 
         Render();
     }
 
-    private void OnUpdated(object? sender, EventArgs e) => DispatcherQueue?.TryEnqueue(Render);
+    private void UpdateFlyoutVisibility(bool visible)
+    {
+        if (visible == _flyoutVisible)
+        {
+            return;
+        }
+
+        _flyoutVisible = visible;
+        _service.SetFlyoutVisible(visible);
+    }
+
+    private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
+    {
+        UpdateFlyoutVisibility(sender.IsHostVisible);
+        if (sender.IsHostVisible)
+        {
+            Render();
+        }
+    }
+
+    private void OnUpdated(object? sender, EventArgs e) => DispatcherQueue?.TryEnqueue(() =>
+    {
+        if (XamlRoot?.IsHostVisible == true)
+        {
+            Render();
+        }
+    });
 
     private void Render()
     {
-        _chartsPanel.Children.Clear();
+        var active = new List<PinnedMetricId>(4);
         foreach (var metric in Enum.GetValues<PinnedMetricId>())
         {
             if (!_service.IsPinned(metric))
@@ -161,20 +206,37 @@ internal sealed class MonitorWidgetsPanel : StackPanel
                 continue;
             }
 
+            var (sample, _) = _service.GetMetricData(metric);
+            if (sample is not null)
+            {
+                active.Add(metric);
+            }
+        }
+
+        var signature = string.Join(',', active);
+        if (!string.Equals(signature, _renderedSignature, StringComparison.Ordinal))
+        {
+            _renderedSignature = signature;
+            _chartsPanel.Children.Clear();
+            foreach (var metric in active)
+            {
+                if (!_controls.TryGetValue(metric, out var control))
+                {
+                    control = new MetricSparklineControl();
+                    _controls[metric] = control;
+                }
+
+                _chartsPanel.Children.Add(control);
+            }
+        }
+
+        foreach (var metric in active)
+        {
             var (sample, history) = _service.GetMetricData(metric);
-            if (sample is null)
+            if (sample is not null && _controls.TryGetValue(metric, out var control))
             {
-                continue;
+                control.Update(_service.GetMetricTitle(metric), sample.ValueText, history, sample.MinRange, sample.MaxRange);
             }
-
-            if (!_controls.TryGetValue(metric, out var control))
-            {
-                control = new MetricSparklineControl();
-                _controls[metric] = control;
-            }
-
-            control.Update(_service.GetMetricTitle(metric), sample.ValueText, history, sample.MinRange, sample.MaxRange);
-            _chartsPanel.Children.Add(control);
         }
     }
 }
