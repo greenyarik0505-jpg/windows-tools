@@ -6,6 +6,7 @@
   xmlns:media="using:WindowsTools.Modules.Island.Media">
   <Grid
     x:Name="RootGrid"
+    Background="#0B0F18"
     ManipulationMode="TranslateX"
     ManipulationDelta="OnManipulationDelta"
     ManipulationCompleted="OnManipulationCompleted"

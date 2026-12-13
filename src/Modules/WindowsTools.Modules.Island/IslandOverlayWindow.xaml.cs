@@ -108,9 +108,9 @@ public sealed partial class IslandOverlayWindow : Window
         _collapseDelayTimer.IsRepeating = false;
         _collapseDelayTimer.Tick += OnCollapseDelayTick;
 
-        // Polls every second while the Island module is active so fullscreen apps suppress the overlay cleanly.
+        // Polls every 2 seconds while the Island module is active so fullscreen apps suppress the overlay cleanly.
         _fullscreenTimer = DispatcherQueue.CreateTimer();
-        _fullscreenTimer.Interval = TimeSpan.FromSeconds(1);
+        _fullscreenTimer.Interval = TimeSpan.FromSeconds(2);
         _fullscreenTimer.IsRepeating = true;
         _fullscreenTimer.Tick += OnFullscreenCheckTick;
         _fullscreenTimer.Start();
