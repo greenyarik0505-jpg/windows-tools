@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -71,6 +72,7 @@ public sealed partial class MainWindow : Window
         GeneralView.Initialize(localizationService, themeService, autostartService);
         ModulesView.Initialize(moduleManager, logger);
         AboutView.Initialize(logger, updateCoordinator, installerService, shutdownAppAsync);
+        AppVersionBadge.Text = FormatBadgeVersion();
         ApplyLocalizedStrings();
         Navigation.SelectedItem = GeneralNavItem;
 
@@ -83,6 +85,19 @@ public sealed partial class MainWindow : Window
     /// Shows the "Modules" page, for example when the user opens settings from a module.
     /// </summary>
     public void ShowModulesPage() => Navigation.SelectedItem = ModulesNavItem;
+
+    private static string FormatBadgeVersion()
+    {
+        var info = typeof(MainWindow).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        var clean = info?.Split('+')[0];
+        if (string.IsNullOrWhiteSpace(clean))
+        {
+            clean = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.3.0";
+        }
+
+        return $"v{clean}";
+    }
 
     private void ApplyLocalizedStrings()
     {

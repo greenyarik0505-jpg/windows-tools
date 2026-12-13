@@ -8,8 +8,8 @@
 
     <Border
       Padding="{StaticResource CardContentPadding}"
-      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+      Background="{ThemeResource WtCardBackgroundBrush}"
+      BorderBrush="{ThemeResource WtCardBorderBrush}"
       BorderThickness="1"
       CornerRadius="{StaticResource CardCornerRadius}">
       <StackPanel Spacing="12">
@@ -51,8 +51,8 @@
 
     <Border
       Padding="{StaticResource CardContentPadding}"
-      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+      Background="{ThemeResource WtCardBackgroundBrush}"
+      BorderBrush="{ThemeResource WtCardBorderBrush}"
       BorderThickness="1"
       CornerRadius="{StaticResource CardCornerRadius}">
       <StackPanel Spacing="8">

@@ -11,8 +11,8 @@
     <Style x:Key="ModuleCardStyle" TargetType="Border">
       <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-      <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+      <Setter Property="Background" Value="{ThemeResource WtCardBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{ThemeResource WtCardBorderBrush}" />
     </Style>
     <Style x:Key="ModuleCardRowStyle" TargetType="Grid">
       <Setter Property="Padding" Value="{StaticResource CardContentPadding}" />
