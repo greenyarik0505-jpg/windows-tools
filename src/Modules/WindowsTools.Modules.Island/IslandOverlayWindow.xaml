@@ -6,6 +6,7 @@
   xmlns:media="using:WindowsTools.Modules.Island.Media">
   <Grid
     x:Name="RootGrid"
+    RequestedTheme="Dark"
     ManipulationMode="TranslateX"
     ManipulationDelta="OnManipulationDelta"
     ManipulationCompleted="OnManipulationCompleted"
@@ -16,8 +17,9 @@
     <Border
       x:Name="PillContainer"
       CornerRadius="19"
-      BorderThickness="0"
-      Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}"
+      BorderThickness="1"
+      BorderBrush="#22FFFFFF"
+      Background="#F20B0F18"
       Padding="14,6">
       <Grid>
         <!-- Music bars sit over the status dot while media plays; the opaque backdrop hides the dot. A collapsed child leaves the border empty. -->
@@ -25,7 +27,7 @@
           Canvas.ZIndex="1"
           HorizontalAlignment="Left"
           VerticalAlignment="Center"
-          Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
+          Background="#F20B0F18">
           <media:MusicBarsView x:Name="CollapsedMusicBars" x:FieldModifier="internal" Visibility="Collapsed" />
         </Border>
 
