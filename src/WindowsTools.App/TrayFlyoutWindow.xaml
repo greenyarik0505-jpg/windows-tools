@@ -7,6 +7,7 @@
   <Grid
     x:Name="RootPanel"
     Padding="{StaticResource FlyoutContentPadding}"
+    CornerRadius="8"
     RowSpacing="14">
     <!-- Sections are built in code; these styles keep them theme-aware (ThemeResource inside a style follows light/dark). -->
     <Grid.Resources>

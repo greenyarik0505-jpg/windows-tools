@@ -67,6 +67,7 @@ public sealed partial class MainWindow : Window
 
         themeService.RegisterWindow(this, useAcrylicBackdrop: false);
         ResizeForCurrentDpi();
+        _ = WindowPlacementInterop.SetRoundedCorners(WindowNative.GetWindowHandle(this));
 
         GeneralView.Initialize(localizationService, themeService, autostartService);
         ModulesView.Initialize(moduleManager, logger);
