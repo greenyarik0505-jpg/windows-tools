@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
@@ -7,6 +8,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using WindowsTools.Core.Activities;
+using WindowsTools.Core.Hooks;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
@@ -28,6 +30,7 @@ public sealed partial class IslandOverlayWindow : Window
     private const int _expandedHeight = 164;
     private const int _agentsExpandedWidth = 400;
     private const int _topOffset = 8;
+    private const int _vkEscape = 0x1B;
 
     private static readonly TimeSpan _expandFadeDelay = TimeSpan.FromMilliseconds(60);
     private static readonly TimeSpan _collapseFadeDelay = TimeSpan.FromMilliseconds(40);
@@ -37,6 +40,7 @@ public sealed partial class IslandOverlayWindow : Window
     private readonly ILocalizationService? _localization;
     private readonly IslandGestureEvaluator? _gestureEvaluator;
     private readonly Func<IslandGestureAction, Task>? _gestureHandler;
+    private readonly IHookService? _hookService;
     private readonly nint _hwnd;
     private readonly DisplayAreaWatcher _displayWatcher;
     private readonly DispatcherQueueTimer _fullscreenTimer;
@@ -52,6 +56,7 @@ public sealed partial class IslandOverlayWindow : Window
     private double _targetWidth = _collapsedWidth;
     private double _targetHeight = _collapsedHeight;
     private AgentsExpandedView? _agentsView;
+    private IDisposable? _detailEscapeSubscription;
     private bool _isPulsing;
     private bool _isWindowShown;
     private (int Width, int Height)? _currentSizePx;
@@ -71,12 +76,14 @@ public sealed partial class IslandOverlayWindow : Window
     /// <param name="localization">Optional localization service for live language updates.</param>
     /// <param name="gestureEvaluator">Optional evaluator handling wheel and swipe gestures inside Island.</param>
     /// <param name="gestureHandler">Optional callback handling track-switch gesture actions.</param>
+    /// <param name="hookService">Optional global hook service used to close an open detail card on Esc.</param>
     public IslandOverlayWindow(
         IslandViewModel viewModel,
         ILogger? logger = null,
         ILocalizationService? localization = null,
         IslandGestureEvaluator? gestureEvaluator = null,
-        Func<IslandGestureAction, Task>? gestureHandler = null)
+        Func<IslandGestureAction, Task>? gestureHandler = null,
+        IHookService? hookService = null)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         _viewModel = viewModel;
@@ -84,12 +91,14 @@ public sealed partial class IslandOverlayWindow : Window
         _localization = localization;
         _gestureEvaluator = gestureEvaluator;
         _gestureHandler = gestureHandler;
+        _hookService = hookService;
 
         InitializeComponent();
         _hwnd = WindowNative.GetWindowHandle(this);
 
         ConfigureOverlayChrome();
         ApplyLocalizedStaticStrings();
+        RootGrid.KeyDown += OnRootKeyDown;
 
         _viewModel.StateChanged += OnViewModelStateChanged;
         if (_localization is not null)
@@ -145,7 +154,14 @@ public sealed partial class IslandOverlayWindow : Window
         _sizeAnimationTimer.Stop();
         _sizeAnimationTimer.Tick -= OnSizeAnimationTick;
         SyncCollapsedPulse(false);
-        _agentsView = null;
+        DisposeDetailEscapeHook();
+        if (_agentsView is not null)
+        {
+            _agentsView.DetailViewChanged -= OnAgentsDetailViewChanged;
+            _agentsView = null;
+        }
+
+        RootGrid.KeyDown -= OnRootKeyDown;
 
         _displayWatcher.Stop();
         _displayWatcher.Added -= OnDisplayChanged;
@@ -311,7 +327,76 @@ public sealed partial class IslandOverlayWindow : Window
             return;
         }
 
+        if (_lastAgentView)
+        {
+            return;
+        }
+
         _viewModel.FeaturedActivity?.OnPrimaryAction?.Invoke();
+    }
+
+    private void OnRootKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Escape && (_agentsView?.CloseDetail() ?? false))
+        {
+            e.Handled = true;
+        }
+    }
+
+    private void OnAgentsDetailViewChanged(object? sender, EventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        SyncDetailEscapeHook();
+        RenderState();
+        RepositionAndSyncVisibility(animate: true);
+    }
+
+    private void SyncDetailEscapeHook()
+    {
+        if (!_disposed && _lastAgentView && (_agentsView?.IsDetailOpen ?? false))
+        {
+            if (_detailEscapeSubscription is null && _hookService is not null)
+            {
+                try
+                {
+                    _detailEscapeSubscription = _hookService.SubscribeKeyboard(OnDetailEscapeKeyHook);
+                }
+                catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or ObjectDisposedException)
+                {
+                    // Local KeyDown remains active even if a global hook cannot be installed.
+                }
+            }
+
+            return;
+        }
+
+        DisposeDetailEscapeHook();
+    }
+
+    private void DisposeDetailEscapeHook()
+    {
+        _detailEscapeSubscription?.Dispose();
+        _detailEscapeSubscription = null;
+    }
+
+    private void OnDetailEscapeKeyHook(KeyboardHookEvent e)
+    {
+        if (_disposed || !e.IsKeyDown || e.VirtualKey != _vkEscape)
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_disposed && (_agentsView?.CloseDetail() ?? false))
+            {
+                SyncDetailEscapeHook();
+            }
+        });
     }
 
     private void OnCollapseClicked(object sender, RoutedEventArgs e)
@@ -417,6 +502,8 @@ public sealed partial class IslandOverlayWindow : Window
             IndicatorsPanel.Children.Clear();
             _lastIndicatorSignature = string.Empty;
             _lastAgentView = false;
+            _agentsView?.CloseDetail();
+            DisposeDetailEscapeHook();
             StatusDot.Fill = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
             SyncCollapsedPulse(false);
             _targetWidth = expanded ? _expandedWidth : _collapsedWidth;
@@ -475,21 +562,33 @@ public sealed partial class IslandOverlayWindow : Window
             ExpandedSubtitleText.Visibility = Visibility.Visible;
             WaitingBadge.Visibility = summary.Waiting > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-            _agentsView ??= new AgentsExpandedView(_viewModel);
+            if (_agentsView is null)
+            {
+                _agentsView = new AgentsExpandedView(_viewModel);
+                _agentsView.DetailViewChanged += OnAgentsDetailViewChanged;
+            }
+
             if (!ReferenceEquals(CustomContentHost.Content, _agentsView))
             {
                 CustomContentHost.Content = _agentsView;
             }
 
             _agentsView.Refresh();
+            SyncDetailEscapeHook();
             CustomContentHost.Visibility = Visibility.Visible;
             ActivityProgressBar.Visibility = Visibility.Collapsed;
 
             _targetWidth = _agentsExpandedWidth;
-            _targetHeight = IslandMotion.AgentCardHeight(sessions.Count, indicators.Count > 0);
+            _targetHeight = IslandMotion.AgentCardHeight(
+                sessions.Count,
+                indicators.Count > 0,
+                hasDailySummary: _viewModel.AgentDailySummary is not null,
+                isDetailOpen: _agentsView.IsDetailOpen);
         }
         else
         {
+            _agentsView?.CloseDetail();
+            DisposeDetailEscapeHook();
             ExpandedTitleText.Text = featured.Title;
             ExpandedSubtitleText.Text = featured.Subtitle ?? string.Empty;
             ExpandedSubtitleText.Visibility = string.IsNullOrWhiteSpace(featured.Subtitle)
