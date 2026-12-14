@@ -80,7 +80,7 @@ public static class OverlayWindowInterop
         }
 
         var diameter = Math.Max(0, cornerRadiusPx * 2);
-        var region = PInvoke.CreateRoundRectRgn(0, 0, widthPx + 1, heightPx + 1, diameter, diameter);
+        var region = PInvoke.CreateRoundRectRgn(0, 0, widthPx, heightPx, diameter, diameter);
         if (region.IsNull)
         {
             return false;
@@ -94,6 +94,14 @@ public static class OverlayWindowInterop
 
         // Ownership of `region` transfers to Windows on a non-zero SetWindowRgn result.
         return true;
+    }
+
+    /// <summary>
+    /// Clears any custom GDI window region so Windows 11 DWM hardware rounded corners can render smoothly.
+    /// </summary>
+    public static bool ClearRoundedRegion(nint hwnd)
+    {
+        return hwnd != 0 && PInvoke.SetWindowRgn((HWND)hwnd, HRGN.Null, true) != 0;
     }
 
     /// <summary>
