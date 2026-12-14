@@ -16,7 +16,8 @@
     <Border
       x:Name="PillContainer"
       CornerRadius="19"
-      BorderThickness="0"
+      BorderThickness="1"
+      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
       Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}"
       Padding="14,6">
       <Grid>
@@ -84,6 +85,8 @@
             Grid.Column="3"
             Visibility="Collapsed"
             CornerRadius="8"
+            BorderThickness="1"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             Padding="6,1"
             Background="{ThemeResource SubtleFillColorSecondaryBrush}"
             VerticalAlignment="Center">
