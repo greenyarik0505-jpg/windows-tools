@@ -24,6 +24,8 @@ internal sealed class AgentsExpandedView : Grid
 
     private string _signature = string.Empty;
     private bool _isLoaded;
+    private bool _isLight;
+    private bool _hasExplicitTheme;
 
     public AgentsExpandedView(IslandViewModel viewModel)
     {
@@ -52,8 +54,18 @@ internal sealed class AgentsExpandedView : Grid
         ActualThemeChanged += OnActualThemeChanged;
     }
 
-    public void RefreshTheme()
+    public void RefreshTheme(bool? isLight = null)
     {
+        if (isLight.HasValue)
+        {
+            _isLight = isLight.Value;
+            _hasExplicitTheme = true;
+        }
+        else if (!_hasExplicitTheme)
+        {
+            _isLight = ActualTheme == ElementTheme.Light;
+        }
+
         _signature = string.Empty;
         Refresh();
     }
@@ -61,10 +73,20 @@ internal sealed class AgentsExpandedView : Grid
     /// <summary>
     /// Rebuilds rows when the sessions changed and refreshes the time labels.
     /// </summary>
-    public void Refresh()
+    public void Refresh(bool? isLight = null)
     {
+        if (isLight.HasValue)
+        {
+            _isLight = isLight.Value;
+            _hasExplicitTheme = true;
+        }
+        else if (!_hasExplicitTheme)
+        {
+            _isLight = ActualTheme == ElementTheme.Light;
+        }
+
         var sessions = _viewModel.AgentSessions;
-        var signature = string.Join(
+        var signature = $"{_isLight}\n" + string.Join(
             "\n",
             sessions.Select(static s => $"{s.Id}|{s.Status}|{s.Title}|{s.Detail}|{s.OnPrimaryAction is not null}"));
 
@@ -108,7 +130,13 @@ internal sealed class AgentsExpandedView : Grid
         }
     }
 
-    private void OnActualThemeChanged(FrameworkElement sender, object args) => RefreshTheme();
+    private void OnActualThemeChanged(FrameworkElement sender, object args)
+    {
+        if (!_hasExplicitTheme)
+        {
+            RefreshTheme();
+        }
+    }
 
     private void OnElapsedTick(DispatcherQueueTimer sender, object args) => UpdateElapsed();
 
@@ -155,8 +183,7 @@ internal sealed class AgentsExpandedView : Grid
         foreach (var session in sessions)
         {
             liveIds.Add(session.Id);
-            var isLight = ActualTheme == ElementTheme.Light;
-            var row = CreateRow(session, elapsedTooltip, openTooltip, isLight);
+            var row = CreateRow(session, elapsedTooltip, openTooltip, _isLight);
             _rows.Add(row);
             _list.Children.Add(row.Root);
 
@@ -193,9 +220,17 @@ internal sealed class AgentsExpandedView : Grid
         dotHost.Children.Add(halo);
         dotHost.Children.Add(dot);
 
+        var titleBrush = new SolidColorBrush(isLight
+            ? Windows.UI.Color.FromArgb(255, 17, 24, 39)
+            : Windows.UI.Color.FromArgb(255, 248, 250, 252));
+        var mutedBrush = new SolidColorBrush(isLight
+            ? Windows.UI.Color.FromArgb(255, 71, 85, 105)
+            : Windows.UI.Color.FromArgb(255, 148, 163, 184));
+
         var title = new TextBlock
         {
             Text = session.Title,
+            Foreground = titleBrush,
             TextTrimming = TextTrimming.CharacterEllipsis,
             TextWrapping = TextWrapping.NoWrap,
             Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
@@ -203,7 +238,7 @@ internal sealed class AgentsExpandedView : Grid
         var detail = new TextBlock
         {
             Text = session.Detail ?? string.Empty,
-            Opacity = 0.75,
+            Foreground = mutedBrush,
             TextTrimming = TextTrimming.CharacterEllipsis,
             TextWrapping = TextWrapping.NoWrap,
             Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
@@ -215,17 +250,14 @@ internal sealed class AgentsExpandedView : Grid
 
         var elapsed = new TextBlock
         {
-            Opacity = 0.7,
+            Foreground = isWaiting
+                ? new SolidColorBrush(isLight
+                    ? Windows.UI.Color.FromArgb(255, 180, 83, 9)
+                    : Windows.UI.Color.FromArgb(255, 252, 211, 77))
+                : mutedBrush,
             VerticalAlignment = VerticalAlignment.Center,
             Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
         };
-        if (isWaiting)
-        {
-            elapsed.Foreground = new SolidColorBrush(isLight
-                ? Windows.UI.Color.FromArgb(255, 180, 83, 9)
-                : Windows.UI.Color.FromArgb(255, 252, 211, 77));
-            elapsed.Opacity = 1;
-        }
 
         ToolTipService.SetToolTip(elapsed, elapsedTooltip);
 
