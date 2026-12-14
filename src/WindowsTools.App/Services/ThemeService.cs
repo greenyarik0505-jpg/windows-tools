@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Media;
 using Windows.UI;
 using Windows.UI.ViewManagement;
 using WindowsTools.Core.Settings;
+using WindowsTools.Core.Theming;
 
 namespace WindowsTools.App.Services;
 
@@ -49,7 +50,7 @@ public sealed class ThemeSettings
 /// <summary>
 /// Manages application theme persistence, live system theme updates, and window chrome styling.
 /// </summary>
-public sealed class ThemeService : IDisposable
+public sealed class ThemeService : IAppThemeProvider, IDisposable
 {
     internal const string SettingsSectionId = "theme";
 
@@ -85,6 +86,11 @@ public sealed class ThemeService : IDisposable
     /// Occurs when the effective theme or system high-contrast state changes.
     /// </summary>
     public event EventHandler? ThemeChanged;
+
+    /// <summary>
+    /// Gets whether dark mode is currently active.
+    /// </summary>
+    public bool IsDarkTheme => ResolveElementTheme() == ElementTheme.Dark;
 
     /// <summary>
     /// Gets the configured theme preference.
