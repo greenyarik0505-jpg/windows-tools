@@ -33,10 +33,12 @@ public sealed partial class TrayFlyoutWindow : Window
     private readonly ITrayHost _trayHost;
     private readonly ILocalizationService _localizationService;
     private readonly nint _hwnd;
+    private readonly HashSet<string> _collapsedSections = new(StringComparer.OrdinalIgnoreCase);
 
     // Bumped on every show/hide request, so an exit animation that finishes late cannot hide a reopened flyout.
     private int _visibilityVersion;
     private bool _isHiding;
+    private (int X, int Y)? _lastAnchor;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TrayFlyoutWindow"/> class.
@@ -86,6 +88,7 @@ public sealed partial class TrayFlyoutWindow : Window
     /// </summary>
     public void ShowAt(int anchorX, int anchorY)
     {
+        _lastAnchor = (anchorX, anchorY);
         RebuildSections();
 
         _visibilityVersion++;
@@ -231,19 +234,81 @@ public sealed partial class TrayFlyoutWindow : Window
 
         var headerStyle = (Style)Application.Current.Resources["SectionHeaderTextBlockStyle"];
         var cardStyle = (Style)RootPanel.Resources["FlyoutSectionCardStyle"];
+        var toggleTooltip = AppStrings.Get("TrayFlyout_ToggleSectionTooltip", "Collapse or expand section");
         foreach (var section in sections)
         {
-            var container = new StackPanel { Spacing = 8 };
-            container.Children.Add(new TextBlock
+            var isCollapsed = _collapsedSections.Contains(section.ModuleId);
+            var container = new StackPanel { Spacing = 6 };
+
+            var chevron = new FontIcon
+            {
+                Glyph = isCollapsed ? "\uE70D" : "\uE70E",
+                FontSize = 10,
+                Opacity = 0.7,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            var headerGrid = new Grid { ColumnSpacing = 6 };
+            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var title = new TextBlock
             {
                 Text = section.Title.ToUpper(CultureInfo.CurrentCulture),
                 Style = headerStyle,
-            });
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            Grid.SetColumn(title, 0);
+            Grid.SetColumn(chevron, 1);
+            headerGrid.Children.Add(title);
+            headerGrid.Children.Add(chevron);
 
+            var headerButton = new Button
+            {
+                Content = headerGrid,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Padding = new Thickness(4, 2, 4, 2),
+                BorderThickness = new Thickness(0),
+                Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+            };
+            ToolTipService.SetToolTip(headerButton, toggleTooltip);
+            container.Children.Add(headerButton);
+
+            Border? card = null;
             if (section.CreateContent() is UIElement element)
             {
-                container.Children.Add(new Border { Style = cardStyle, Child = element });
+                card = new Border
+                {
+                    Style = cardStyle,
+                    Child = element,
+                    Visibility = isCollapsed ? Visibility.Collapsed : Visibility.Visible,
+                };
+                container.Children.Add(card);
             }
+
+            var moduleId = section.ModuleId;
+            headerButton.Click += (_, _) =>
+            {
+                var collapsedNow = _collapsedSections.Contains(moduleId);
+                if (collapsedNow)
+                {
+                    _collapsedSections.Remove(moduleId);
+                }
+                else
+                {
+                    _collapsedSections.Add(moduleId);
+                }
+
+                chevron.Glyph = collapsedNow ? "\uE70E" : "\uE70D";
+                if (card is not null)
+                {
+                    card.Visibility = collapsedNow ? Visibility.Visible : Visibility.Collapsed;
+                }
+
+                if (_lastAnchor is { } anchor && AppWindow.IsVisible)
+                {
+                    PlaceNear(anchor.X, anchor.Y);
+                }
+            };
 
             SectionsPanel.Children.Add(container);
         }
