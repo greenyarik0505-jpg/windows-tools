@@ -49,6 +49,13 @@ internal sealed class AgentsExpandedView : Grid
 
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        ActualThemeChanged += OnActualThemeChanged;
+    }
+
+    public void RefreshTheme()
+    {
+        _signature = string.Empty;
+        Refresh();
     }
 
     /// <summary>
@@ -101,6 +108,8 @@ internal sealed class AgentsExpandedView : Grid
         }
     }
 
+    private void OnActualThemeChanged(FrameworkElement sender, object args) => RefreshTheme();
+
     private void OnElapsedTick(DispatcherQueueTimer sender, object args) => UpdateElapsed();
 
     private void SyncTimer()
@@ -146,7 +155,8 @@ internal sealed class AgentsExpandedView : Grid
         foreach (var session in sessions)
         {
             liveIds.Add(session.Id);
-            var row = CreateRow(session, elapsedTooltip, openTooltip);
+            var isLight = ActualTheme == ElementTheme.Light;
+            var row = CreateRow(session, elapsedTooltip, openTooltip, isLight);
             _rows.Add(row);
             _list.Children.Add(row.Root);
 
@@ -165,10 +175,10 @@ internal sealed class AgentsExpandedView : Grid
         _shownIds.IntersectWith(liveIds);
     }
 
-    private static RowParts CreateRow(AgentSessionView session, string elapsedTooltip, string openTooltip)
+    private static RowParts CreateRow(AgentSessionView session, string elapsedTooltip, string openTooltip, bool isLight)
     {
         var isWaiting = session.Status == AgentIslandStatus.Waiting;
-        var statusBrush = StatusBrush(session.Status);
+        var statusBrush = StatusBrush(session.Status, isLight);
 
         var halo = new Ellipse
         {
@@ -211,7 +221,9 @@ internal sealed class AgentsExpandedView : Grid
         };
         if (isWaiting)
         {
-            elapsed.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
+            elapsed.Foreground = new SolidColorBrush(isLight
+                ? Windows.UI.Color.FromArgb(255, 180, 83, 9)
+                : Windows.UI.Color.FromArgb(255, 252, 211, 77));
             elapsed.Opacity = 1;
         }
 
@@ -228,9 +240,12 @@ internal sealed class AgentsExpandedView : Grid
         content.Children.Add(textStack);
         content.Children.Add(elapsed);
 
-        var background = isWaiting
-            ? (Brush)Application.Current.Resources["SystemFillColorCautionBackgroundBrush"]
-            : (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"];
+        var background = new SolidColorBrush(isWaiting
+            ? (isLight ? Windows.UI.Color.FromArgb(31, 245, 158, 11) : Windows.UI.Color.FromArgb(36, 245, 158, 11))
+            : (isLight ? Windows.UI.Color.FromArgb(255, 255, 255, 255) : Windows.UI.Color.FromArgb(20, 255, 255, 255)));
+        var borderBrush = new SolidColorBrush(isLight
+            ? Windows.UI.Color.FromArgb(255, 226, 221, 213)
+            : Windows.UI.Color.FromArgb(24, 255, 255, 255));
 
         FrameworkElement root;
         if (session.OnPrimaryAction is { } action)
@@ -244,7 +259,8 @@ internal sealed class AgentsExpandedView : Grid
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Background = background,
-                BorderThickness = new Thickness(0),
+                BorderBrush = borderBrush,
+                BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
             };
             ToolTipService.SetToolTip(button, openTooltip);
@@ -259,6 +275,8 @@ internal sealed class AgentsExpandedView : Grid
                 Height = _rowHeight,
                 Padding = new Thickness(10, 4, 10, 4),
                 Background = background,
+                BorderBrush = borderBrush,
+                BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
             };
         }
@@ -282,13 +300,21 @@ internal sealed class AgentsExpandedView : Grid
         }
     }
 
-    internal static Brush StatusBrush(AgentIslandStatus status) => (Brush)Application.Current.Resources[status switch
+    internal static Brush StatusBrush(AgentIslandStatus status, bool isLight = false) => new SolidColorBrush(status switch
     {
-        AgentIslandStatus.Waiting => "SystemFillColorCautionBrush",
-        AgentIslandStatus.Working => "AccentFillColorDefaultBrush",
-        AgentIslandStatus.Error => "SystemFillColorCriticalBrush",
-        _ => "ControlStrongFillColorDefaultBrush",
-    }];
+        AgentIslandStatus.Waiting => isLight
+            ? Windows.UI.Color.FromArgb(255, 217, 119, 6)
+            : Windows.UI.Color.FromArgb(255, 251, 191, 36),
+        AgentIslandStatus.Working => isLight
+            ? Windows.UI.Color.FromArgb(255, 29, 78, 216)
+            : Windows.UI.Color.FromArgb(255, 96, 205, 255),
+        AgentIslandStatus.Error => isLight
+            ? Windows.UI.Color.FromArgb(255, 220, 38, 38)
+            : Windows.UI.Color.FromArgb(255, 248, 113, 113),
+        _ => isLight
+            ? Windows.UI.Color.FromArgb(255, 100, 116, 139)
+            : Windows.UI.Color.FromArgb(255, 148, 163, 184),
+    });
 
     private sealed record RowParts(AgentSessionView Session, FrameworkElement Root, Ellipse Halo, TextBlock ElapsedText);
 }

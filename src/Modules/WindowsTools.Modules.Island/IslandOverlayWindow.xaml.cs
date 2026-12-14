@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
+using WindowsTools.Core.Theming;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Island.Agents;
@@ -27,6 +28,8 @@ public sealed partial class IslandOverlayWindow : Window
     private const int _expandedWidth = 380;
     private const int _expandedHeight = 164;
     private const int _agentsExpandedWidth = 400;
+    private const int _collapsedCornerRadius = 19;
+    private const int _expandedCornerRadius = 8;
     private const int _topOffset = 8;
 
     private static readonly TimeSpan _expandFadeDelay = TimeSpan.FromMilliseconds(60);
@@ -37,6 +40,7 @@ public sealed partial class IslandOverlayWindow : Window
     private readonly ILocalizationService? _localization;
     private readonly IslandGestureEvaluator? _gestureEvaluator;
     private readonly Func<IslandGestureAction, Task>? _gestureHandler;
+    private readonly IAppThemeProvider? _themeProvider;
     private readonly nint _hwnd;
     private readonly DisplayAreaWatcher _displayWatcher;
     private readonly DispatcherQueueTimer _fullscreenTimer;
@@ -71,12 +75,14 @@ public sealed partial class IslandOverlayWindow : Window
     /// <param name="localization">Optional localization service for live language updates.</param>
     /// <param name="gestureEvaluator">Optional evaluator handling wheel and swipe gestures inside Island.</param>
     /// <param name="gestureHandler">Optional callback handling track-switch gesture actions.</param>
+    /// <param name="themeProvider">Optional theme provider for live light/dark switching.</param>
     public IslandOverlayWindow(
         IslandViewModel viewModel,
         ILogger? logger = null,
         ILocalizationService? localization = null,
         IslandGestureEvaluator? gestureEvaluator = null,
-        Func<IslandGestureAction, Task>? gestureHandler = null)
+        Func<IslandGestureAction, Task>? gestureHandler = null,
+        IAppThemeProvider? themeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         _viewModel = viewModel;
@@ -84,17 +90,24 @@ public sealed partial class IslandOverlayWindow : Window
         _localization = localization;
         _gestureEvaluator = gestureEvaluator;
         _gestureHandler = gestureHandler;
+        _themeProvider = themeProvider;
 
         InitializeComponent();
         _hwnd = WindowNative.GetWindowHandle(this);
 
         ConfigureOverlayChrome();
+        ApplyTheme();
         ApplyLocalizedStaticStrings();
 
         _viewModel.StateChanged += OnViewModelStateChanged;
         if (_localization is not null)
         {
             _localization.LanguageChanged += OnLanguageChanged;
+        }
+
+        if (_themeProvider is not null)
+        {
+            _themeProvider.ThemeChanged += OnThemeChanged;
         }
 
         _displayWatcher = DisplayArea.CreateWatcher();
@@ -157,6 +170,11 @@ public sealed partial class IslandOverlayWindow : Window
             _localization.LanguageChanged -= OnLanguageChanged;
         }
 
+        if (_themeProvider is not null)
+        {
+            _themeProvider.ThemeChanged -= OnThemeChanged;
+        }
+
         _viewModel.StateChanged -= OnViewModelStateChanged;
 
         OverlayWindowInterop.RemoveTopMostGuard(_hwnd);
@@ -211,6 +229,42 @@ public sealed partial class IslandOverlayWindow : Window
                 RenderState();
             }
         });
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_disposed)
+            {
+                ApplyTheme();
+                RenderState();
+            }
+        });
+    }
+
+    private void ApplyTheme()
+    {
+        RootGrid.RequestedTheme = _themeProvider is null
+            ? ElementTheme.Default
+            : _themeProvider.IsDarkTheme
+                ? ElementTheme.Dark
+                : ElementTheme.Light;
+        _agentsView?.RefreshTheme();
+    }
+
+    private SolidColorBrush GetStatusDotBrush(bool isWaiting)
+    {
+        var isLight = RootGrid.ActualTheme == ElementTheme.Light;
+        var color = isWaiting
+            ? (isLight ? Windows.UI.Color.FromArgb(255, 217, 119, 6) : Windows.UI.Color.FromArgb(255, 251, 191, 36))
+            : (isLight ? Windows.UI.Color.FromArgb(255, 29, 78, 216) : Windows.UI.Color.FromArgb(255, 96, 205, 255));
+        return new SolidColorBrush(color);
     }
 
     private void OnViewModelStateChanged(object? sender, EventArgs e)
@@ -398,7 +452,7 @@ public sealed partial class IslandOverlayWindow : Window
 
         CollapsedPanel.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
         ExpandedPanel.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
-        PillContainer.CornerRadius = new CornerRadius(expanded ? 20 : 19);
+        PillContainer.CornerRadius = new CornerRadius(expanded ? _expandedCornerRadius : _collapsedCornerRadius);
         PillContainer.Padding = expanded ? new Thickness(16, 12, 16, 12) : new Thickness(14, 6, 14, 6);
 
         if (featured is null)
@@ -417,7 +471,7 @@ public sealed partial class IslandOverlayWindow : Window
             IndicatorsPanel.Children.Clear();
             _lastIndicatorSignature = string.Empty;
             _lastAgentView = false;
-            StatusDot.Fill = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+            StatusDot.Fill = GetStatusDotBrush(isWaiting: false);
             SyncCollapsedPulse(false);
             _targetWidth = expanded ? _expandedWidth : _collapsedWidth;
             _targetHeight = expanded ? _expandedHeight : _collapsedHeight;
@@ -429,9 +483,7 @@ public sealed partial class IslandOverlayWindow : Window
         var agentSummary = multiAgentMode ? AgentSessionSummary.From(agentSessions) : default;
         var isWaiting = multiAgentMode ? agentSummary.Waiting > 0 : featured.State == ActivityState.WaitingForUser;
 
-        StatusDot.Fill = isWaiting
-            ? (Brush)Application.Current.Resources["SystemFillColorCautionBrush"]
-            : (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+        StatusDot.Fill = GetStatusDotBrush(isWaiting);
         CollapsedWaitingBadge.Visibility = isWaiting ? Visibility.Visible : Visibility.Collapsed;
         SyncCollapsedPulse(isWaiting && !expanded);
 
@@ -665,8 +717,7 @@ public sealed partial class IslandOverlayWindow : Window
             LogTopMostFailed(_logger);
         }
 
-        var radiusPx = (int)Math.Round((_viewModel.IsExpanded ? 20 : 19) * scale);
-        _ = OverlayWindowInterop.SetRoundedRegion(_hwnd, widthPx, heightPx, radiusPx);
+        ApplyWindowCornerShape(_viewModel.IsExpanded, widthPx, heightPx, scale);
 
         // Re-clamp once if moving across monitors changed the window's effective DPI.
         var updatedDpi = WindowPlacementInterop.GetWindowDpi(_hwnd);
@@ -676,13 +727,27 @@ public sealed partial class IslandOverlayWindow : Window
             widthPx = (int)Math.Round(_targetWidth * updatedScale);
             heightPx = (int)Math.Round(_targetHeight * updatedScale);
             topOffsetPx = (int)Math.Round(_topOffset * updatedScale);
-            radiusPx = (int)Math.Round((_viewModel.IsExpanded ? 20 : 19) * updatedScale);
             pos = IslandPlacementCalculator.ComputeTopCenterPosition(bounds, widthPx, heightPx, topOffsetPx);
             _ = OverlayWindowInterop.SetTopMostBoundsNoActivate(_hwnd, pos.X, pos.Y, widthPx, heightPx);
-            _ = OverlayWindowInterop.SetRoundedRegion(_hwnd, widthPx, heightPx, radiusPx);
+            ApplyWindowCornerShape(_viewModel.IsExpanded, widthPx, heightPx, updatedScale);
         }
 
         _currentSizePx = (widthPx, heightPx);
+    }
+
+    private void ApplyWindowCornerShape(bool expanded, int widthPx, int heightPx, double scale)
+    {
+        // Expanded cards use native Windows 11 8-DIP DWM rounding with hardware AA and shadow;
+        // collapsed pills keep capsule ends clipped tightly to avoid corner artifacts outside the border.
+        if (expanded && WindowPlacementInterop.SetRoundedCorners(_hwnd))
+        {
+            _ = OverlayWindowInterop.ClearRoundedRegion(_hwnd);
+            return;
+        }
+
+        var radiusDip = expanded ? _expandedCornerRadius + 1 : _collapsedCornerRadius + 1;
+        var radiusPx = (int)Math.Ceiling(radiusDip * scale);
+        _ = OverlayWindowInterop.SetRoundedRegion(_hwnd, widthPx, heightPx, radiusPx);
     }
 
     private static PixelRect ToPixelRect(MonitorBounds b) => new(b.Left, b.Top, b.Right, b.Bottom);
@@ -733,8 +798,7 @@ public sealed partial class IslandOverlayWindow : Window
 
         _ = OverlayWindowInterop.SetTopMostBoundsNoActivate(_hwnd, pos.X, pos.Y, width, height);
         var animScale = WindowPlacementInterop.GetWindowDpi(_hwnd) / 96.0;
-        var radiusPx = (int)Math.Round((_lastExpanded ? 20 : 19) * animScale);
-        _ = OverlayWindowInterop.SetRoundedRegion(_hwnd, width, height, radiusPx);
+        ApplyWindowCornerShape(_lastExpanded, width, height, animScale);
         _currentSizePx = (width, height);
 
         if (progress >= 1)

@@ -6,6 +6,7 @@
   xmlns:media="using:WindowsTools.Modules.Island.Media">
   <Grid
     x:Name="RootGrid"
+    Background="{ThemeResource IslandSurfaceSolidBrush}"
     ManipulationMode="TranslateX"
     ManipulationDelta="OnManipulationDelta"
     ManipulationCompleted="OnManipulationCompleted"
@@ -13,11 +14,33 @@
     PointerExited="OnPointerExited"
     PointerPressed="OnPointerPressed"
     PointerWheelChanged="OnPointerWheelChanged">
+    <Grid.Resources>
+      <ResourceDictionary>
+        <ResourceDictionary.ThemeDictionaries>
+          <ResourceDictionary x:Key="Default">
+            <SolidColorBrush x:Key="IslandSurfaceBrush" Color="#F20B0F18" />
+            <SolidColorBrush x:Key="IslandSurfaceSolidBrush" Color="#FF0B0F18" />
+            <SolidColorBrush x:Key="IslandBorderBrush" Color="#22FFFFFF" />
+          </ResourceDictionary>
+          <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="IslandSurfaceBrush" Color="#F20B0F18" />
+            <SolidColorBrush x:Key="IslandSurfaceSolidBrush" Color="#FF0B0F18" />
+            <SolidColorBrush x:Key="IslandBorderBrush" Color="#22FFFFFF" />
+          </ResourceDictionary>
+          <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="IslandSurfaceBrush" Color="#F5F4F2ED" />
+            <SolidColorBrush x:Key="IslandSurfaceSolidBrush" Color="#FFF4F2ED" />
+            <SolidColorBrush x:Key="IslandBorderBrush" Color="#FFE2DDD5" />
+          </ResourceDictionary>
+        </ResourceDictionary.ThemeDictionaries>
+      </ResourceDictionary>
+    </Grid.Resources>
     <Border
       x:Name="PillContainer"
       CornerRadius="19"
-      BorderThickness="0"
-      Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}"
+      BorderThickness="1"
+      BorderBrush="{ThemeResource IslandBorderBrush}"
+      Background="{ThemeResource IslandSurfaceBrush}"
       Padding="14,6">
       <Grid>
         <!-- Music bars sit over the status dot while media plays; the opaque backdrop hides the dot. A collapsed child leaves the border empty. -->
@@ -25,7 +48,7 @@
           Canvas.ZIndex="1"
           HorizontalAlignment="Left"
           VerticalAlignment="Center"
-          Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
+          Background="{ThemeResource IslandSurfaceSolidBrush}">
           <media:MusicBarsView x:Name="CollapsedMusicBars" x:FieldModifier="internal" Visibility="Collapsed" />
         </Border>
 
