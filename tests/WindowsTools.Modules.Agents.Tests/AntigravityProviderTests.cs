@@ -174,6 +174,69 @@ public sealed class AntigravityProviderTests : IDisposable
         Assert.Equal("s2", Assert.Single(r3).SessionId);
     }
 
+    /// <summary>Excludes stale running rows older than the recent window and roots whose own daemon exited.</summary>
+    [Fact]
+    public async Task ExcludesStaleRunningRowsAndInactiveDaemonRootsAsync()
+    {
+        var liveRoot = Path.Combine(_root, "live");
+        Directory.CreateDirectory(Path.Combine(liveRoot, "daemon"));
+        await File.WriteAllTextAsync(Path.Combine(liveRoot, "daemon", "hub_1001.json"), "{\"pid\":1001}");
+
+        var deadCliRoot = Path.Combine(_root, "dead-cli");
+        Directory.CreateDirectory(Path.Combine(deadCliRoot, "daemon"));
+        await File.WriteAllTextAsync(Path.Combine(deadCliRoot, "daemon", "hub_9999.json"), "{\"pid\":9999}");
+
+        var recentIso = (_now - TimeSpan.FromMinutes(1)).ToString("O");
+        var staleIso = (_now - TimeSpan.FromDays(4)).ToString("O");
+
+        var liveDb = Path.Combine(liveRoot, "conversation_summaries.db");
+        ExecuteSql(
+            liveDb,
+            """
+            CREATE TABLE conversation_summaries (
+                conversation_id TEXT PRIMARY KEY, title TEXT, status TEXT,
+                not_fully_idle INTEGER, killed INTEGER, last_modified_time TEXT,
+                workspace_uris TEXT, parent_conversation_id TEXT
+            );
+            """);
+        ExecuteSql(
+            liveDb,
+            $"""
+            INSERT INTO conversation_summaries VALUES
+                ('live_now', 'Current Work', 'CASCADE_RUN_STATUS_RUNNING', 1, 0, '{recentIso}', '["file:///d%3A/Work"]', NULL),
+                ('orphaned_run', 'Old Stuck Run', 'CASCADE_RUN_STATUS_RUNNING', 1, 0, '{staleIso}', '["file:///d%3A/Old"]', NULL);
+            """);
+
+        var deadDb = Path.Combine(deadCliRoot, "conversation_summaries.db");
+        ExecuteSql(
+            deadDb,
+            """
+            CREATE TABLE conversation_summaries (
+                conversation_id TEXT PRIMARY KEY, title TEXT, status TEXT,
+                not_fully_idle INTEGER, killed INTEGER, last_modified_time TEXT,
+                workspace_uris TEXT, parent_conversation_id TEXT
+            );
+            """);
+        ExecuteSql(
+            deadDb,
+            $"""
+            INSERT INTO conversation_summaries VALUES
+                ('cli_ghost', 'zoom_bridge_agy_cwd', 'CASCADE_RUN_STATUS_RUNNING', 1, 0, '{recentIso}', '[]', NULL);
+            """);
+
+        var provider = new AntigravityProvider(
+            NullLogger.Instance,
+            [liveRoot, deadCliRoot],
+            isPidAlive: pid => pid == 1001,
+            hasAnyProcessAlive: () => true,
+            timeProvider: new FixedTimeProvider(_now));
+
+        var sessions = await provider.GetSessionsAsync(CancellationToken.None);
+
+        var single = Assert.Single(sessions);
+        Assert.Equal("live_now", single.SessionId);
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {

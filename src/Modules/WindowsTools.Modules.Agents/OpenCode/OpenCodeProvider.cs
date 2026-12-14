@@ -320,7 +320,7 @@ public sealed partial class OpenCodeProvider : IAgentProvider
                 ? AgentSessionState.Working
                 : AgentSessionState.Idle;
 
-            if (state == AgentSessionState.Idle && updated < cutoff)
+            if (updated < cutoff)
             {
                 continue;
             }

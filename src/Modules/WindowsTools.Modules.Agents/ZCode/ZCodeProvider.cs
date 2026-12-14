@@ -362,7 +362,7 @@ public sealed partial class ZCodeProvider : IAgentProvider
             var statusRaw = SqliteReadOnlyDatabase.ReadString(reader, ordinals, "status");
             var state = MapStatus(statusRaw, !string.IsNullOrWhiteSpace(activeTool));
 
-            if (state == AgentSessionState.Idle && updated < cutoff)
+            if (updated < cutoff)
             {
                 continue;
             }

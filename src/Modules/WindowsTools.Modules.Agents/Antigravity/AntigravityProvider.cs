@@ -89,8 +89,17 @@ public sealed partial class AntigravityProvider : IAgentProvider
             return Task.FromResult<IReadOnlyList<AgentSession>>([]);
         }
 
-        var alive = IsAnyDaemonAlive(existingRoots) || _hasAnyProcessAlive();
-        if (!alive)
+        var activeRoots = existingRoots
+            .Where(root =>
+            {
+                var daemonDir = Path.Combine(root, "daemon");
+                return Directory.Exists(daemonDir)
+                    ? IsAnyDaemonAlive([root])
+                    : _hasAnyProcessAlive();
+            })
+            .ToList();
+
+        if (activeRoots.Count == 0)
         {
             _lastKnown = [];
             _dbCache.Reset();
@@ -100,7 +109,7 @@ public sealed partial class AntigravityProvider : IAgentProvider
         var now = _timeProvider.GetUtcNow();
         var cutoff = now - _recentWindow;
 
-        var dbPaths = existingRoots
+        var dbPaths = activeRoots
             .Select(root => Path.Combine(root, "conversation_summaries.db"))
             .Where(File.Exists)
             .ToList();
@@ -334,7 +343,7 @@ public sealed partial class AntigravityProvider : IAgentProvider
             var state = MapStatus(statusRaw, notFullyIdle);
 
             var modified = SqliteReadOnlyDatabase.ParseTimestamp(SqliteReadOnlyDatabase.ReadObject(reader, ordinals, "last_modified_time")) ?? now;
-            if (state == AgentSessionState.Idle && modified < cutoff)
+            if (modified < cutoff)
             {
                 continue;
             }
