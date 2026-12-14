@@ -110,6 +110,8 @@ public sealed partial class IslandOverlayWindow : Window
             _themeProvider.ThemeChanged += OnThemeChanged;
         }
 
+        RootGrid.ActualThemeChanged += OnRootActualThemeChanged;
+
         _displayWatcher = DisplayArea.CreateWatcher();
         _displayWatcher.Added += OnDisplayChanged;
         _displayWatcher.Removed += OnDisplayChanged;
@@ -174,6 +176,8 @@ public sealed partial class IslandOverlayWindow : Window
         {
             _themeProvider.ThemeChanged -= OnThemeChanged;
         }
+
+        RootGrid.ActualThemeChanged -= OnRootActualThemeChanged;
 
         _viewModel.StateChanged -= OnViewModelStateChanged;
 
@@ -248,6 +252,18 @@ public sealed partial class IslandOverlayWindow : Window
         });
     }
 
+    private void OnRootActualThemeChanged(FrameworkElement sender, object args)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        ApplyThemeBrushes();
+        _agentsView?.RefreshTheme();
+        RenderState();
+    }
+
     private void ApplyTheme()
     {
         RootGrid.RequestedTheme = _themeProvider is null
@@ -255,12 +271,37 @@ public sealed partial class IslandOverlayWindow : Window
             : _themeProvider.IsDarkTheme
                 ? ElementTheme.Dark
                 : ElementTheme.Light;
+        ApplyThemeBrushes();
         _agentsView?.RefreshTheme();
+    }
+
+    private bool IsLightActive => _themeProvider is not null
+        ? !_themeProvider.IsDarkTheme
+        : RootGrid.ActualTheme == ElementTheme.Light;
+
+    private void ApplyThemeBrushes()
+    {
+        var isLight = IsLightActive;
+
+        var solidColor = isLight
+            ? Windows.UI.Color.FromArgb(255, 244, 242, 237)
+            : Windows.UI.Color.FromArgb(255, 11, 15, 24);
+        var surfaceColor = isLight
+            ? Windows.UI.Color.FromArgb(245, 244, 242, 237)
+            : Windows.UI.Color.FromArgb(242, 11, 15, 24);
+        var borderColor = isLight
+            ? Windows.UI.Color.FromArgb(255, 226, 221, 213)
+            : Windows.UI.Color.FromArgb(34, 255, 255, 255);
+
+        RootGrid.Background = new SolidColorBrush(solidColor);
+        PillContainer.Background = new SolidColorBrush(surfaceColor);
+        PillContainer.BorderBrush = new SolidColorBrush(borderColor);
+        CollapsedMusicBarsBorder.Background = new SolidColorBrush(solidColor);
     }
 
     private SolidColorBrush GetStatusDotBrush(bool isWaiting)
     {
-        var isLight = RootGrid.ActualTheme == ElementTheme.Light;
+        var isLight = IsLightActive;
         var color = isWaiting
             ? (isLight ? Windows.UI.Color.FromArgb(255, 217, 119, 6) : Windows.UI.Color.FromArgb(255, 251, 191, 36))
             : (isLight ? Windows.UI.Color.FromArgb(255, 29, 78, 216) : Windows.UI.Color.FromArgb(255, 96, 205, 255));
