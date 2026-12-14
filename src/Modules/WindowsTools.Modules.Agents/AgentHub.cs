@@ -354,6 +354,27 @@ public sealed partial class AgentHub : IAsyncDisposable
             parts.Add(ShortModel(session.Model));
         }
 
+        var metadata = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [ActivityMetadataKeys.Kind] = ActivityKinds.AgentSession,
+            [ActivityMetadataKeys.AgentKind] = session.Agent.ToString(),
+            [ActivityMetadataKeys.StartedAt] = session.StartedAt.ToString("O", CultureInfo.InvariantCulture),
+            [ActivityMetadataKeys.StateChangedAt] = session.UpdatedAt.ToString("O", CultureInfo.InvariantCulture),
+        };
+
+        if (!string.IsNullOrWhiteSpace(session.Model))
+        {
+            metadata[ActivityMetadataKeys.Model] = session.Model;
+        }
+
+        if (session.Tokens.Total > 0)
+        {
+            metadata[ActivityMetadataKeys.InputTokens] = session.Tokens.Input.ToString(CultureInfo.InvariantCulture);
+            metadata[ActivityMetadataKeys.OutputTokens] = session.Tokens.Output.ToString(CultureInfo.InvariantCulture);
+            metadata[ActivityMetadataKeys.CacheReadTokens] = session.Tokens.CacheRead.ToString(CultureInfo.InvariantCulture);
+            metadata[ActivityMetadataKeys.CacheWriteTokens] = session.Tokens.CacheCreation.ToString(CultureInfo.InvariantCulture);
+        }
+
         return new ActivityDescriptor(
             Id: $"{ModuleId}:{session.Agent}:{session.SessionId}",
             ModuleId: ModuleId,
@@ -374,6 +395,7 @@ public sealed partial class AgentHub : IAsyncDisposable
                 AgentSessionState.Idle => ActivityState.Completed,
                 _ => ActivityState.Active,
             },
+            Metadata: metadata,
             OnPrimaryAction: onPrimaryAction);
     }
 
