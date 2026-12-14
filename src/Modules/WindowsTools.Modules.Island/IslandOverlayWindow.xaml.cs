@@ -29,7 +29,7 @@ public sealed partial class IslandOverlayWindow : Window
     private const int _expandedHeight = 164;
     private const int _agentsExpandedWidth = 400;
     private const int _collapsedCornerRadius = 19;
-    private const int _expandedCornerRadius = 8;
+    private const int _expandedCornerRadius = 14;
     private const int _topOffset = 8;
 
     private static readonly TimeSpan _expandFadeDelay = TimeSpan.FromMilliseconds(60);
@@ -260,7 +260,7 @@ public sealed partial class IslandOverlayWindow : Window
         }
 
         ApplyThemeBrushes();
-        _agentsView?.RefreshTheme();
+        _agentsView?.RefreshTheme(IsLightActive);
         RenderState();
     }
 
@@ -272,7 +272,7 @@ public sealed partial class IslandOverlayWindow : Window
                 ? ElementTheme.Dark
                 : ElementTheme.Light;
         ApplyThemeBrushes();
-        _agentsView?.RefreshTheme();
+        _agentsView?.RefreshTheme(IsLightActive);
     }
 
     private bool IsLightActive => _themeProvider is not null
@@ -293,10 +293,21 @@ public sealed partial class IslandOverlayWindow : Window
             ? Windows.UI.Color.FromArgb(255, 226, 221, 213)
             : Windows.UI.Color.FromArgb(34, 255, 255, 255);
 
+        var titleForeground = new SolidColorBrush(isLight
+            ? Windows.UI.Color.FromArgb(255, 17, 24, 39)
+            : Windows.UI.Color.FromArgb(255, 248, 250, 252));
+        var mutedForeground = new SolidColorBrush(isLight
+            ? Windows.UI.Color.FromArgb(255, 71, 85, 105)
+            : Windows.UI.Color.FromArgb(255, 180, 190, 206));
+
         RootGrid.Background = new SolidColorBrush(solidColor);
         PillContainer.Background = new SolidColorBrush(surfaceColor);
         PillContainer.BorderBrush = new SolidColorBrush(borderColor);
         CollapsedMusicBarsBorder.Background = new SolidColorBrush(solidColor);
+        CollapsedTitleText.Foreground = titleForeground;
+        ExpandedTitleText.Foreground = titleForeground;
+        ExpandedIcon.Foreground = titleForeground;
+        ExpandedSubtitleText.Foreground = mutedForeground;
     }
 
     private SolidColorBrush GetStatusDotBrush(bool isWaiting)
@@ -574,7 +585,7 @@ public sealed partial class IslandOverlayWindow : Window
                 CustomContentHost.Content = _agentsView;
             }
 
-            _agentsView.Refresh();
+            _agentsView.Refresh(IsLightActive);
             CustomContentHost.Visibility = Visibility.Visible;
             ActivityProgressBar.Visibility = Visibility.Collapsed;
 
@@ -778,15 +789,9 @@ public sealed partial class IslandOverlayWindow : Window
 
     private void ApplyWindowCornerShape(bool expanded, int widthPx, int heightPx, double scale)
     {
-        // Expanded cards use native Windows 11 8-DIP DWM rounding with hardware AA and shadow;
-        // collapsed pills keep capsule ends clipped tightly to avoid corner artifacts outside the border.
-        if (expanded && WindowPlacementInterop.SetRoundedCorners(_hwnd))
-        {
-            _ = OverlayWindowInterop.ClearRoundedRegion(_hwnd);
-            return;
-        }
-
-        var radiusDip = expanded ? _expandedCornerRadius + 1 : _collapsedCornerRadius + 1;
+        // Island is borderless (SetBorderAndTitleBar(false, false)), so Win11 DWM does not auto-round it;
+        // clipping tightly at (cornerRadius + 1) * scale rounds all 4 corners without corner fringes.
+        var radiusDip = (expanded ? _expandedCornerRadius : _collapsedCornerRadius) + 1;
         var radiusPx = (int)Math.Ceiling(radiusDip * scale);
         _ = OverlayWindowInterop.SetRoundedRegion(_hwnd, widthPx, heightPx, radiusPx);
     }
