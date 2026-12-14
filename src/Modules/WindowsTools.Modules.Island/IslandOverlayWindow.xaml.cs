@@ -920,18 +920,9 @@ public sealed partial class IslandOverlayWindow : Window
     {
         if (_placementSettings.HasCustomPosition)
         {
-            foreach (var display in DisplayArea.FindAll())
-            {
-                if (display.OuterBounds.X == _placementSettings.MonitorLeft &&
-                    display.OuterBounds.Y == _placementSettings.MonitorTop)
-                {
-                    return new PixelRect(
-                        display.OuterBounds.X,
-                        display.OuterBounds.Y,
-                        display.OuterBounds.X + display.OuterBounds.Width,
-                        display.OuterBounds.Y + display.OuterBounds.Height);
-                }
-            }
+            return ResolveDisplayBoundsForPoint(
+                _placementSettings.MonitorLeft + 16,
+                _placementSettings.MonitorTop + 16);
         }
 
         var primary = DisplayArea.Primary;
@@ -944,16 +935,10 @@ public sealed partial class IslandOverlayWindow : Window
             : ToPixelRect(OverlayWindowInterop.GetMonitorBounds(_hwnd));
     }
 
-    private PixelRect ResolveDisplayBoundsForPoint(int x, int y)
+    private static PixelRect ResolveDisplayBoundsForPoint(int x, int y)
     {
-        var display = DisplayArea.GetFromPoint(new PointInt32(x, y), DisplayAreaFallback.Nearest);
-        return display is not null
-            ? new PixelRect(
-                display.OuterBounds.X,
-                display.OuterBounds.Y,
-                display.OuterBounds.X + display.OuterBounds.Width,
-                display.OuterBounds.Y + display.OuterBounds.Height)
-            : ToPixelRect(OverlayWindowInterop.GetMonitorBounds(_hwnd));
+        var work = WindowPlacementInterop.GetMonitorWorkArea(x, y);
+        return new PixelRect(work.Left, work.Top, work.Right, work.Bottom);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to keep Island overlay window topmost.")]
