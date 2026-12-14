@@ -21,6 +21,7 @@ internal sealed class AgentsExpandedView : Grid
     private readonly DispatcherQueueTimer _elapsedTimer;
     private readonly List<RowParts> _rows = [];
     private readonly HashSet<string> _shownIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _expandedGroups = new(StringComparer.OrdinalIgnoreCase);
 
     private string _signature = string.Empty;
     private bool _isLoaded;
@@ -137,35 +138,130 @@ internal sealed class AgentsExpandedView : Grid
         _rows.Clear();
         _list.Children.Clear();
 
+        var groups = AgentSessionGrouper.Group(sessions);
         var elapsedTooltip = IslandStrings.Get(
             "Island_Agents_ElapsedTooltip",
             "Time in the current state, since the Island noticed the change");
         var openTooltip = IslandStrings.Get("Island_Agents_OpenSessionTooltip", "Open session");
+        var expandGroupTooltip = IslandStrings.Get("Island_Agents_GroupExpandTooltip", "Show sessions in group");
+        var collapseGroupTooltip = IslandStrings.Get("Island_Agents_GroupCollapseTooltip", "Collapse group");
 
         var liveIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var session in sessions)
+        var liveGroupKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var group in groups)
         {
-            liveIds.Add(session.Id);
-            var row = CreateRow(session, elapsedTooltip, openTooltip);
-            _rows.Add(row);
-            _list.Children.Add(row.Root);
-
-            if (_isLoaded)
+            liveGroupKeys.Add(group.GroupKey);
+            if (!group.IsGroup)
             {
-                SyncPulse(row);
+                var session = group.Sessions[0];
+                liveIds.Add(session.Id);
+                AddRow(CreateRow(session, group.Provider, elapsedTooltip, openTooltip, indented: false), session.Id);
+                continue;
             }
 
-            // New sessions slide in; existing ones are rebuilt in place without motion to avoid flicker.
-            if (_shownIds.Add(session.Id) && _isLoaded)
+            var isGroupExpanded = _expandedGroups.Contains(group.GroupKey);
+            var groupRow = CreateGroupRow(
+                group,
+                isGroupExpanded,
+                elapsedTooltip,
+                isGroupExpanded ? collapseGroupTooltip : expandGroupTooltip);
+            AddRow(groupRow, group.GroupKey);
+
+            if (isGroupExpanded)
             {
-                IslandAnimations.FadeIn(row.Root, fromOffsetY: 6f);
+                foreach (var session in group.Sessions)
+                {
+                    liveIds.Add(session.Id);
+                    AddRow(CreateRow(session, group.Provider, elapsedTooltip, openTooltip, indented: true), session.Id);
+                }
             }
         }
 
+        _expandedGroups.IntersectWith(liveGroupKeys);
         _shownIds.IntersectWith(liveIds);
+        _shownIds.UnionWith(liveGroupKeys);
     }
 
-    private static RowParts CreateRow(AgentSessionView session, string elapsedTooltip, string openTooltip)
+    private void AddRow(RowParts row, string animationKey)
+    {
+        _rows.Add(row);
+        _list.Children.Add(row.Root);
+
+        if (_isLoaded)
+        {
+            SyncPulse(row);
+        }
+
+        // New rows slide in; existing ones are rebuilt in place without motion to avoid flicker.
+        if (_shownIds.Add(animationKey) && _isLoaded)
+        {
+            IslandAnimations.FadeIn(row.Root, fromOffsetY: 6f);
+        }
+    }
+
+    private RowParts CreateGroupRow(
+        AgentSessionGroup group,
+        bool isExpanded,
+        string elapsedTooltip,
+        string toggleTooltip)
+    {
+        var representative = group.Sessions[0];
+        var summaryText = AgentElapsedFormatter.FormatSummary(AgentSessionSummary.From(group.Sessions));
+        var countText = IslandStrings.Get("Island_Agents_GroupCountFormat", "×{0}")
+            .Replace("{0}", group.Sessions.Count.ToString(System.Globalization.CultureInfo.CurrentCulture), StringComparison.Ordinal);
+
+        var row = BuildRowBase(
+            representative with { Status = group.PrimaryStatus, StatusSince = group.StatusSince },
+            group.Title,
+            summaryText,
+            group.Provider,
+            countText,
+            isExpanded ? "\uE70E" : "\uE70D",
+            elapsedTooltip,
+            toggleTooltip,
+            indented: false,
+            onClick: () =>
+            {
+                if (!_expandedGroups.Remove(group.GroupKey))
+                {
+                    _expandedGroups.Add(group.GroupKey);
+                }
+
+                _signature = string.Empty;
+                Refresh();
+            });
+        return row;
+    }
+
+    private static RowParts CreateRow(
+        AgentSessionView session,
+        string? providerLabel,
+        string elapsedTooltip,
+        string openTooltip,
+        bool indented) =>
+        BuildRowBase(
+            session,
+            session.Title,
+            session.Detail,
+            providerLabel,
+            countBadgeText: null,
+            chevronGlyph: null,
+            elapsedTooltip,
+            openTooltip,
+            indented,
+            onClick: session.OnPrimaryAction);
+
+    private static RowParts BuildRowBase(
+        AgentSessionView session,
+        string titleText,
+        string? detailText,
+        string? providerLabel,
+        string? countBadgeText,
+        string? chevronGlyph,
+        string elapsedTooltip,
+        string actionTooltip,
+        bool indented,
+        Action? onClick)
     {
         var isWaiting = session.Status == AgentIslandStatus.Waiting;
         var statusBrush = StatusBrush(session.Status);
@@ -185,22 +281,35 @@ internal sealed class AgentsExpandedView : Grid
 
         var title = new TextBlock
         {
-            Text = session.Title,
+            Text = titleText,
             TextTrimming = TextTrimming.CharacterEllipsis,
             TextWrapping = TextWrapping.NoWrap,
             Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
         };
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        titleRow.Children.Add(title);
+
+        if (!string.IsNullOrWhiteSpace(providerLabel))
+        {
+            titleRow.Children.Add(CreateInlineBadge(providerLabel, isAccent: false));
+        }
+
+        if (!string.IsNullOrWhiteSpace(countBadgeText))
+        {
+            titleRow.Children.Add(CreateInlineBadge(countBadgeText, isAccent: isWaiting));
+        }
+
         var detail = new TextBlock
         {
-            Text = session.Detail ?? string.Empty,
+            Text = detailText ?? string.Empty,
             Opacity = 0.75,
             TextTrimming = TextTrimming.CharacterEllipsis,
             TextWrapping = TextWrapping.NoWrap,
             Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-            Visibility = session.Detail is null ? Visibility.Collapsed : Visibility.Visible,
+            Visibility = string.IsNullOrWhiteSpace(detailText) ? Visibility.Collapsed : Visibility.Visible,
         };
         var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 0 };
-        textStack.Children.Add(title);
+        textStack.Children.Add(titleRow);
         textStack.Children.Add(detail);
 
         var elapsed = new TextBlock
@@ -217,29 +326,36 @@ internal sealed class AgentsExpandedView : Grid
 
         ToolTipService.SetToolTip(elapsed, elapsedTooltip);
 
+        var rightStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        rightStack.Children.Add(elapsed);
+        if (!string.IsNullOrEmpty(chevronGlyph))
+        {
+            rightStack.Children.Add(new FontIcon { Glyph = chevronGlyph, FontSize = 10, Opacity = 0.7 });
+        }
+
         var content = new Grid { ColumnSpacing = 10 };
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         SetColumn(dotHost, 0);
         SetColumn(textStack, 1);
-        SetColumn(elapsed, 2);
+        SetColumn(rightStack, 2);
         content.Children.Add(dotHost);
         content.Children.Add(textStack);
-        content.Children.Add(elapsed);
+        content.Children.Add(rightStack);
 
         var background = isWaiting
             ? (Brush)Application.Current.Resources["SystemFillColorCautionBackgroundBrush"]
             : (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"];
 
         FrameworkElement root;
-        if (session.OnPrimaryAction is { } action)
+        if (onClick is not null)
         {
-            // Only sessions whose publisher supplied an action are clickable; the Island never invents one.
             var button = new Button
             {
                 Content = content,
                 Height = _rowHeight,
+                Margin = indented ? new Thickness(12, 0, 0, 0) : default,
                 Padding = new Thickness(10, 4, 10, 4),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -247,8 +363,8 @@ internal sealed class AgentsExpandedView : Grid
                 BorderThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(8),
             };
-            ToolTipService.SetToolTip(button, openTooltip);
-            button.Click += (_, _) => action();
+            ToolTipService.SetToolTip(button, actionTooltip);
+            button.Click += (_, _) => onClick();
             root = button;
         }
         else
@@ -257,6 +373,7 @@ internal sealed class AgentsExpandedView : Grid
             {
                 Child = content,
                 Height = _rowHeight,
+                Margin = indented ? new Thickness(12, 0, 0, 0) : default,
                 Padding = new Thickness(10, 4, 10, 4),
                 Background = background,
                 CornerRadius = new CornerRadius(8),
@@ -265,10 +382,29 @@ internal sealed class AgentsExpandedView : Grid
 
         AutomationProperties.SetName(
             root,
-            string.IsNullOrEmpty(session.Detail) ? session.Title : $"{session.Title}, {session.Detail}");
+            string.IsNullOrEmpty(detailText) ? titleText : $"{titleText}, {detailText}");
 
         return new RowParts(session, root, halo, elapsed);
     }
+
+    private static Border CreateInlineBadge(string text, bool isAccent) => new()
+    {
+        CornerRadius = new CornerRadius(5),
+        Padding = new Thickness(5, 0, 5, 1),
+        VerticalAlignment = VerticalAlignment.Center,
+        Background = isAccent
+            ? (Brush)Application.Current.Resources["SystemFillColorCautionBackgroundBrush"]
+            : (Brush)Application.Current.Resources["ControlFillColorSecondaryBrush"],
+        Child = new TextBlock
+        {
+            Text = text,
+            FontSize = 11,
+            Opacity = 0.85,
+            Foreground = isAccent
+                ? (Brush)Application.Current.Resources["SystemFillColorCautionBrush"]
+                : (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        },
+    };
 
     private static void SyncPulse(RowParts row)
     {
