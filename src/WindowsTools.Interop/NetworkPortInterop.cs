@@ -2,7 +2,6 @@ using System.Net;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Windows.Win32;
-using Windows.Win32.Foundation;
 using Windows.Win32.Networking.WinSock;
 using Windows.Win32.NetworkManagement.IpHelper;
 
@@ -235,4 +234,5 @@ public sealed class NetworkPortInterop : INetworkPortInterop
 
     private static ushort NetworkToHostPort(uint port) =>
         (ushort)(((port & 0xFF) << 8) | ((port >> 8) & 0xFF));
-}
+}
+
