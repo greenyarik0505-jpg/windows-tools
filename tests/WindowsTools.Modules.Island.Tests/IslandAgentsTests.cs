@@ -240,6 +240,36 @@ public sealed class IslandAgentsTests
     }
 
     /// <summary>
+    /// Verifies duplicate sessions from the same project and provider collapse into one group with worst status.
+    /// </summary>
+    [Fact]
+    public void GrouperCollapsesRepeatedProjectSessionsAndPreservesDistinctOnes()
+    {
+        var now = new DateTimeOffset(2026, 12, 14, 16, 0, 0, TimeSpan.Zero);
+        AgentSessionView[] sessions =
+        [
+            new("a1", "zoom_bridge_agy_cwd", "Antigravity · Working", null, AgentIslandStatus.Working, now, null),
+            new("a2", "zoom_bridge_agy_cwd", "Antigravity · Waiting", null, AgentIslandStatus.Waiting, now.AddSeconds(5), null),
+            new("a3", "zoom_bridge_agy_cwd", "Antigravity · Idle", null, AgentIslandStatus.Idle, now.AddSeconds(10), null),
+            new("c1", "zoom_bridge_agy_cwd", "Claude Code · Working", null, AgentIslandStatus.Working, now, null),
+            new("o1", "MyApp", "OpenCode · Working", null, AgentIslandStatus.Working, now, null),
+        ];
+
+        var groups = AgentSessionGrouper.Group(sessions);
+
+        Assert.Equal(3, groups.Count);
+        Assert.True(groups[0].IsGroup);
+        Assert.Equal(3, groups[0].Sessions.Count);
+        Assert.Equal("Antigravity", groups[0].Provider);
+        Assert.Equal(AgentIslandStatus.Waiting, groups[0].PrimaryStatus);
+
+        Assert.False(groups[1].IsGroup);
+        Assert.Equal("Claude Code", groups[1].Provider);
+        Assert.False(groups[2].IsGroup);
+        Assert.Equal("OpenCode", groups[2].Provider);
+    }
+
+    /// <summary>
     /// Verifies session metadata (model, tokens, estimated cost) and step transitions are tracked,
     /// while <see cref="ActivityKinds.DailySummary"/> is separated from live sessions and does not hijack the pill.
     /// </summary>

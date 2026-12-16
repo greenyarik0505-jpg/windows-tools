@@ -339,6 +339,15 @@
   <data name="Island_Agents_ListName" xml:space="preserve">
     <value>Сесії агентів</value>
   </data>
+  <data name="Island_Agents_GroupCountFormat" xml:space="preserve">
+    <value>×{0}</value>
+  </data>
+  <data name="Island_Agents_GroupExpandTooltip" xml:space="preserve">
+    <value>Показати сесії в групі</value>
+  </data>
+  <data name="Island_Agents_GroupCollapseTooltip" xml:space="preserve">
+    <value>Згорнути групу</value>
+  </data>
   <data name="Island_Agents_BackButton" xml:space="preserve">
     <value>Назад</value>
   </data>
