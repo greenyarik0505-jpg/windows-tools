@@ -19,12 +19,13 @@ public readonly record struct MonitorBounds(int Left, int Top, int Right, int Bo
 public static class OverlayWindowInterop
 {
     private const nuint _topMostSubclassId = 0x5754_4953; // "WTIS"
+    private const uint _dwmColorNone = 0xFFFFFFFE;
     private static readonly SUBCLASSPROC _topMostSubclassProc = OnTopMostSubclassMessage;
 
     /// <summary>
-    /// Configures a window handle as a non-activating topmost tool overlay that never steals focus or appears in Alt+Tab.
+    /// Configures a window handle as a non-activating topmost tool overlay without borders or frames that never steals focus or appears in Alt+Tab.
     /// </summary>
-    public static bool ConfigureNoActivateToolOverlay(nint hwnd)
+    public static unsafe bool ConfigureNoActivateToolOverlay(nint hwnd)
     {
         if (hwnd == 0)
         {
@@ -32,12 +33,25 @@ public static class OverlayWindowInterop
         }
 
         var handle = (HWND)hwnd;
-        var currentStyle = PInvoke.GetWindowLongPtr(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
-        var updatedStyle = currentStyle
+
+        var style = PInvoke.GetWindowLongPtr(handle, WINDOW_LONG_PTR_INDEX.GWL_STYLE);
+        const nint chromeBits = (nint)(WINDOW_STYLE.WS_CAPTION
+            | WINDOW_STYLE.WS_THICKFRAME
+            | WINDOW_STYLE.WS_BORDER
+            | WINDOW_STYLE.WS_DLGFRAME);
+        _ = PInvoke.SetWindowLongPtr(handle, WINDOW_LONG_PTR_INDEX.GWL_STYLE, style & ~chromeBits);
+
+        var currentExStyle = PInvoke.GetWindowLongPtr(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        const nint edgeBits = (nint)(WINDOW_EX_STYLE.WS_EX_WINDOWEDGE | WINDOW_EX_STYLE.WS_EX_CLIENTEDGE);
+        var updatedExStyle = (currentExStyle & ~edgeBits)
             | (nint)WINDOW_EX_STYLE.WS_EX_NOACTIVATE
             | (nint)WINDOW_EX_STYLE.WS_EX_TOOLWINDOW;
 
-        _ = PInvoke.SetWindowLongPtr(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, updatedStyle);
+        _ = PInvoke.SetWindowLongPtr(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, updatedExStyle);
+
+        // Suppress the Windows 11 1px DWM window border around borderless popups.
+        var noBorder = _dwmColorNone;
+        _ = PInvoke.DwmSetWindowAttribute(handle, DWMWINDOWATTRIBUTE.DWMWA_BORDER_COLOR, &noBorder, sizeof(uint));
 
         // Guard Z-order in WM_WINDOWPOSCHANGING so WinUI OverlappedPresenter cannot strip HWND_TOPMOST.
         _ = PInvoke.SetWindowSubclass(handle, _topMostSubclassProc, _topMostSubclassId, 0);
@@ -53,6 +67,33 @@ public static class OverlayWindowInterop
             | SET_WINDOW_POS_FLAGS.SWP_NOSIZE
             | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE
             | SET_WINDOW_POS_FLAGS.SWP_FRAMECHANGED);
+    }
+
+    /// <summary>
+    /// Clips a window handle to a rounded pill/card region so opaque corners outside rounded XAML content are never shown.
+    /// </summary>
+    public static bool SetRoundedRegion(nint hwnd, int widthPx, int heightPx, int cornerRadiusPx)
+    {
+        if (hwnd == 0 || widthPx <= 0 || heightPx <= 0)
+        {
+            return false;
+        }
+
+        var diameter = Math.Max(0, cornerRadiusPx * 2);
+        var region = PInvoke.CreateRoundRectRgn(0, 0, widthPx + 1, heightPx + 1, diameter, diameter);
+        if (region.IsNull)
+        {
+            return false;
+        }
+
+        if (PInvoke.SetWindowRgn((HWND)hwnd, region, true) == 0)
+        {
+            _ = PInvoke.DeleteObject(region);
+            return false;
+        }
+
+        // Ownership of `region` transfers to Windows on a non-zero SetWindowRgn result.
+        return true;
     }
 
     /// <summary>
@@ -146,9 +187,7 @@ public static class OverlayWindowInterop
     public static unsafe bool IsFullscreenApplicationActive(nint overlayHwnd)
     {
         if (PInvoke.SHQueryUserNotificationState(out var state).Succeeded &&
-            state is QUERY_USER_NOTIFICATION_STATE.QUNS_BUSY
-                or QUERY_USER_NOTIFICATION_STATE.QUNS_RUNNING_D3D_FULL_SCREEN
-                or QUERY_USER_NOTIFICATION_STATE.QUNS_PRESENTATION_MODE)
+            ShouldHideForNotificationState(state))
         {
             return true;
         }
@@ -222,6 +261,15 @@ public static class OverlayWindowInterop
             && windowRect.right == info.rcMonitor.right
             && windowRect.bottom == info.rcMonitor.bottom;
     }
+
+    // QUNS_BUSY fires on Windows 11 Focus Assist / Do Not Disturb and normal desktop sessions;
+    // only exclusive D3D fullscreen and presentation mode should hide the overlay unconditionally.
+    internal static bool ShouldHideForNotificationState(int state) =>
+        (QUERY_USER_NOTIFICATION_STATE)state is QUERY_USER_NOTIFICATION_STATE.QUNS_RUNNING_D3D_FULL_SCREEN
+            or QUERY_USER_NOTIFICATION_STATE.QUNS_PRESENTATION_MODE;
+
+    private static bool ShouldHideForNotificationState(QUERY_USER_NOTIFICATION_STATE state) =>
+        ShouldHideForNotificationState((int)state);
 
     internal static unsafe nint CreateTestOverlayWindow()
     {

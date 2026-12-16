@@ -23,7 +23,7 @@ internal static class AgentStrings
     public static string Tokens(string formattedCount) =>
         Get("Metric_Tokens", "{0} tokens").Replace("{0}", formattedCount, StringComparison.Ordinal);
 
-    private static string Get(string key, string fallback)
+    public static string Get(string key, string fallback)
     {
         try
         {

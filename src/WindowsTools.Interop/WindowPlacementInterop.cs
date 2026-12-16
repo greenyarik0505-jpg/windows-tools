@@ -69,6 +69,34 @@ public static class WindowPlacementInterop
     }
 
     /// <summary>
+    /// Restores the specified window if it is minimized and then asks Windows to bring it to the foreground.
+    /// </summary>
+    /// <remarks>
+    /// <c>SetForegroundWindow</c> is subject to the foreground lock: Windows only honours it when the calling
+    /// process is the foreground process, received the last input event, or was otherwise allowed to set the
+    /// foreground window. Otherwise the call fails and the taskbar button flashes instead, so callers should
+    /// invoke this directly in response to user input.
+    /// </remarks>
+    /// <param name="hwnd">The top-level window to restore and activate.</param>
+    /// <returns><see langword="true"/> when the window was brought to the foreground.</returns>
+    public static bool RestoreAndActivate(nint hwnd)
+    {
+        if (hwnd == 0)
+        {
+            return false;
+        }
+
+        var handle = (HWND)hwnd;
+        if (PInvoke.IsIconic(handle))
+        {
+            // ShowWindow returns the previous visibility state, not success, so its result is ignored.
+            _ = PInvoke.ShowWindow(handle, SHOW_WINDOW_CMD.SW_RESTORE);
+        }
+
+        return PInvoke.SetForegroundWindow(handle);
+    }
+
+    /// <summary>
     /// Marks a window handle as a tool window so it stays hidden from the taskbar and Alt+Tab switcher.
     /// </summary>
     public static void ConfigureToolWindow(nint hwnd)

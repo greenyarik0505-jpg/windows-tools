@@ -29,6 +29,8 @@
     <ProjectReference Include="..\WindowsTools.Core\WindowsTools.Core.csproj" />
     <ProjectReference Include="..\WindowsTools.Interop\WindowsTools.Interop.csproj" />
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Agents\WindowsTools.Modules.Agents.csproj" />
+    <ProjectReference Include="..\Modules\WindowsTools.Modules.Display\WindowsTools.Modules.Display.csproj" />
+    <ProjectReference Include="..\Modules\WindowsTools.Modules.Input\WindowsTools.Modules.Input.csproj" />
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Island\WindowsTools.Modules.Island.csproj" />
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Monitor\WindowsTools.Modules.Monitor.csproj" />
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Tools\WindowsTools.Modules.Tools.csproj" />

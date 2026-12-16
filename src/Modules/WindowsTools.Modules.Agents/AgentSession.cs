@@ -13,6 +13,12 @@ public enum AgentKind
 
     /// <summary>OpenCode.</summary>
     OpenCode,
+
+    /// <summary>Google Antigravity.</summary>
+    Antigravity,
+
+    /// <summary>Z.ai ZCode.</summary>
+    ZCode,
 }
 
 /// <summary>
