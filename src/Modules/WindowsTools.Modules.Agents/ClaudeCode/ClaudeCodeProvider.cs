@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using WindowsTools.Modules.Agents.Sqlite;
 
 namespace WindowsTools.Modules.Agents.ClaudeCode;
 
@@ -25,7 +25,7 @@ public sealed partial class ClaudeCodeProvider : IAgentProvider
         ArgumentNullException.ThrowIfNull(logger);
         _logger = logger;
         _claudeRoot = claudeRoot ?? ClaudePaths.ClaudeRoot;
-        _isProcessAlive = isProcessAlive ?? IsProcessAlive;
+        _isProcessAlive = isProcessAlive ?? SqliteReadOnlyDatabase.IsPidAlive;
     }
 
     /// <inheritdoc />
@@ -201,23 +201,6 @@ public sealed partial class ClaudeCodeProvider : IAgentProvider
         var trimmed = cwd.TrimEnd('\\', '/');
         var name = Path.GetFileName(trimmed);
         return string.IsNullOrEmpty(name) ? trimmed : name;
-    }
-
-    private static bool IsProcessAlive(int pid)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(pid);
-            return !process.HasExited;
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-        catch (InvalidOperationException)
-        {
-            return false;
-        }
     }
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Could not read Claude Code registry file {FileName}.")]
