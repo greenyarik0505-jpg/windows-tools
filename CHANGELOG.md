@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.5.0](https://github.com/greenyarik0505-jpg/windows-tools/compare/v0.4.0...v0.5.0) (2026-12-16)
+
+
+### Features
+
+* **tools:** add color picker with HEX/RGB/HSL and history ([#96](https://github.com/greenyarik0505-jpg/windows-tools/issues/96)) ([#221](https://github.com/greenyarik0505-jpg/windows-tools/issues/221)) ([29f41a8](https://github.com/greenyarik0505-jpg/windows-tools/commit/29f41a8334e2f2499c742901dc2cffc881886aeb))
+* **tools:** add command bar search and execution ([#98](https://github.com/greenyarik0505-jpg/windows-tools/issues/98)) ([#211](https://github.com/greenyarik0505-jpg/windows-tools/issues/211)) ([8a054f5](https://github.com/greenyarik0505-jpg/windows-tools/commit/8a054f5607c37dc462aefe9da6e9380c884ddfb9))
+* **tools:** add kill process search, termination, tree kill, and res… ([#215](https://github.com/greenyarik0505-jpg/windows-tools/issues/215)) ([20f3c9a](https://github.com/greenyarik0505-jpg/windows-tools/commit/20f3c9a098884c20acd77f6a44cc209569ffbd31))
+* **tools:** add port manager with search and refresh ([#104](https://github.com/greenyarik0505-jpg/windows-tools/issues/104)) ([#216](https://github.com/greenyarik0505-jpg/windows-tools/issues/216)) ([3f9db2b](https://github.com/greenyarik0505-jpg/windows-tools/commit/3f9db2b81507ffe46dd8f3054c75a069c4ba9c8b))
+* **tools:** add quick panel and quick toggles ([#97](https://github.com/greenyarik0505-jpg/windows-tools/issues/97)) ([#214](https://github.com/greenyarik0505-jpg/windows-tools/issues/214)) ([c2c6a8b](https://github.com/greenyarik0505-jpg/windows-tools/commit/c2c6a8b4ecf4da5ef8a839fc682ecb182e34769c))
+* **tools:** add quick wallpaper switcher ([#102](https://github.com/greenyarik0505-jpg/windows-tools/issues/102)) ([#219](https://github.com/greenyarik0505-jpg/windows-tools/issues/219)) ([fbdc2b3](https://github.com/greenyarik0505-jpg/windows-tools/commit/fbdc2b3896380b0849ee0389da8d273bc45b3bb0))
+* **tools:** add radial menu controller and flyout actions ([#99](https://github.com/greenyarik0505-jpg/windows-tools/issues/99)) ([#222](https://github.com/greenyarik0505-jpg/windows-tools/issues/222)) ([2827d6f](https://github.com/greenyarik0505-jpg/windows-tools/commit/2827d6f65280684dbf16d1629f5774305d31d425))
+* **tools:** add scratchpad quick notes ([#100](https://github.com/greenyarik0505-jpg/windows-tools/issues/100)) ([#220](https://github.com/greenyarik0505-jpg/windows-tools/issues/220)) ([eb0b0ac](https://github.com/greenyarik0505-jpg/windows-tools/commit/eb0b0ac9b28138570a6927021e966f01158e6997))
+
+
+### Bug Fixes
+
+* **interop:** remove unused Gdi using in ScreenColorSamplerInterop ([#259](https://github.com/greenyarik0505-jpg/windows-tools/issues/259)) ([2b58323](https://github.com/greenyarik0505-jpg/windows-tools/commit/2b5832332fac9d05ceb05f48045f83149a53c19e))
+* **tools:** satisfy format — newlines, naming, and import order ([#261](https://github.com/greenyarik0505-jpg/windows-tools/issues/261)) ([990604b](https://github.com/greenyarik0505-jpg/windows-tools/commit/990604b700cad935f30a4fba797250fd84ff4e24))
+
 ## [0.4.0](https://github.com/greenyarik0505-jpg/windows-tools/compare/v0.3.0...v0.4.0) (2026-12-16)
 
 
