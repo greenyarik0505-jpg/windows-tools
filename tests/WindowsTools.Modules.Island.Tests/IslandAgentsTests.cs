@@ -1,3 +1,4 @@
+using System.Globalization;
 using WindowsTools.Core.Activities;
 using WindowsTools.Modules.Island.Agents;
 using Xunit;
@@ -368,6 +369,66 @@ public sealed class IslandAgentsTests
         // Removing all sessions without a published DailySummary clears the summary.
         Assert.Empty(tracker.Update([]));
         Assert.Null(tracker.DailySummary);
+    }
+
+    /// <summary>
+    /// Verifies compact counters, token breakdowns, cost estimate markers, and daily summary text formatting.
+    /// </summary>
+    [Fact]
+    public void DetailFormatterFormatsTokensCostEstimateAndDailySummary()
+    {
+        var originalCulture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        try
+        {
+            Assert.Equal("950", AgentDetailFormatter.FormatCompactCount(950));
+            Assert.Equal("1.5K", AgentDetailFormatter.FormatCompactCount(1_500));
+            Assert.Equal("120K", AgentDetailFormatter.FormatCompactCount(120_000));
+            Assert.Equal("2.5M", AgentDetailFormatter.FormatCompactCount(2_500_000));
+
+            var tokens = new AgentTokenBreakdown(Input: 1_500, Output: 400, CacheRead: 8_000, CacheWrite: 200);
+            Assert.Equal("In: 1.5K · Out: 400 · Cache: 8.2K", AgentDetailFormatter.FormatTokenBreakdown(tokens));
+            Assert.Equal("Cache read: 8K · write: 200", AgentDetailFormatter.FormatCacheSplit(tokens));
+            Assert.Null(AgentDetailFormatter.FormatCacheSplit(new AgentTokenBreakdown(100, 50, 0, 0)));
+
+            Assert.Equal("~$0.24 (est.)", AgentDetailFormatter.FormatCost(0.24m, isEstimate: true));
+            Assert.Equal("$0.24", AgentDetailFormatter.FormatCost(0.24m, isEstimate: false));
+            Assert.Equal("$0.004", AgentDetailFormatter.FormatCost(0.004m, isEstimate: false));
+
+            var exactSummary = new AgentDailySummary(
+                "Today",
+                SessionCount: 3,
+                Tokens: tokens,
+                CostUsd: 1.50m,
+                CostIsEstimate: true,
+                SummaryDate: "2026-12-09",
+                IsFromAgentsModule: true);
+            Assert.Equal("Today: 3 sess. · 10K tok. · ~$1.50 (est.)", AgentDetailFormatter.FormatDailySummaryText(exactSummary));
+
+            var liveFallback = exactSummary with { Title = string.Empty, CostIsEstimate = false, IsFromAgentsModule = false };
+            Assert.StartsWith("Today (est.): 3 sess.", AgentDetailFormatter.FormatDailySummaryText(liveFallback), StringComparison.Ordinal);
+            Assert.Contains("(est.)", AgentDetailFormatter.FormatDailySummaryText(liveFallback), StringComparison.Ordinal);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+        }
+    }
+
+    /// <summary>
+    /// Verifies card height reserves space for the daily summary strip and expands for the detail card.
+    /// </summary>
+    [Fact]
+    public void AgentCardHeightAccountsForDailySummaryAndDetailCard()
+    {
+        var baseHeight = IslandMotion.AgentCardHeight(2, hasIndicators: false);
+        var withSummary = IslandMotion.AgentCardHeight(2, hasIndicators: false, hasDailySummary: true);
+        var detail = IslandMotion.AgentCardHeight(2, hasIndicators: false, isDetailOpen: true);
+        var detailWithIndicators = IslandMotion.AgentCardHeight(2, hasIndicators: true, isDetailOpen: true);
+
+        Assert.True(withSummary > baseHeight);
+        Assert.True(detail > baseHeight);
+        Assert.True(detailWithIndicators > detail);
     }
 
     private sealed class ManualTimeProvider : TimeProvider

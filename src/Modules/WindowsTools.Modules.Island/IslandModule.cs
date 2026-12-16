@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Storage.Pickers;
 using WindowsTools.Core.Activities;
+using WindowsTools.Core.Hooks;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
@@ -46,6 +47,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     private readonly TimeProvider? _timeProvider;
     private readonly IMediaSessionSource? _injectedMediaSource;
     private readonly ISystemNotificationSource? _injectedNotificationSource;
+    private readonly IHookService? _hookService;
     private readonly Lock _trayGate = new();
 
     private IslandViewModel? _viewModel;
@@ -93,7 +95,8 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     /// <param name="localization">Optional localization service for live language updates.</param>
     /// <param name="alertPlayer">Optional timer alert player; a Windows player is created when omitted and a UI dispatcher is available.</param>
     /// <param name="timeProvider">Optional time provider; defaults to the system clock.</param>
-    /// <param name="themeProvider"></param>
+    /// <param name="hookService">Optional global hook service used for closing an open detail card via Esc.</param>
+    /// <param name="themeProvider">Optional theme provider for live light/dark switching.</param>
     [ActivatorUtilitiesConstructor]
     public IslandModule(
         IActivityHub activityHub,
@@ -104,6 +107,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         ILocalizationService? localization = null,
         ITimerAlertPlayer? alertPlayer = null,
         TimeProvider? timeProvider = null,
+        IHookService? hookService = null,
         IAppThemeProvider? themeProvider = null)
         : this(
             activityHub,
@@ -116,7 +120,8 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
             alertPlayer,
             timeProvider,
             notificationSource: null,
-            themeProvider: themeProvider)
+            hookService,
+            themeProvider)
     {
     }
 
@@ -132,7 +137,8 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     /// <param name="localization">Optional localization service for live language updates.</param>
     /// <param name="alertPlayer">Optional timer alert player; a Windows player is created when omitted and a UI dispatcher is available.</param>
     /// <param name="timeProvider">Optional time provider; defaults to the system clock.</param>
-    /// <param name="notificationSource"></param>
+    /// <param name="notificationSource">Optional notification source; used by tests.</param>
+    /// <param name="hookService">Optional global hook service used for closing an open detail card via Esc.</param>
     /// <param name="themeProvider">Optional theme provider for live light/dark switching.</param>
     public IslandModule(
         IActivityHub activityHub,
@@ -145,6 +151,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         ITimerAlertPlayer? alertPlayer = null,
         TimeProvider? timeProvider = null,
         ISystemNotificationSource? notificationSource = null,
+        IHookService? hookService = null,
         IAppThemeProvider? themeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(activityHub);
@@ -158,6 +165,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         _localization = localization;
         _injectedAlertPlayer = alertPlayer;
         _timeProvider = timeProvider;
+        _hookService = hookService;
         _themeProvider = themeProvider;
     }
 
@@ -354,7 +362,8 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
                         HandleGestureActionAsync,
                         _placementSettings,
                         SavePlacementSettings,
-                        _themeProvider);
+                        _themeProvider,
+                        _hookService);
                     if (_collapsedMusicBars is null && _mediaPublisher is not null && _musicBarsPreferences is not null)
                     {
                         _collapsedMusicBars = new CollapsedMusicBarsPresenter(
