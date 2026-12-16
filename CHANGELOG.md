@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/greenyarik0505-jpg/windows-tools/compare/v0.5.0...v0.6.0) (2026-12-16)
+
+
+### Features
+
+* **snap:** custom zones, settings editor, and adjacent resize ([#262](https://github.com/greenyarik0505-jpg/windows-tools/issues/262)) ([fbab6d3](https://github.com/greenyarik0505-jpg/windows-tools/commit/fbab6d35d3f75268519d02ef0c720fe8d642687b))
+
+
+### Bug Fixes
+
+* **tools:** port manager IP helper interop and localized states ([#260](https://github.com/greenyarik0505-jpg/windows-tools/issues/260)) ([17b61a2](https://github.com/greenyarik0505-jpg/windows-tools/commit/17b61a24fd712e4ce1a534a8da2629c2dff82b9f))
+
 ## [0.5.0](https://github.com/greenyarik0505-jpg/windows-tools/compare/v0.4.0...v0.5.0) (2026-12-16)
 
 
