@@ -53,15 +53,25 @@ internal sealed class AgentsExpandedView : Grid
     }
 
     /// <summary>Occurs when a session detail card opens or closes (reserved for overlay sizing).</summary>
-#pragma warning disable CS0067 // Raised when detail cards are wired back into the expanded agents view.
     public event EventHandler? DetailViewChanged;
-#pragma warning restore CS0067
+
+    private bool _detailOpen;
 
     /// <summary>Gets whether a session detail card is open.</summary>
-    public bool IsDetailOpen => false;
+    public bool IsDetailOpen => _detailOpen;
 
     /// <summary>Closes an open detail card if present.</summary>
-    public bool CloseDetail() => false;
+    public bool CloseDetail()
+    {
+        if (!_detailOpen)
+        {
+            return false;
+        }
+
+        _detailOpen = false;
+        DetailViewChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
 
     /// <summary>Applies light/dark styling from the Island theme provider.</summary>
     public void RefreshTheme(bool? isLight = null) => Refresh(isLight);
