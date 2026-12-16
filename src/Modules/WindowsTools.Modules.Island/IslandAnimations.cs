@@ -12,7 +12,11 @@ namespace WindowsTools.Modules.Island;
 internal static class IslandAnimations
 {
     private static readonly TimeSpan _pulsePeriod = TimeSpan.FromMilliseconds(1600);
+    private static readonly TimeSpan _attentionPeriod = TimeSpan.FromMilliseconds(2400);
     private static readonly TimeSpan _fadeDuration = TimeSpan.FromMilliseconds(220);
+    private static readonly TimeSpan _popDuration = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan _pressDuration = TimeSpan.FromMilliseconds(210);
+    private static readonly TimeSpan _hoverDuration = TimeSpan.FromMilliseconds(160);
     private static readonly Lazy<UISettings?> _uiSettings = new(CreateUiSettings);
 
     /// <summary>
@@ -121,6 +125,199 @@ internal static class IslandAnimations
             translation.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
             visual.StartAnimation("Translation", translation);
         }
+    }
+
+    /// <summary>
+    /// Pops <paramref name="element"/> into view with an elastic scale overshoot and fade.
+    /// </summary>
+    public static void PopIn(
+        UIElement element,
+        float fromScale = 0.84f,
+        float overshootScale = 1.08f,
+        TimeSpan? duration = null,
+        TimeSpan? delay = null)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        if (!AreEnabled)
+        {
+            visual.StopAnimation(nameof(Visual.Scale));
+            visual.StopAnimation(nameof(Visual.Opacity));
+            visual.Scale = Vector3.One;
+            visual.Opacity = 1f;
+            return;
+        }
+
+        EnsureCenterPoint(element, visual);
+        var compositor = visual.Compositor;
+        var length = duration ?? _popDuration;
+        var startDelay = delay ?? TimeSpan.Zero;
+        var springEase = compositor.CreateCubicBezierEasingFunction(new Vector2(0.18f, 1.24f), new Vector2(0.32f, 1f));
+        var fadeEase = compositor.CreateCubicBezierEasingFunction(new Vector2(0.1f, 0.9f), new Vector2(0.2f, 1f));
+
+        var scale = compositor.CreateVector3KeyFrameAnimation();
+        scale.InsertKeyFrame(0f, new Vector3(fromScale, fromScale, 1f));
+        scale.InsertKeyFrame(0.65f, new Vector3(overshootScale, overshootScale, 1f), fadeEase);
+        scale.InsertKeyFrame(1f, Vector3.One, springEase);
+        scale.Duration = length;
+        scale.DelayTime = startDelay;
+        scale.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+
+        var opacity = compositor.CreateScalarKeyFrameAnimation();
+        opacity.InsertKeyFrame(0f, 0f);
+        opacity.InsertKeyFrame(1f, 1f, fadeEase);
+        opacity.Duration = TimeSpan.FromMilliseconds(Math.Max(120, length.TotalMilliseconds * 0.7));
+        opacity.DelayTime = startDelay;
+        opacity.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+
+        visual.StartAnimation(nameof(Visual.Scale), scale);
+        visual.StartAnimation(nameof(Visual.Opacity), opacity);
+    }
+
+    /// <summary>
+    /// Plays a brief elastic bounce on <paramref name="element"/> to highlight status changes or clicks.
+    /// </summary>
+    public static void BounceScale(UIElement element, float peakScale = 1.12f, TimeSpan? duration = null)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        if (!AreEnabled)
+        {
+            visual.StopAnimation(nameof(Visual.Scale));
+            visual.Scale = Vector3.One;
+            return;
+        }
+
+        EnsureCenterPoint(element, visual);
+        var compositor = visual.Compositor;
+        var easeOut = compositor.CreateCubicBezierEasingFunction(new Vector2(0.1f, 0.9f), new Vector2(0.2f, 1f));
+
+        var scale = compositor.CreateVector3KeyFrameAnimation();
+        scale.InsertKeyFrame(0f, Vector3.One);
+        scale.InsertKeyFrame(0.38f, new Vector3(peakScale, peakScale, 1f), easeOut);
+        scale.InsertKeyFrame(0.72f, new Vector3(0.96f, 0.96f, 1f), easeOut);
+        scale.InsertKeyFrame(1f, Vector3.One, easeOut);
+        scale.Duration = duration ?? _popDuration;
+
+        visual.StartAnimation(nameof(Visual.Scale), scale);
+    }
+
+    /// <summary>
+    /// Smoothly scales an inner anchor element on pointer hover without changing layout bounds.
+    /// </summary>
+    public static void SetHoverScale(UIElement element, bool isHovered, float hoverScale = 1.08f)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        var target = isHovered ? hoverScale : 1f;
+        if (!AreEnabled)
+        {
+            visual.StopAnimation(nameof(Visual.Scale));
+            visual.Scale = new Vector3(target, target, 1f);
+            return;
+        }
+
+        EnsureCenterPoint(element, visual);
+        var compositor = visual.Compositor;
+        var easing = compositor.CreateCubicBezierEasingFunction(new Vector2(0.2f, 0.9f), new Vector2(0.3f, 1f));
+
+        var scale = compositor.CreateVector3KeyFrameAnimation();
+        scale.InsertKeyFrame(1f, new Vector3(target, target, 1f), easing);
+        scale.Duration = _hoverDuration;
+        visual.StartAnimation(nameof(Visual.Scale), scale);
+    }
+
+    /// <summary>
+    /// Plays a tactile inward squish-and-rebound on <paramref name="element"/> when pressed.
+    /// </summary>
+    public static void PlayPressSquish(UIElement element, float squishScale = 0.985f)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        if (!AreEnabled)
+        {
+            visual.StopAnimation(nameof(Visual.Scale));
+            visual.Scale = Vector3.One;
+            return;
+        }
+
+        EnsureCenterPoint(element, visual);
+        var compositor = visual.Compositor;
+        var rebound = compositor.CreateCubicBezierEasingFunction(new Vector2(0.18f, 1.24f), new Vector2(0.32f, 1f));
+
+        var scale = compositor.CreateVector3KeyFrameAnimation();
+        scale.InsertKeyFrame(0f, Vector3.One);
+        scale.InsertKeyFrame(0.3f, new Vector3(squishScale, squishScale, 1f));
+        scale.InsertKeyFrame(1f, Vector3.One, rebound);
+        scale.Duration = _pressDuration;
+        visual.StartAnimation(nameof(Visual.Scale), scale);
+    }
+
+    /// <summary>
+    /// Starts a gentle periodic attention pulse on a waiting badge so pending actions stay noticeable.
+    /// </summary>
+    public static void StartAttentionNudge(UIElement element)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        if (!AreEnabled)
+        {
+            StopAttentionNudge(element);
+            return;
+        }
+
+        EnsureCenterPoint(element, visual);
+        var compositor = visual.Compositor;
+        var easing = compositor.CreateCubicBezierEasingFunction(new Vector2(0.22f, 1f), new Vector2(0.36f, 1f));
+
+        var scale = compositor.CreateVector3KeyFrameAnimation();
+        scale.InsertKeyFrame(0f, Vector3.One);
+        scale.InsertKeyFrame(0.12f, new Vector3(1.06f, 1.06f, 1f), easing);
+        scale.InsertKeyFrame(0.24f, new Vector3(0.98f, 0.98f, 1f), easing);
+        scale.InsertKeyFrame(0.34f, Vector3.One, easing);
+        scale.InsertKeyFrame(1f, Vector3.One);
+        scale.Duration = _attentionPeriod;
+        scale.IterationBehavior = AnimationIterationBehavior.Forever;
+
+        visual.StartAnimation(nameof(Visual.Scale), scale);
+    }
+
+    /// <summary>
+    /// Stops the periodic attention pulse started by <see cref="StartAttentionNudge"/>.
+    /// </summary>
+    public static void StopAttentionNudge(UIElement element)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        visual.StopAnimation(nameof(Visual.Scale));
+        visual.Scale = Vector3.One;
+    }
+
+    /// <summary>
+    /// Stops all active composition animations on <paramref name="element"/> and restores neutral transforms.
+    /// </summary>
+    public static void StopAllAnimations(UIElement element)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        visual.StopAnimation(nameof(Visual.Scale));
+        visual.StopAnimation(nameof(Visual.Opacity));
+        visual.StopAnimation(nameof(Visual.RotationAngleInDegrees));
+        visual.StopAnimation("Translation");
+        visual.Scale = Vector3.One;
+        visual.Opacity = 1f;
+        visual.RotationAngleInDegrees = 0f;
+    }
+
+    private static void EnsureCenterPoint(UIElement element, Visual visual)
+    {
+        double width = 0;
+        double height = 0;
+        if (element is FrameworkElement fe)
+        {
+            width = fe.ActualWidth > 0 ? fe.ActualWidth : (fe.Width > 0 ? fe.Width : element.RenderSize.Width);
+            height = fe.ActualHeight > 0 ? fe.ActualHeight : (fe.Height > 0 ? fe.Height : element.RenderSize.Height);
+        }
+        else
+        {
+            width = element.RenderSize.Width;
+            height = element.RenderSize.Height;
+        }
+
+        visual.CenterPoint = new Vector3((float)(width / 2), (float)(height / 2), 0f);
     }
 
     private static UISettings? CreateUiSettings()

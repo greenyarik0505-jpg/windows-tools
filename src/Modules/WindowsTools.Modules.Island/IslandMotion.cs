@@ -8,6 +8,9 @@ public static class IslandMotion
     /// <summary>Duration of the pill growing into the expanded card.</summary>
     public static readonly TimeSpan ExpandDuration = TimeSpan.FromMilliseconds(260);
 
+    /// <summary>Duration of a spring-driven expansion including its gentle overshoot and settle.</summary>
+    public static readonly TimeSpan SpringExpandDuration = TimeSpan.FromMilliseconds(360);
+
     /// <summary>Duration of the card shrinking back into the pill.</summary>
     public static readonly TimeSpan CollapseDuration = TimeSpan.FromMilliseconds(200);
 
@@ -36,6 +39,26 @@ public static class IslandMotion
     /// </summary>
     /// <param name="t">Normalized time in [0, 1].</param>
     public static double EasyEase(double t) => CubicBezier(0.33, 0.0, 0.67, 1.0, t);
+
+    /// <summary>
+    /// Spring-like overshoot curve, cubic-bezier(0.18, 1.38, 0.32, 1.04): expands briskly with a noticeable soft bounce and settles cleanly.
+    /// </summary>
+    /// <param name="t">Normalized time in [0, 1].</param>
+    public static double SpringOut(double t) => CubicBezier(0.18, 1.38, 0.32, 1.04, t);
+
+    /// <summary>
+    /// Gentler spring curve, cubic-bezier(0.22, 1.24, 0.36, 1.02), suited for content-driven resizes.
+    /// </summary>
+    /// <param name="t">Normalized time in [0, 1].</param>
+    public static double SpringReturn(double t) => CubicBezier(0.22, 1.24, 0.36, 1.02, t);
+
+    /// <summary>
+    /// Clamps a pixel dimension or corner radius to safe positive bounds during spring overshoot.
+    /// </summary>
+    /// <param name="value">Computed pixel value.</param>
+    /// <param name="min">Minimum allowed pixels.</param>
+    /// <param name="max">Maximum allowed pixels.</param>
+    public static int ClampPixel(int value, int min, int max) => Math.Clamp(value, min, max);
 
     /// <summary>
     /// Evaluates a CSS-style cubic Bézier easing curve with endpoints (0, 0) and (1, 1).
