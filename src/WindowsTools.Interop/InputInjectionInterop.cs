@@ -66,6 +66,62 @@ public static class InputInjectionInterop
         return PInvoke.SendInput(1, &input, Marshal.SizeOf<INPUT>()) == 1;
     }
 
+    /// <summary>
+    /// Types text as Unicode characters, independent of the active keyboard layout.
+    /// </summary>
+    public static unsafe bool SendText(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (text.Length == 0)
+        {
+            return true;
+        }
+
+        var inputs = new INPUT[text.Length * 2];
+        var index = 0;
+        foreach (var ch in text)
+        {
+            inputs[index++] = UnicodeInput(ch, down: true);
+            inputs[index++] = UnicodeInput(ch, down: false);
+        }
+
+        fixed (INPUT* pointer = inputs)
+        {
+            return PInvoke.SendInput((uint)inputs.Length, pointer, Marshal.SizeOf<INPUT>()) == inputs.Length;
+        }
+    }
+
+    /// <summary>
+    /// Sends <paramref name="count"/> Backspace presses.
+    /// </summary>
+    public static bool SendBackspaces(int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            if (!SendKeyChord([0x08]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static INPUT UnicodeInput(char ch, bool down) => new()
+    {
+        type = INPUT_TYPE.INPUT_KEYBOARD,
+        Anonymous = new INPUT._Anonymous_e__Union
+        {
+            ki = new KEYBDINPUT
+            {
+                wVk = (VIRTUAL_KEY)0,
+                wScan = ch,
+                dwFlags = KEYBD_EVENT_FLAGS.KEYEVENTF_UNICODE |
+                    (down ? 0 : KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP),
+            },
+        },
+    };
+
     private static INPUT KeyInput(int virtualKey, bool down) => new()
     {
         type = INPUT_TYPE.INPUT_KEYBOARD,

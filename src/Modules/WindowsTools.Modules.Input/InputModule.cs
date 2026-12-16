@@ -27,6 +27,8 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
     private IDisposable? _mouseInterception;
     private IDisposable? _keyboardInterception;
     private InputDebounceFilter _debounce = new(TimeSpan.FromMilliseconds(30));
+    private SnippetExpander _snippets = new();
+    private bool _snippetsEnabled;
 
     /// <inheritdoc />
     public string Id => ModuleId;
@@ -87,6 +89,8 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
         _keyboardInterception?.Dispose();
         _keyboardInterception = null;
         _debounce = new InputDebounceFilter(TimeSpan.FromMilliseconds(30));
+        _snippets = new SnippetExpander();
+        _snippetsEnabled = false;
         return Task.CompletedTask;
     }
 
@@ -143,9 +147,12 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
 
         ApplyMouseButtons(settings);
 
-        if (settings.Debounce)
+        _snippetsEnabled = settings.Snippets;
+        _snippets = new SnippetExpander(SnippetParser.Parse(settings.SnippetLines));
+
+        if (settings.Debounce || settings.Snippets)
         {
-            _keyboardInterception ??= _services.GetRequiredService<IHookService>().SubscribeKeyboardInterception(OnDebounce);
+            _keyboardInterception ??= _services.GetRequiredService<IHookService>().SubscribeKeyboardInterception(OnKeyboard);
         }
         else
         {
@@ -155,14 +162,48 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
         }
     }
 
-    private bool OnDebounce(KeyboardHookEvent args)
+    private bool OnKeyboard(KeyboardHookEvent args)
     {
         if (args.IsInjected)
         {
             return false;
         }
 
+        if (_snippetsEnabled && args.IsKeyDown && TryExpandSnippet(args))
+        {
+            return true;
+        }
+
         return !_debounce.ShouldAllow(args.VirtualKey, args.IsKeyDown);
+    }
+
+    private bool TryExpandSnippet(KeyboardHookEvent args)
+    {
+        if (args.VirtualKey == 0x08)
+        {
+            _ = _snippets.OnCharacterTyped('\b');
+            return false;
+        }
+
+        var shiftHeld =
+            PointerInterop.IsKeyDown(0x10) ||
+            PointerInterop.IsKeyDown(0xA0) ||
+            PointerInterop.IsKeyDown(0xA1);
+        if (TypedCharacterMap.GetCharacter(args.VirtualKey, shiftHeld) is not { } character)
+        {
+            return false;
+        }
+
+        var matched = _snippets.OnCharacterTyped(character);
+        if (matched is null)
+        {
+            return false;
+        }
+
+        // The last trigger character is swallowed below, so only the already typed ones are erased.
+        InputInjectionInterop.SendBackspaces(matched.Trigger.Length - 1);
+        InputInjectionInterop.SendText(matched.Expansion);
+        return true;
     }
 
     private void ApplyMouseButtons(InputSettings settings)

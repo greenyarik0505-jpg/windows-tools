@@ -19,6 +19,13 @@ internal sealed class InputSettingsView
     private readonly CheckBox _debounce;
     private readonly CheckBox _invertScroll;
     private readonly CheckBox _horizontalWithShift;
+    private readonly CheckBox _snippets;
+    private readonly TextBox _snippetLines = new()
+    {
+        AcceptsReturn = true,
+        TextWrapping = TextWrapping.Wrap,
+        Height = 96,
+    };
     private readonly TextBox _mouseBack = new();
     private readonly TextBox _mouseForward = new();
 
@@ -60,6 +67,13 @@ internal sealed class InputSettingsView
             Content = L("Input_HorizontalWithShift"),
             IsChecked = settings.HorizontalWithShift
         };
+        _snippets = new CheckBox
+        {
+            Content = L("Input_Snippets"),
+            IsChecked = settings.Snippets
+        };
+        _snippetLines.Header = L("Input_SnippetLines");
+        _snippetLines.Text = settings.SnippetLines;
         _mouseBack.Header = L("Input_MouseBack");
         _mouseBack.Text = settings.MouseBack;
         _mouseForward.Header = L("Input_MouseForward");
@@ -80,6 +94,9 @@ internal sealed class InputSettingsView
         _invertScroll.Unchecked += OnChanged;
         _horizontalWithShift.Checked += OnChanged;
         _horizontalWithShift.Unchecked += OnChanged;
+        _snippets.Checked += OnChanged;
+        _snippets.Unchecked += OnChanged;
+        _snippetLines.LostFocus += OnSnippetsChanged;
         _mouseBack.LostFocus += OnMouseMappingChanged;
         _mouseForward.LostFocus += OnMouseMappingChanged;
 
@@ -90,6 +107,8 @@ internal sealed class InputSettingsView
         panel.Children.Add(_debounce);
         panel.Children.Add(_invertScroll);
         panel.Children.Add(_horizontalWithShift);
+        panel.Children.Add(_snippets);
+        panel.Children.Add(_snippetLines);
         panel.Children.Add(_mouseBack);
         panel.Children.Add(_mouseForward);
         panel.Children.Add(new TextBlock
@@ -111,6 +130,13 @@ internal sealed class InputSettingsView
         _settings.Debounce = _debounce.IsChecked == true;
         _settings.InvertScroll = _invertScroll.IsChecked == true;
         _settings.HorizontalWithShift = _horizontalWithShift.IsChecked == true;
+        await _apply(_settings);
+    }
+
+    private async void OnSnippetsChanged(object sender, RoutedEventArgs e)
+    {
+        _settings.Snippets = _snippets.IsChecked == true;
+        _settings.SnippetLines = _snippetLines.Text;
         await _apply(_settings);
     }
 

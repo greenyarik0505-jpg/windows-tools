@@ -24,6 +24,12 @@
   <data name="Input_Debounce" xml:space="preserve">
     <value>Фільтрувати подвійні натискання зношених клавіш і кнопок</value>
   </data>
+  <data name="Input_Snippets" xml:space="preserve">
+    <value>Розгортати текстові сніпети</value>
+  </data>
+  <data name="Input_SnippetLines" xml:space="preserve">
+    <value>Сніпети (тригер=текст, по одному в рядку)</value>
+  </data>
   <data name="Input_InvertScroll" xml:space="preserve">
     <value>Інвертувати прокрутку</value>
   </data>

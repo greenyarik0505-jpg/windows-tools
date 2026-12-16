@@ -24,6 +24,12 @@
   <data name="Input_Debounce" xml:space="preserve">
     <value>Filter double presses from worn keys and buttons</value>
   </data>
+  <data name="Input_Snippets" xml:space="preserve">
+    <value>Expand text snippets</value>
+  </data>
+  <data name="Input_SnippetLines" xml:space="preserve">
+    <value>Snippets (trigger=text, one per line)</value>
+  </data>
   <data name="Input_InvertScroll" xml:space="preserve">
     <value>Invert scrolling</value>
   </data>

@@ -31,6 +31,16 @@ public sealed class InputSettings
     public bool Debounce { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether typed snippet triggers are expanded.
+    /// </summary>
+    public bool Snippets { get; set; }
+
+    /// <summary>
+    /// Gets or sets the snippet list, one <c>trigger=expansion</c> per line.
+    /// </summary>
+    public string SnippetLines { get; set; } = string.Empty;
+
+    /// <summary>
     /// Gets or sets a value indicating whether vertical scrolling is inverted.
     /// </summary>
     public bool InvertScroll { get; set; }
