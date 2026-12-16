@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using WindowsTools.Modules.Agents.Pricing;
 
 namespace WindowsTools.Modules.Agents.ClaudeCode;
 
@@ -22,6 +23,12 @@ internal sealed class ClaudeTranscriptReader
     public TokenUsage Tokens { get; private set; }
 
     public string? Model { get; private set; }
+
+    /// <summary>
+    /// Gets the estimated API cost of all counted responses, priced one by one because a session can mix models
+    /// and Claude Haiku 5.5 is priced by prompt size. <c>null</c> once any response used a model with no known price.
+    /// </summary>
+    public decimal? EstimatedCostUsd { get; private set; } = 0m;
 
     public string? CustomTitle { get; private set; }
 
@@ -141,11 +148,13 @@ internal sealed class ClaudeTranscriptReader
         var key = string.Concat(GetString(message, "id"), ":", GetString(root, "requestId"));
         if (message.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object && _countedResponses.Add(key))
         {
-            Tokens += new TokenUsage(
+            var tokens = new TokenUsage(
                 GetLong(usage, "input_tokens"),
                 GetLong(usage, "output_tokens"),
                 GetLong(usage, "cache_creation_input_tokens"),
                 GetLong(usage, "cache_read_input_tokens"));
+            Tokens += tokens;
+            EstimatedCostUsd += ModelPrices.Estimate(model, ToRequestUsage(usage, tokens));
         }
 
         if (message.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Array)
@@ -166,8 +175,30 @@ internal sealed class ClaudeTranscriptReader
         _countedResponses.Clear();
         Tokens = default;
         Model = null;
+        EstimatedCostUsd = 0m;
         CustomTitle = null;
         PendingTool = null;
+    }
+
+    // Cache writes are split into 5-minute and 1-hour writes, which cost differently; older versions wrote only
+    // the total, which is priced as 5-minute writes.
+    private static RequestUsage ToRequestUsage(JsonElement usage, TokenUsage tokens)
+    {
+        long write5m = tokens.CacheCreation, write1h = 0;
+        if (usage.TryGetProperty("cache_creation", out var split) && split.ValueKind == JsonValueKind.Object)
+        {
+            write5m = GetLong(split, "ephemeral_5m_input_tokens");
+            write1h = GetLong(split, "ephemeral_1h_input_tokens");
+        }
+
+        return new RequestUsage(
+            tokens.Input,
+            tokens.Output,
+            tokens.CacheRead,
+            write5m,
+            write1h,
+            Fast: GetString(usage, "speed") == "fast",
+            UsOnly: GetString(usage, "inference_geo") == "us");
     }
 
     private static string? GetString(JsonElement element, string name) =>

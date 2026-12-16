@@ -187,6 +187,9 @@ public sealed partial class AgentHub : IAsyncDisposable
         if (session.Tokens.Total > 0)
         {
             parts.Add(AgentStrings.Tokens(FormatCount(session.Tokens.Total)));
+            parts.Add(session.EstimatedCostUsd is { } cost
+                ? AgentStrings.Cost(FormatUsd(cost, CultureInfo.CurrentCulture))
+                : AgentStrings.Get("Metric_CostUnknown", "price unknown"));
         }
 
         if (!string.IsNullOrEmpty(session.Model))
@@ -222,6 +225,14 @@ public sealed partial class AgentHub : IAsyncDisposable
         >= 1_000_000 => (value / 1_000_000d).ToString("0.#", CultureInfo.InvariantCulture) + "M",
         >= 1_000 => (value / 1_000d).ToString("0.#", CultureInfo.InvariantCulture) + "k",
         _ => value.ToString(CultureInfo.InvariantCulture),
+    };
+
+    /// <summary>Formats dollars with the user's number format; the currency sign comes from the localized template.</summary>
+    internal static string FormatUsd(decimal value, CultureInfo culture) => value switch
+    {
+        > 0m and < 0.01m => "<" + 0.01m.ToString("N2", culture),
+        >= 100m => value.ToString("N0", culture),
+        _ => value.ToString("N2", culture),
     };
 
     internal static string ShortModel(string model) =>

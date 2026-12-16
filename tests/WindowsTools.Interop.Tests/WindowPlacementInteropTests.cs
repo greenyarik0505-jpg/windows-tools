@@ -14,6 +14,7 @@ public sealed class WindowPlacementInteropTests
         Assert.False(WindowPlacementInterop.BringToForeground(0));
         Assert.False(WindowPlacementInterop.RestoreAndActivate(0));
         Assert.Equal(96u, WindowPlacementInterop.GetWindowDpi(0));
+        Assert.False(WindowPlacementInterop.SetRoundedCorners(0));
         WindowPlacementInterop.ConfigureToolWindow(0);
     }
 }

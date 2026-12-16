@@ -238,6 +238,138 @@ public sealed class IslandAgentsTests
         Assert.Equal("agents:ZCode:z1", vm.AgentSessions[0].Id);
     }
 
+    /// <summary>
+    /// Verifies session metadata (model, tokens, estimated cost) and step transitions are tracked,
+    /// while <see cref="ActivityKinds.DailySummary"/> is separated from live sessions and does not hijack the pill.
+    /// </summary>
+    [Fact]
+    public void TrackerReadsMetadataStepHistoryAndSeparatesDailySummary()
+    {
+        var clock = new ManualTimeProvider();
+        var hub = new ActivityHub();
+        using var vm = new IslandViewModel(hub, clock);
+
+        hub.Update(new ActivityDescriptor(
+            "agents:daily-summary",
+            "agents",
+            "Today",
+            Priority: ActivityPriority.Low,
+            State: ActivityState.Completed,
+            Metadata: new Dictionary<string, string>
+            {
+                [ActivityMetadataKeys.Kind] = ActivityKinds.DailySummary,
+                [ActivityMetadataKeys.SessionCount] = "4",
+                [ActivityMetadataKeys.InputTokens] = "12000",
+                [ActivityMetadataKeys.OutputTokens] = "3400",
+                [ActivityMetadataKeys.CacheReadTokens] = "50000",
+                [ActivityMetadataKeys.CacheWriteTokens] = "1000",
+                [ActivityMetadataKeys.CostUsd] = "1.85",
+                [ActivityMetadataKeys.CostIsEstimate] = "true",
+                [ActivityMetadataKeys.SummaryDate] = "2026-12-09",
+            }));
+
+        // Daily summary alone must not populate FeaturedActivity or AgentSessions.
+        Assert.Null(vm.FeaturedActivity);
+        Assert.Empty(vm.SecondaryActivities);
+        Assert.Empty(vm.AgentSessions);
+        Assert.NotNull(vm.AgentDailySummary);
+        Assert.True(vm.AgentDailySummary!.IsFromAgentsModule);
+        Assert.Equal(4, vm.AgentDailySummary.SessionCount);
+        Assert.Equal(51000, vm.AgentDailySummary.Tokens.CacheTotal);
+        Assert.Equal(1.85m, vm.AgentDailySummary.CostUsd);
+        Assert.True(vm.AgentDailySummary.CostIsEstimate);
+        Assert.Equal("2026-12-09", vm.AgentDailySummary.SummaryDate);
+
+        hub.Update(new ActivityDescriptor(
+            "agents:claude:1",
+            "agents",
+            "WindowsTools",
+            "Claude Code · Read",
+            "\uE99A",
+            ActivityPriority.High,
+            ActivityState.Active,
+            Metadata: new Dictionary<string, string>
+            {
+                [ActivityMetadataKeys.Kind] = ActivityKinds.AgentSession,
+                [ActivityMetadataKeys.AgentKind] = "ClaudeCode",
+                [ActivityMetadataKeys.Model] = "claude-opus-4",
+                [ActivityMetadataKeys.InputTokens] = "1500",
+                [ActivityMetadataKeys.OutputTokens] = "420",
+                [ActivityMetadataKeys.CacheReadTokens] = "8000",
+                [ActivityMetadataKeys.CacheWriteTokens] = "200",
+                [ActivityMetadataKeys.CostUsd] = "0.24",
+                [ActivityMetadataKeys.CostIsEstimate] = "true",
+            }));
+
+        clock.Advance(TimeSpan.FromSeconds(15));
+
+        hub.Update(new ActivityDescriptor(
+            "agents:claude:1",
+            "agents",
+            "WindowsTools",
+            "Claude Code · Bash",
+            "\uE99A",
+            ActivityPriority.Critical,
+            ActivityState.WaitingForUser,
+            Metadata: new Dictionary<string, string>
+            {
+                [ActivityMetadataKeys.Kind] = ActivityKinds.AgentSession,
+                [ActivityMetadataKeys.AgentKind] = "ClaudeCode",
+                [ActivityMetadataKeys.Model] = "claude-opus-4",
+                [ActivityMetadataKeys.InputTokens] = "1800",
+                [ActivityMetadataKeys.OutputTokens] = "500",
+            }));
+
+        Assert.Single(vm.AgentSessions);
+        var session = vm.AgentSessions[0];
+        Assert.Equal("ClaudeCode", session.AgentKind);
+        Assert.Equal("claude-opus-4", session.Model);
+        Assert.Equal(1800, session.Tokens!.Value.Input);
+        Assert.Equal(500, session.Tokens!.Value.Output);
+        Assert.NotNull(session.RecentSteps);
+        Assert.Equal(2, session.RecentSteps!.Count);
+        Assert.Equal(AgentIslandStatus.Waiting, session.RecentSteps[0].Status);
+        Assert.Equal("Claude Code · Bash", session.RecentSteps[0].Detail);
+        Assert.Equal(AgentIslandStatus.Working, session.RecentSteps[1].Status);
+        Assert.Equal("Claude Code · Read", session.RecentSteps[1].Detail);
+        Assert.Empty(vm.SecondaryActivities);
+    }
+
+    /// <summary>
+    /// Verifies step history deduplicates repeated states, caps old entries, and builds/clears a fallback daily summary.
+    /// </summary>
+    [Fact]
+    public void TrackerCapsRecentStepsAndAggregatesFallbackDailySummary()
+    {
+        var clock = new ManualTimeProvider();
+        var tracker = new AgentSessionTracker(clock);
+
+        IReadOnlyList<AgentSessionView> latest = [];
+        for (var i = 0; i < 12; i++)
+        {
+            var step = $"Step {i}";
+            // Repeating the same state and detail twice must not record a duplicate entry.
+            tracker.Update([Agent("a", ActivityState.Active, subtitle: step)]);
+            latest = tracker.Update([Agent("a", ActivityState.Active, subtitle: step)]);
+            clock.Advance(TimeSpan.FromSeconds(5));
+        }
+
+        Assert.Single(latest);
+        Assert.NotNull(latest[0].RecentSteps);
+        Assert.Equal(8, latest[0].RecentSteps!.Count);
+        Assert.Equal("Step 11", latest[0].RecentSteps![0].Detail);
+        Assert.Equal("Step 4", latest[0].RecentSteps![7].Detail);
+
+        // Without an explicit DailySummary activity, fallback aggregates live sessions and marks IsFromAgentsModule false.
+        Assert.NotNull(tracker.DailySummary);
+        Assert.False(tracker.DailySummary!.IsFromAgentsModule);
+        Assert.Equal(1, tracker.DailySummary.SessionCount);
+
+        // Removing all sessions without a published DailySummary clears the summary.
+        Assert.Empty(tracker.Update([]));
+        Assert.Null(tracker.DailySummary);
+    }
+
     private sealed class ManualTimeProvider : TimeProvider
     {
         private DateTimeOffset _now = new(2026, 12, 9, 10, 0, 0, TimeSpan.Zero);
