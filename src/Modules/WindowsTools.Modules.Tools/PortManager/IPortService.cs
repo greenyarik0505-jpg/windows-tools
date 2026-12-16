@@ -7,7 +7,7 @@ public sealed record PortEntry(
     string Protocol,
     string LocalAddress,
     int Port,
-    string State,
+    string StateResourceKey,
     int? ProcessId,
     string? ProcessName);
 
