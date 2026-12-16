@@ -235,4 +235,4 @@ public sealed class NetworkPortInterop : INetworkPortInterop
 
     private static ushort NetworkToHostPort(uint port) =>
         (ushort)(((port & 0xFF) << 8) | ((port >> 8) & 0xFF));
-}
+}
