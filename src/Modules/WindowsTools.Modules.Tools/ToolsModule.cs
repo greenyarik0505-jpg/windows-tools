@@ -7,6 +7,7 @@ using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
+using WindowsTools.Modules.Tools.CleaningMode;
 using WindowsTools.Modules.Tools.KeepAwake;
 
 namespace WindowsTools.Modules.Tools;
@@ -27,7 +28,10 @@ public sealed class ToolsModule : IModule
 
     private IServiceProvider? _services;
     private IDisposable? _traySectionRegistration;
+    private IDisposable? _cleaningModeSectionRegistration;
     private EventHandler? _languageChangedHandler;
+    private EventHandler<bool>? _cleaningModeStateHandler;
+    private CleaningModeOverlayWindow? _cleaningOverlay;
 
     /// <inheritdoc />
     public string Id => ModuleId;
@@ -45,6 +49,7 @@ public sealed class ToolsModule : IModule
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<IPowerExecutionInterop, PowerExecutionInterop>();
         services.TryAddSingleton<KeepAwakeController>();
+        services.TryAddSingleton<CleaningModeController>();
     }
 
     /// <inheritdoc />
@@ -70,11 +75,19 @@ public sealed class ToolsModule : IModule
             controller.Enable(settings.KeepDisplayOn, settings.Duration);
         }
 
+        var cleaningMode = _services.GetRequiredService<CleaningModeController>();
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterKeepAwakeSection(trayHost, controller, settingsStore, localization, settings);
+        RegisterSections(trayHost, controller, cleaningMode, settingsStore, localization, settings);
+
+        _cleaningModeStateHandler = (_, active) => SetCleaningOverlay(active, localization);
+        cleaningMode.StateChanged += _cleaningModeStateHandler;
+        if (cleaningMode.IsActive)
+        {
+            SetCleaningOverlay(true, localization);
+        }
 
         _languageChangedHandler = (_, _) =>
-            RegisterKeepAwakeSection(trayHost, controller, settingsStore, localization, settings);
+            RegisterSections(trayHost, controller, cleaningMode, settingsStore, localization, settings);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -92,6 +105,8 @@ public sealed class ToolsModule : IModule
         {
             _traySectionRegistration?.Dispose();
             _traySectionRegistration = null;
+            _cleaningModeSectionRegistration?.Dispose();
+            _cleaningModeSectionRegistration = null;
         }
 
         if (_services?.GetService<KeepAwakeController>() is { } controller)
@@ -99,12 +114,25 @@ public sealed class ToolsModule : IModule
             controller.Disable();
         }
 
+        if (_services?.GetService<CleaningModeController>() is { } cleaningMode)
+        {
+            if (_cleaningModeStateHandler is not null)
+            {
+                cleaningMode.StateChanged -= _cleaningModeStateHandler;
+                _cleaningModeStateHandler = null;
+            }
+
+            cleaningMode.Disable();
+        }
+
+        CloseCleaningOverlay();
         return Task.CompletedTask;
     }
 
-    private void RegisterKeepAwakeSection(
+    private void RegisterSections(
         ITrayHost trayHost,
         KeepAwakeController controller,
+        CleaningModeController cleaningMode,
         ISettingsStore settingsStore,
         ILocalizationService localization,
         KeepAwakeSettings settings)
@@ -112,12 +140,45 @@ public sealed class ToolsModule : IModule
         lock (_trayGate)
         {
             _traySectionRegistration?.Dispose();
+            _cleaningModeSectionRegistration?.Dispose();
             _traySectionRegistration = trayHost.RegisterSection(new TraySectionDescriptor(
-                ModuleId,
+                $"{ModuleId}.keep-awake",
                 localization.GetString(ModuleId, "KeepAwake_Title"),
                 Order: 10,
                 () => BuildFlyoutContent(controller, settingsStore, localization, settings)));
+            _cleaningModeSectionRegistration = trayHost.RegisterSection(new TraySectionDescriptor(
+                $"{ModuleId}.cleaning-mode",
+                localization.GetString(ModuleId, "CleaningMode_Title"),
+                Order: 11,
+                () => CleaningModeFlyoutBuilder.Build(cleaningMode, localization)));
         }
+    }
+
+    private void SetCleaningOverlay(bool active, ILocalizationService localization)
+    {
+        if (active)
+        {
+            if (_cleaningOverlay is null)
+            {
+                _cleaningOverlay = new CleaningModeOverlayWindow(localization);
+            }
+
+            _cleaningOverlay.Activate();
+            return;
+        }
+
+        CloseCleaningOverlay();
+    }
+
+    private void CloseCleaningOverlay()
+    {
+        if (_cleaningOverlay is null)
+        {
+            return;
+        }
+
+        _cleaningOverlay.Close();
+        _cleaningOverlay = null;
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
+using WindowsTools.Core.Hooks;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
@@ -22,6 +23,7 @@ public sealed class ToolsModuleLocalizationTests
         services.AddSingleton<ITrayHost>(trayHost);
         services.AddSingleton<ISettingsStore>(new InMemorySettingsStore());
         services.AddSingleton<IPowerExecutionInterop>(new NoOpPowerExecutionInterop());
+        services.AddSingleton<IHookService>(new NoOpHookService());
 
         var module = new ToolsModule();
         module.ConfigureServices(services);
@@ -29,16 +31,19 @@ public sealed class ToolsModuleLocalizationTests
         module.AttachServices(provider);
 
         await module.StartAsync(CancellationToken.None);
-        Assert.Single(trayHost.Sections);
+        Assert.Equal(2, trayHost.Sections.Count);
         Assert.Equal("Keep Awake", trayHost.Sections[0].Title);
+        Assert.Equal("Cleaning Mode", trayHost.Sections[1].Title);
 
         await localization.SetLanguageAsync(AppLanguage.UkUa);
-        Assert.Single(trayHost.Sections);
+        Assert.Equal(2, trayHost.Sections.Count);
         Assert.Equal("Не засинати", trayHost.Sections[0].Title);
+        Assert.Equal("Режим прибирання", trayHost.Sections[1].Title);
 
         await localization.SetLanguageAsync(AppLanguage.EnUs);
-        Assert.Single(trayHost.Sections);
+        Assert.Equal(2, trayHost.Sections.Count);
         Assert.Equal("Keep Awake", trayHost.Sections[0].Title);
+        Assert.Equal("Cleaning Mode", trayHost.Sections[1].Title);
 
         await module.StopAsync(CancellationToken.None);
         Assert.Empty(trayHost.Sections);
@@ -75,5 +80,31 @@ public sealed class ToolsModuleLocalizationTests
         public bool PreventSleep(bool keepDisplayOn) => true;
 
         public bool RestoreDefault() => true;
+    }
+
+    private sealed class NoOpHookService : IHookService
+    {
+        public int KeyboardSubscriberCount => 0;
+
+        public int MouseSubscriberCount => 0;
+
+        public int WinEventSubscriberCount => 0;
+
+        public IDisposable SubscribeKeyboard(Action<KeyboardHookEvent> handler) => new EmptyDisposable();
+
+        public IDisposable SubscribeMouse(Action<MouseHookEvent> handler) => new EmptyDisposable();
+
+        public IDisposable SubscribeWinEvent(Action<WinEventHookEvent> handler) => new EmptyDisposable();
+
+        public IDisposable SubscribeKeyboardInterception(Func<KeyboardHookEvent, bool> interceptor) => new EmptyDisposable();
+
+        public IDisposable SubscribeMouseInterception(Func<MouseHookEvent, bool> interceptor) => new EmptyDisposable();
+
+        private sealed class EmptyDisposable : IDisposable
+        {
+            public void Dispose()
+            {
+            }
+        }
     }
 }
