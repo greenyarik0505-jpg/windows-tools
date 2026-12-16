@@ -1,6 +1,7 @@
 using System.Globalization;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Tray;
+using WindowsTools.Interop;
 using Xunit;
 
 namespace WindowsTools.Modules.Display.Tests;
@@ -12,7 +13,7 @@ public sealed class DisplayModuleTests
     [Fact]
     public async Task StartAddsTraySectionAndStopRemovesItAsync()
     {
-        var (module, trayHost) = await CreateAsync();
+        var (module, trayHost, notifier, _) = await CreateAsync();
         using (module)
         {
             await module.StartAsync(CancellationToken.None);
@@ -22,13 +23,80 @@ public sealed class DisplayModuleTests
 
             await module.StopAsync(CancellationToken.None);
             Assert.Empty(trayHost.Sections);
+            Assert.Equal(0, notifier.ActiveSubscriptions);
+        }
+    }
+
+    [Fact]
+    public async Task SleepIsNotWatchedUntilTheOptionIsTurnedOnAsync()
+    {
+        var (module, _, notifier, store) = await CreateAsync();
+        using (module)
+        {
+            await module.StartAsync(CancellationToken.None);
+            Assert.False(module.IsListeningForSleep);
+            Assert.Equal(0, notifier.ActiveSubscriptions);
+
+            await module.SetTurnOffBluetoothDuringSleepAsync(true);
+            Assert.True(module.IsListeningForSleep);
+            Assert.Equal(1, notifier.ActiveSubscriptions);
+            var saved = await store.LoadAsync("display", new DisplaySettings());
+            Assert.True(saved.TurnOffBluetoothDuringSleep);
+
+            await module.SetTurnOffBluetoothDuringSleepAsync(false);
+            Assert.False(module.IsListeningForSleep);
+            Assert.Equal(0, notifier.ActiveSubscriptions);
+        }
+    }
+
+    [Fact]
+    public async Task SavedOptionIsRestoredOnStartAndReleasedOnStopAsync()
+    {
+        var (module, _, notifier, store) = await CreateAsync();
+        await store.SaveAsync("display", new DisplaySettings { TurnOffBluetoothDuringSleep = true });
+        using (module)
+        {
+            await module.StartAsync(CancellationToken.None);
+            Assert.Equal(1, notifier.ActiveSubscriptions);
+
+            await module.StopAsync(CancellationToken.None);
+            Assert.Equal(0, notifier.ActiveSubscriptions);
+            Assert.False(module.IsListeningForSleep);
+        }
+    }
+
+    [Fact]
+    public async Task TurningTheOptionOnWhileStoppedDoesNotSubscribeAsync()
+    {
+        var (module, _, notifier, _) = await CreateAsync();
+        using (module)
+        {
+            await module.SetTurnOffBluetoothDuringSleepAsync(true);
+
+            Assert.Equal(0, notifier.ActiveSubscriptions);
+        }
+    }
+
+    [Fact]
+    public async Task SleepNotificationDrivesTheRadioAsync()
+    {
+        var radio = new FakeRadio { IsOn = true };
+        var (module, _, notifier, _) = await CreateAsync(radio);
+        using (module)
+        {
+            await module.StartAsync(CancellationToken.None);
+            await module.SetTurnOffBluetoothDuringSleepAsync(true);
+
+            notifier.Handler!(PowerTransition.Suspending);
+
+            Assert.False(radio.IsOn);
         }
     }
 
     [Fact]
     public async Task ModuleNameFollowsTheLanguageAsync()
     {
-        var (module, trayHost) = await CreateAsync();
+        var (module, trayHost, _, _) = await CreateAsync();
         using (module)
         {
             Assert.Equal("Displays", module.Metadata.Name);
@@ -45,7 +113,7 @@ public sealed class DisplayModuleTests
     [Fact]
     public async Task StoppedModuleDoesNotReactToLanguageChangesAsync()
     {
-        var (module, trayHost) = await CreateAsync();
+        var (module, trayHost, _, _) = await CreateAsync();
         using (module)
         {
             await module.StartAsync(CancellationToken.None);
@@ -57,12 +125,22 @@ public sealed class DisplayModuleTests
         }
     }
 
-    private async Task<(DisplayModule Module, TrayHost TrayHost)> CreateAsync()
+    private async Task<(DisplayModule Module, TrayHost TrayHost, FakeNotifier Notifier, InMemorySettingsStore Store)> CreateAsync(
+        FakeRadio? radio = null)
     {
         _localization = new LocalizationService(new InMemorySettingsStore(), () => CultureInfo.GetCultureInfo("en-US"));
         await _localization.InitializeAsync();
         var trayHost = new TrayHost();
-        var module = new DisplayModule(_localization, trayHost, new FakeMonitors(), new FakePanel());
-        return (module, trayHost);
+        var notifier = new FakeNotifier();
+        var store = new InMemorySettingsStore();
+        var module = new DisplayModule(
+            _localization,
+            trayHost,
+            store,
+            new FakeMonitors(),
+            new FakePanel(),
+            notifier,
+            radio ?? new FakeRadio());
+        return (module, trayHost, notifier, store);
     }
 }

@@ -30,6 +30,8 @@ internal sealed class AgentsExpandedView : Grid
     private string _signature = string.Empty;
     private string? _selectedSessionId;
     private bool _isLoaded;
+    private bool _isLight;
+    private bool _hasExplicitTheme;
 
     public AgentsExpandedView(IslandViewModel viewModel)
     {
@@ -87,6 +89,23 @@ internal sealed class AgentsExpandedView : Grid
         KeyDown += OnKeyDown;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        ActualThemeChanged += OnActualThemeChanged;
+    }
+
+    public void RefreshTheme(bool? isLight = null)
+    {
+        if (isLight.HasValue)
+        {
+            _isLight = isLight.Value;
+            _hasExplicitTheme = true;
+        }
+        else if (!_hasExplicitTheme)
+        {
+            _isLight = ActualTheme == ElementTheme.Light;
+        }
+
+        _signature = string.Empty;
+        Refresh();
     }
 
     /// <summary>
@@ -119,11 +138,21 @@ internal sealed class AgentsExpandedView : Grid
     /// <summary>
     /// Rebuilds rows when the sessions or daily summary changed and refreshes the time labels.
     /// </summary>
-    public void Refresh()
+    public void Refresh(bool? isLight = null)
     {
+        if (isLight.HasValue)
+        {
+            _isLight = isLight.Value;
+            _hasExplicitTheme = true;
+        }
+        else if (!_hasExplicitTheme)
+        {
+            _isLight = ActualTheme == ElementTheme.Light;
+        }
+
         var sessions = _viewModel.AgentSessions;
         var dailySummary = _viewModel.AgentDailySummary;
-        var signature = BuildSignature(sessions, dailySummary);
+        var signature = $"{_isLight}\n{BuildSignature(sessions, dailySummary)}";
 
         if (!string.Equals(signature, _signature, StringComparison.Ordinal))
         {
@@ -166,6 +195,15 @@ internal sealed class AgentsExpandedView : Grid
         if (e.Key == Windows.System.VirtualKey.Escape && CloseDetail())
         {
             e.Handled = true;
+        }
+    }
+
+    private void OnActualThemeChanged(FrameworkElement sender, object args)
+    {
+        if (!_hasExplicitTheme)
+        {
+            _signature = string.Empty;
+            Refresh();
         }
     }
 
