@@ -119,6 +119,7 @@ public sealed partial class IslandOverlayWindow : Window
         InitializeComponent();
         _hwnd = WindowNative.GetWindowHandle(this);
 
+        IslandAnimations.AttachTactileFeedback(CollapseButton, hoverScale: 1.08f, pressScale: 0.9f);
         ConfigureOverlayChrome();
         ApplyTheme();
         ApplyLocalizedStaticStrings();
@@ -391,6 +392,19 @@ public sealed partial class IslandOverlayWindow : Window
                 if (_lastExpanded)
                 {
                     IslandAnimations.PopIn(ExpandedIcon, delay: _expandFadeDelay);
+                    if (ActivityProgressBar.Visibility == Visibility.Visible)
+                    {
+                        IslandAnimations.FadeIn(ActivityProgressBar, fromOffsetY: 5f, delay: _expandFadeDelay);
+                    }
+
+                    if (IndicatorsPanel.Visibility == Visibility.Visible)
+                    {
+                        IslandAnimations.FadeSlideStagger(
+                            IndicatorsPanel.Children,
+                            fromOffsetY: 6f,
+                            fromOffsetX: 4f,
+                            baseDelay: _expandFadeDelay);
+                    }
                 }
             }
             else if (_lastAgentView != previousAgentView ||
@@ -400,6 +414,10 @@ public sealed partial class IslandOverlayWindow : Window
                 if (_lastExpanded)
                 {
                     IslandAnimations.PopIn(ExpandedIcon);
+                    if (ActivityProgressBar.Visibility == Visibility.Visible)
+                    {
+                        IslandAnimations.FadeIn(ActivityProgressBar, fromOffsetY: 5f);
+                    }
                 }
                 else
                 {
@@ -943,7 +961,13 @@ public sealed partial class IslandOverlayWindow : Window
                     };
                     ToolTipService.SetToolTip(chip, item.Title);
                     chip.Click += OnIndicatorClicked;
+                    IslandAnimations.AttachTactileFeedback(chip, hoverScale: 1.04f, pressScale: 0.95f);
                     IndicatorsPanel.Children.Add(chip);
+                }
+
+                if (_lastExpanded)
+                {
+                    IslandAnimations.FadeSlideStagger(IndicatorsPanel.Children, fromOffsetY: 6f, fromOffsetX: 4f);
                 }
             }
             else

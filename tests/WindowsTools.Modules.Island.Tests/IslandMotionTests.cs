@@ -57,4 +57,16 @@ public sealed class IslandMotionTests
         Assert.Equal(240, IslandMotion.ClampPixel(240, 1, 500));
         Assert.True(IslandMotion.SpringExpandDuration > IslandMotion.ExpandDuration);
     }
+
+    /// <summary>Verifies staggered entrance delays grow linearly and cap at MaxStaggeredItems.</summary>
+    [Fact]
+    public void StaggerDelayScalesAndCapsForLongLists()
+    {
+        var baseDelay = TimeSpan.FromMilliseconds(50);
+        Assert.Equal(baseDelay, IslandMotion.StaggerDelay(0, baseDelay));
+        Assert.Equal(baseDelay + IslandMotion.StaggerStep, IslandMotion.StaggerDelay(1, baseDelay));
+        Assert.Equal(
+            IslandMotion.StaggerDelay(IslandMotion.MaxStaggeredItems, baseDelay),
+            IslandMotion.StaggerDelay(IslandMotion.MaxStaggeredItems + 10, baseDelay));
+    }
 }

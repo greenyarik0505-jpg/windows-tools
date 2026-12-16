@@ -88,6 +88,10 @@ internal sealed class TimerExpandedView : StackPanel
         };
         ToolTipService.SetToolTip(_dismissButton, IslandStrings.Get("Island_Timer_DismissTooltip", "Remove timer"));
         _dismissButton.Click += OnDismissClicked;
+        IslandAnimations.AttachTactileFeedback(_primaryActionButton, hoverScale: 1.05f, pressScale: 0.93f);
+        IslandAnimations.AttachTactileFeedback(_extendButton, hoverScale: 1.05f, pressScale: 0.93f);
+        IslandAnimations.AttachTactileFeedback(_nextPhaseButton, hoverScale: 1.05f, pressScale: 0.93f);
+        IslandAnimations.AttachTactileFeedback(_dismissButton, hoverScale: 1.08f, pressScale: 0.9f);
 
         var actionsRow = new StackPanel
         {
@@ -114,6 +118,7 @@ internal sealed class TimerExpandedView : StackPanel
     {
         _service.StateChanged += OnServiceStateChanged;
         UpdateFromService();
+        IslandAnimations.FadeSlideStagger(Children, fromOffsetY: 8f);
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)

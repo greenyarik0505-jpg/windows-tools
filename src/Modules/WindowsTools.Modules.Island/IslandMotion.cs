@@ -17,6 +17,12 @@ public static class IslandMotion
     /// <summary>Duration of a size change while the Island stays in the same mode.</summary>
     public static readonly TimeSpan ResizeDuration = TimeSpan.FromMilliseconds(180);
 
+    /// <summary>Delay increment between consecutive staggered cards or chips.</summary>
+    public static readonly TimeSpan StaggerStep = TimeSpan.FromMilliseconds(36);
+
+    /// <summary>Maximum number of stagger steps so long lists do not delay their tail elements.</summary>
+    public const int MaxStaggeredItems = 6;
+
     /// <summary>Height of one agent row in the expanded list, including spacing, in DIPs.</summary>
     public const double AgentRowHeight = 50;
 
@@ -59,6 +65,24 @@ public static class IslandMotion
     /// <param name="min">Minimum allowed pixels.</param>
     /// <param name="max">Maximum allowed pixels.</param>
     public static int ClampPixel(int value, int min, int max) => Math.Clamp(value, min, max);
+
+    /// <summary>
+    /// Computes the staggered entrance delay for an item at <paramref name="index"/>, capped at <paramref name="maxSteps"/>.
+    /// </summary>
+    /// <param name="index">Zero-based item index.</param>
+    /// <param name="baseDelay">Optional initial offset before the first item.</param>
+    /// <param name="step">Optional per-item delay step.</param>
+    /// <param name="maxSteps">Maximum step count before capping.</param>
+    public static TimeSpan StaggerDelay(
+        int index,
+        TimeSpan? baseDelay = null,
+        TimeSpan? step = null,
+        int maxSteps = MaxStaggeredItems)
+    {
+        var clampedIndex = Math.Clamp(index, 0, Math.Max(0, maxSteps));
+        var perStep = step ?? StaggerStep;
+        return (baseDelay ?? TimeSpan.Zero) + TimeSpan.FromTicks(perStep.Ticks * clampedIndex);
+    }
 
     /// <summary>
     /// Evaluates a CSS-style cubic Bézier easing curve with endpoints (0, 0) and (1, 1).

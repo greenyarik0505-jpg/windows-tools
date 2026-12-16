@@ -1,6 +1,7 @@
 using System.Numerics;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Windows.UI.ViewManagement;
 
@@ -89,9 +90,14 @@ internal static class IslandAnimations
     }
 
     /// <summary>
-    /// Fades <paramref name="element"/> in while sliding it by <paramref name="fromOffsetY"/> DIPs into place.
+    /// Fades <paramref name="element"/> in while sliding it by <paramref name="fromOffsetY"/> and <paramref name="fromOffsetX"/> DIPs into place.
     /// </summary>
-    public static void FadeIn(UIElement element, float fromOffsetY = 0f, TimeSpan? delay = null, TimeSpan? duration = null)
+    public static void FadeIn(
+        UIElement element,
+        float fromOffsetY = 0f,
+        TimeSpan? delay = null,
+        TimeSpan? duration = null,
+        float fromOffsetX = 0f)
     {
         var visual = ElementCompositionPreview.GetElementVisual(element);
         if (!AreEnabled)
@@ -113,18 +119,51 @@ internal static class IslandAnimations
         opacity.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
         visual.StartAnimation(nameof(Visual.Opacity), opacity);
 
-        if (fromOffsetY != 0f)
+        if (fromOffsetY != 0f || fromOffsetX != 0f)
         {
             // Translation (not Offset) is animated because XAML layout owns the element's Offset.
             ElementCompositionPreview.SetIsTranslationEnabled(element, true);
             var translation = compositor.CreateVector3KeyFrameAnimation();
-            translation.InsertKeyFrame(0f, new Vector3(0f, fromOffsetY, 0f));
+            translation.InsertKeyFrame(0f, new Vector3(fromOffsetX, fromOffsetY, 0f));
             translation.InsertKeyFrame(1f, Vector3.Zero, easing);
             translation.Duration = length;
             translation.DelayTime = delay ?? TimeSpan.Zero;
             translation.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
             visual.StartAnimation("Translation", translation);
         }
+    }
+
+    /// <summary>
+    /// Staggers <see cref="FadeIn"/> across a collection of elements so rows and indicator chips cascade in smoothly.
+    /// </summary>
+    public static void FadeSlideStagger(
+        IEnumerable<UIElement> elements,
+        float fromOffsetY = 8f,
+        float fromOffsetX = 0f,
+        TimeSpan? baseDelay = null,
+        TimeSpan? duration = null)
+    {
+        var index = 0;
+        foreach (var element in elements)
+        {
+            if (element.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            var delay = IslandMotion.StaggerDelay(index++, baseDelay);
+            FadeIn(element, fromOffsetY, delay, duration, fromOffsetX);
+        }
+    }
+
+    /// <summary>
+    /// Attaches lightweight hover scale and press squish feedback to a button inside Island cards.
+    /// </summary>
+    public static void AttachTactileFeedback(Button button, float hoverScale = 1.04f, float pressScale = 0.94f)
+    {
+        button.PointerEntered += (_, _) => SetHoverScale(button, isHovered: true, hoverScale: hoverScale);
+        button.PointerExited += (_, _) => SetHoverScale(button, isHovered: false);
+        button.Click += (_, _) => PlayPressSquish(button, squishScale: pressScale);
     }
 
     /// <summary>

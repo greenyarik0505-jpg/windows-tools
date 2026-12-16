@@ -21,10 +21,17 @@ internal sealed class NotificationExpandedView : StackPanel
         Spacing = 6;
         _actionButton.Click += OnPrimaryClicked;
         _muteAppButton.Click += (_, _) => { if (!string.IsNullOrWhiteSpace(_activeAppToken)) { _ = _service.ExcludeAppAsync(_activeAppToken); } };
+        IslandAnimations.AttachTactileFeedback(_actionButton, hoverScale: 1.05f, pressScale: 0.93f);
+        IslandAnimations.AttachTactileFeedback(_muteAppButton, hoverScale: 1.05f, pressScale: 0.93f);
         Children.Add(_headerText);
         Children.Add(_bodyText);
         Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _actionButton, _muteAppButton } });
-        _service.StateChanged += OnStateChanged;
+        Loaded += (_, _) =>
+        {
+            _service.StateChanged += OnStateChanged;
+            Refresh();
+            IslandAnimations.FadeSlideStagger(Children, fromOffsetY: 6f);
+        };
         Unloaded += (_, _) => _service.StateChanged -= OnStateChanged;
         Refresh();
     }

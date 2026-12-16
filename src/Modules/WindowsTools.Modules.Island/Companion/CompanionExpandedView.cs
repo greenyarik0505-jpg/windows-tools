@@ -57,7 +57,12 @@ internal sealed class CompanionExpandedView : StackPanel
             Padding = new Thickness(8, 3, 8, 3),
             FontSize = 11
         };
-        _waveButton.Click += (_, _) => _service.WaveGreeting();
+        _waveButton.Click += (_, _) =>
+        {
+            IslandAnimations.BounceScale(_bodyShape, peakScale: 1.2f);
+            _service.WaveGreeting();
+        };
+        IslandAnimations.AttachTactileFeedback(_waveButton, hoverScale: 1.06f, pressScale: 0.92f);
 
         Children.Add(_bodyShape);
         Children.Add(_moodText);
@@ -75,6 +80,7 @@ internal sealed class CompanionExpandedView : StackPanel
             }
 
             Refresh();
+            IslandAnimations.FadeSlideStagger(Children, fromOffsetY: 6f);
         };
 
         Unloaded += (_, _) =>

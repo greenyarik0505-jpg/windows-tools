@@ -61,6 +61,11 @@ internal sealed class DownloadsExpandedView : StackPanel
 
             _rowsPanel.Children.Add(container);
         }
+
+        if (IsLoaded && _rowsPanel.Children.Count > 0)
+        {
+            IslandAnimations.FadeSlideStagger(_rowsPanel.Children, fromOffsetY: 6f);
+        }
     }
 
     private static Button MakeBtn(Style? style, object content, string? tooltip, Action onClick, double hPad)
@@ -68,6 +73,7 @@ internal sealed class DownloadsExpandedView : StackPanel
         var btn = new Button { Style = style, Padding = new Thickness(hPad, 3, hPad, 3), Content = content };
         if (tooltip is not null) { ToolTipService.SetToolTip(btn, tooltip); }
         btn.Click += (_, _) => onClick();
+        IslandAnimations.AttachTactileFeedback(btn, hoverScale: 1.06f, pressScale: 0.92f);
         return btn;
     }
 

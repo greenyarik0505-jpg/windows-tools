@@ -98,6 +98,7 @@ internal sealed class AgentsExpandedView : Grid
     {
         _isLoaded = true;
         Refresh();
+        IslandAnimations.FadeSlideStagger(_list.Children, fromOffsetY: 8f);
         foreach (var row in _rows)
         {
             SyncPulse(row);
@@ -160,6 +161,7 @@ internal sealed class AgentsExpandedView : Grid
 
         var liveIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var liveGroupKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var newIndex = 0;
         foreach (var group in groups)
         {
             liveGroupKeys.Add(group.GroupKey);
@@ -167,7 +169,7 @@ internal sealed class AgentsExpandedView : Grid
             {
                 var session = group.Sessions[0];
                 liveIds.Add(session.Id);
-                AddRow(CreateRow(session, group.Provider, elapsedTooltip, openTooltip, indented: false), session.Id);
+                AddRow(CreateRow(session, group.Provider, elapsedTooltip, openTooltip, indented: false), session.Id, ref newIndex);
                 continue;
             }
 
@@ -177,14 +179,14 @@ internal sealed class AgentsExpandedView : Grid
                 isGroupExpanded,
                 elapsedTooltip,
                 isGroupExpanded ? collapseGroupTooltip : expandGroupTooltip);
-            AddRow(groupRow, group.GroupKey);
+            AddRow(groupRow, group.GroupKey, ref newIndex);
 
             if (isGroupExpanded)
             {
                 foreach (var session in group.Sessions)
                 {
                     liveIds.Add(session.Id);
-                    AddRow(CreateRow(session, group.Provider, elapsedTooltip, openTooltip, indented: true), session.Id);
+                    AddRow(CreateRow(session, group.Provider, elapsedTooltip, openTooltip, indented: true), session.Id, ref newIndex);
                 }
             }
         }
@@ -194,7 +196,7 @@ internal sealed class AgentsExpandedView : Grid
         _shownIds.UnionWith(liveGroupKeys);
     }
 
-    private void AddRow(RowParts row, string animationKey)
+    private void AddRow(RowParts row, string animationKey, ref int newIndex)
     {
         _rows.Add(row);
         _list.Children.Add(row.Root);
@@ -204,10 +206,10 @@ internal sealed class AgentsExpandedView : Grid
             SyncPulse(row);
         }
 
-        // New rows slide in; existing ones are rebuilt in place without motion to avoid flicker.
+        // New rows stagger in smoothly; existing ones are rebuilt in place without motion to avoid flicker.
         if (_shownIds.Add(animationKey) && _isLoaded)
         {
-            IslandAnimations.FadeIn(row.Root, fromOffsetY: 6f);
+            IslandAnimations.FadeIn(row.Root, fromOffsetY: 8f, delay: IslandMotion.StaggerDelay(newIndex++));
         }
     }
 
@@ -377,6 +379,7 @@ internal sealed class AgentsExpandedView : Grid
             };
             ToolTipService.SetToolTip(button, actionTooltip);
             button.Click += (_, _) => onClick();
+            IslandAnimations.AttachTactileFeedback(button, hoverScale: 1.015f, pressScale: 0.98f);
             root = button;
         }
         else

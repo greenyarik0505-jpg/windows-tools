@@ -179,6 +179,11 @@ internal sealed class MediaExpandedView : Grid
             Content = _bars
         };
         _barsButton.Click += OnBarsClicked;
+        IslandAnimations.AttachTactileFeedback(_previousButton, hoverScale: 1.08f, pressScale: 0.9f);
+        IslandAnimations.AttachTactileFeedback(_playPauseButton, hoverScale: 1.08f, pressScale: 0.9f);
+        IslandAnimations.AttachTactileFeedback(_nextButton, hoverScale: 1.08f, pressScale: 0.9f);
+        IslandAnimations.AttachTactileFeedback(_sourceSwitchButton, hoverScale: 1.04f, pressScale: 0.94f);
+        IslandAnimations.AttachTactileFeedback(_barsButton, hoverScale: 1.06f, pressScale: 0.92f);
         SetColumn(_barsButton, 2);
         controlsRow.Children.Add(_barsButton);
 
@@ -282,6 +287,7 @@ internal sealed class MediaExpandedView : Grid
         _barsPreferences.Changed += OnPublisherStateChanged;
         if (_lyricsService is not null) { _lyricsService.LyricsChanged += OnPublisherStateChanged; }
         UpdateFromPublisher();
+        IslandAnimations.FadeSlideStagger(Children, fromOffsetY: 8f);
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -460,6 +466,10 @@ internal sealed class MediaExpandedView : Grid
                 _artworkImage.Source = bitmap;
                 _artworkImage.Visibility = Visibility.Visible;
                 _artworkFallbackIcon.Visibility = Visibility.Collapsed;
+                if (IsLoaded)
+                {
+                    IslandAnimations.PopIn(_artworkImage, fromScale: 0.88f, overshootScale: 1.06f);
+                }
             }
         }
         catch
