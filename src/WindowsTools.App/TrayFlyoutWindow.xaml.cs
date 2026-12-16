@@ -20,14 +20,12 @@ namespace WindowsTools.App;
 /// </summary>
 public sealed partial class TrayFlyoutWindow : Window
 {
-    private const int _logicalWidth = 360;
+    private const int _logicalWidth = 400;
     private const int _minLogicalHeight = 160;
-    private const int _maxLogicalHeight = 640;
+    private const int _maxLogicalHeight = 680;
     private const int _logicalMargin = 12;
 
-    // Entrance rises towards its place; the exit sinks back towards the taskbar.
-    private const double _entranceOffset = 16;
-    private const double _sectionEntranceOffset = 10;
+    // Exit sinks gently back towards the taskbar without delaying reopening.
     private const double _exitOffset = 8;
 
     private readonly ITrayHost _trayHost;
@@ -39,6 +37,8 @@ public sealed partial class TrayFlyoutWindow : Window
     private int _visibilityVersion;
     private bool _isHiding;
     private (int X, int Y)? _lastAnchor;
+    private bool _sectionsDirty = true;
+    private bool _prewarmed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TrayFlyoutWindow"/> class.
@@ -67,6 +67,7 @@ public sealed partial class TrayFlyoutWindow : Window
         Closed += OnWindowClosed;
 
         RebuildSections();
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, Prewarm);
     }
 
     /// <summary>
@@ -89,22 +90,31 @@ public sealed partial class TrayFlyoutWindow : Window
     public void ShowAt(int anchorX, int anchorY)
     {
         _lastAnchor = (anchorX, anchorY);
-        RebuildSections();
+        if (_sectionsDirty)
+        {
+            RebuildSections();
+        }
 
         _visibilityVersion++;
         _isHiding = false;
         SectionsScroller.ChangeView(null, 0, null, disableAnimation: true);
 
-        // Content stays invisible until it has its final size, then plays the entrance in the final window.
-        RootPanel.Opacity = 0;
+        // Reset any previous exit opacity/translation so the flyout responds instantaneously to tray clicks.
+        RootPanel.Opacity = 1;
+        if (RootPanel.RenderTransform is TranslateTransform translate)
+        {
+            translate.Y = 0;
+        }
+
         PlaceNear(anchorX, anchorY);
+        WindowPlacementInterop.SetRoundedCorners(_hwnd);
         AppWindow.Show();
         Activate();
         WindowPlacementInterop.BringToForeground(_hwnd);
 
-        // Module content may change its size once it is loaded (templates, parts collapsed in Loaded): fit again then.
+        // If module Loaded handlers adjusted height on the first show, re-anchor without double resizing when unchanged.
         var version = _visibilityVersion;
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Normal, () =>
         {
             if (version != _visibilityVersion || !AppWindow.IsVisible)
             {
@@ -112,9 +122,31 @@ public sealed partial class TrayFlyoutWindow : Window
             }
 
             PlaceNear(anchorX, anchorY);
-            Motion.PlayEntrance(RootPanel, _entranceOffset);
-            Motion.PlayStaggeredEntrance(SectionsPanel.Children, _sectionEntranceOffset);
         });
+    }
+
+    private void Prewarm()
+    {
+        if (_prewarmed || _hwnd == 0 || AppWindow is null || AppWindow.IsVisible)
+        {
+            return;
+        }
+
+        _prewarmed = true;
+        if (_sectionsDirty)
+        {
+            RebuildSections();
+        }
+
+        // Realize the WinUI XAML tree and DesktopAcrylicBackdrop off-screen once after startup
+        // so the user's first tray click opens without cold XAML composition latency.
+        var previousOpacity = RootPanel.Opacity;
+        RootPanel.Opacity = 0;
+        AppWindow.MoveAndResize(new RectInt32(-32000, -32000, _logicalWidth, _minLogicalHeight));
+        AppWindow.Show(activateWindow: false);
+        RootPanel.UpdateLayout();
+        AppWindow.Hide();
+        RootPanel.Opacity = previousOpacity;
     }
 
     private void PlaceNear(int anchorX, int anchorY)
@@ -196,6 +228,7 @@ public sealed partial class TrayFlyoutWindow : Window
         }
 
         WindowPlacementInterop.ConfigureToolWindow(_hwnd);
+        _ = WindowPlacementInterop.SetRoundedCorners(_hwnd);
         AppWindow.Hide();
     }
 
@@ -209,7 +242,14 @@ public sealed partial class TrayFlyoutWindow : Window
 
     private void OnSectionsChanged(object? sender, EventArgs e)
     {
-        DispatcherQueue.TryEnqueue(RebuildSections);
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            _sectionsDirty = true;
+            if (AppWindow.IsVisible)
+            {
+                RebuildSections();
+            }
+        });
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)
@@ -217,12 +257,17 @@ public sealed partial class TrayFlyoutWindow : Window
         DispatcherQueue.TryEnqueue(() =>
         {
             ApplyLocalizedStrings();
-            RebuildSections();
+            _sectionsDirty = true;
+            if (AppWindow.IsVisible)
+            {
+                RebuildSections();
+            }
         });
     }
 
     private void RebuildSections()
     {
+        _sectionsDirty = false;
         SectionsPanel.Children.Clear();
         var sections = _trayHost.Sections;
 

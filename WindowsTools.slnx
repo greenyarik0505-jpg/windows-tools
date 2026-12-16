@@ -21,6 +21,11 @@
       <Platform Solution="*|ARM64" Project="ARM64" />
       <Platform Solution="*|x64" Project="x64" />
     </Project>
+    <Project Path="src/WindowsTools.ThermalHelper/WindowsTools.ThermalHelper.csproj">
+      <Platform Solution="*|Any CPU" Project="x64" />
+      <Platform Solution="*|ARM64" Project="ARM64" />
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
   </Folder>
   <Folder Name="/src/Modules/">
     <Project Path="src/Modules/WindowsTools.Modules.Agents/WindowsTools.Modules.Agents.csproj">

@@ -102,6 +102,24 @@
   <data name="Settings_Modules_StartFailed" xml:space="preserve">
     <value>Не вдалося увімкнути модуль. Подробиці — в журналі.</value>
   </data>
+  <data name="Settings_Modules_SearchPlaceholder" xml:space="preserve">
+    <value>Пошук модулів...</value>
+  </data>
+  <data name="Settings_Modules_FilterAll" xml:space="preserve">
+    <value>Усі</value>
+  </data>
+  <data name="Settings_Modules_FilterEnabled" xml:space="preserve">
+    <value>Увімкнені</value>
+  </data>
+  <data name="Settings_Modules_FilterDisabled" xml:space="preserve">
+    <value>Вимкнені</value>
+  </data>
+  <data name="Settings_Modules_ActiveCountFormat" xml:space="preserve">
+    <value>Увімкнено {0} з {1}</value>
+  </data>
+  <data name="Settings_Modules_NoMatches" xml:space="preserve">
+    <value>За вашим запитом модулів не знайдено.</value>
+  </data>
   <data name="Settings_About_Title" xml:space="preserve">
     <value>Про застосунок</value>
   </data>

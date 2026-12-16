@@ -130,7 +130,8 @@ public sealed partial class AboutSettingsView : UserControl
         await _installerService.InstallAsync(
             AppContext.BaseDirectory,
             "WindowsTools.App.exe",
-            GetVersion());
+            GetVersion(),
+            createDesktopShortcut: true);
         InstallStatusText.Text = AppStrings.Get("Install_Status_Installed", "Installed to your user profile and registered in Apps & Features.");
         SyncInstallState();
     }

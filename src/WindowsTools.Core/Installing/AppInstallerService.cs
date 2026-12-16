@@ -110,7 +110,7 @@ public sealed class AppInstallerService
         string executableName,
         string displayVersion,
         InstallPaths? paths = null,
-        bool createDesktopShortcut = false,
+        bool createDesktopShortcut = true,
         CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceDirectory);
