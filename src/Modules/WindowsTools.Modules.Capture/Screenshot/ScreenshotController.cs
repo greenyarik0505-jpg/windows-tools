@@ -5,14 +5,22 @@ namespace WindowsTools.Modules.Capture.Screenshot;
 /// </summary>
 public enum ScreenshotMode
 {
+    /// <summary>Interactive rectangular region selection.</summary>
     Region,
+
+    /// <summary>Active or selected application window.</summary>
     Window,
+
+    /// <summary>Entire primary or virtual screen.</summary>
     FullScreen
 }
 
 /// <summary>
 /// Result of a screenshot capture operation.
 /// </summary>
+/// <param name="Success">Whether the capture succeeded.</param>
+/// <param name="FilePath">Optional path to the saved screenshot file.</param>
+/// <param name="ErrorMessage">Optional failure details when <paramref name="Success"/> is false.</param>
 public sealed record ScreenshotResult(bool Success, string? FilePath = null, string? ErrorMessage = null);
 
 /// <summary>

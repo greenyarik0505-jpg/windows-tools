@@ -1,7 +1,9 @@
 using WindowsTools.Modules.Capture.Camera;
+using Xunit;
 
 namespace WindowsTools.Modules.Capture.Tests;
 
+/// <summary>Tests camera preview device discovery and active preview state.</summary>
 public sealed class CameraPreviewControllerTests
 {
     private sealed class FakeCameraDeviceProvider : ICameraDeviceProvider
@@ -13,8 +15,9 @@ public sealed class CameraPreviewControllerTests
             ]);
     }
 
+    /// <summary>Verifies StartPreview and StopPreview update preview state and selected device.</summary>
     [Fact]
-    public async Task StartAndStopPreview_UpdatesState()
+    public async Task StartAndStopPreviewUpdatesState()
     {
         var controller = new CameraPreviewController(new FakeCameraDeviceProvider());
         var devices = await controller.GetDevicesAsync();

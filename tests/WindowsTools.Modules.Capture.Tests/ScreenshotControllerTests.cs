@@ -1,7 +1,9 @@
 using WindowsTools.Modules.Capture.Screenshot;
+using Xunit;
 
 namespace WindowsTools.Modules.Capture.Tests;
 
+/// <summary>Tests screenshot capture forwarding for mode and output directory.</summary>
 public sealed class ScreenshotControllerTests
 {
     private sealed class FakeScreenshotService : IScreenshotService
@@ -18,8 +20,9 @@ public sealed class ScreenshotControllerTests
         }
     }
 
+    /// <summary>Verifies CaptureAsync forwards the capture mode and configured output directory.</summary>
     [Fact]
-    public async Task CaptureAsync_ForwardsModeAndOutputDirectory()
+    public async Task CaptureAsyncForwardsModeAndOutputDirectory()
     {
         var service = new FakeScreenshotService();
         var controller = new ScreenshotController(service)
