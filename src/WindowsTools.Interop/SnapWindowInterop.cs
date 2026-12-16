@@ -3,6 +3,7 @@ using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Dwm;
 using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.UI.HiDpi;
 using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace WindowsTools.Interop;
@@ -82,6 +83,39 @@ public static class SnapWindowInterop
     }
 
     /// <summary>
+    /// Gets the monitor under the cursor: full bounds, work area and effective DPI.
+    /// </summary>
+    public static bool TryGetMonitorInfoAtCursor(
+        out (int Left, int Top, int Width, int Height) monitorBounds,
+        out (int Left, int Top, int Width, int Height) workArea,
+        out int dpi)
+    {
+        monitorBounds = default;
+        workArea = default;
+        dpi = 96;
+        if (!PInvoke.GetCursorPos(out var point))
+        {
+            return false;
+        }
+
+        var monitor = PInvoke.MonitorFromPoint(point, MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST);
+        var info = new MONITORINFO { cbSize = (uint)Marshal.SizeOf<MONITORINFO>() };
+        if (!PInvoke.GetMonitorInfo(monitor, ref info))
+        {
+            return false;
+        }
+
+        monitorBounds = ToTuple(info.rcMonitor);
+        workArea = ToTuple(info.rcWork);
+        if (PInvoke.GetDpiForMonitor(monitor, MONITOR_DPI_TYPE.MDT_EFFECTIVE_DPI, out var dpiX, out _).Succeeded)
+        {
+            dpi = (int)dpiX;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Gets the work area of the next (<c>1</c>) or previous (<c>-1</c>) monitor, ordered left to right then top to bottom.
     /// </summary>
     public static bool TryGetNextMonitorWorkArea(
@@ -153,6 +187,31 @@ public static class SnapWindowInterop
         x = 0;
         y = 0;
         return false;
+    }
+
+    /// <summary>
+    /// Returns the handles of visible, non-minimized top-level windows.
+    /// </summary>
+    public static unsafe IReadOnlyList<nint> GetVisibleTopLevelWindows()
+    {
+        var windows = new List<nint>();
+        WNDENUMPROC callback = (hwnd, _) =>
+        {
+            if (PInvoke.IsWindowVisible(hwnd) &&
+                !PInvoke.IsIconic(hwnd) &&
+                (PInvoke.GetWindowLongPtr(hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE) & (nint)WINDOW_EX_STYLE.WS_EX_TOOLWINDOW) == 0 &&
+                PInvoke.GetWindowRect(hwnd, out var rect) &&
+                rect.right > rect.left && rect.bottom > rect.top)
+            {
+                windows.Add((nint)hwnd.Value);
+            }
+
+            return true;
+        };
+
+        _ = PInvoke.EnumWindows(callback, 0);
+        GC.KeepAlive(callback);
+        return windows;
     }
 
     private static (int Left, int Top, int Width, int Height) ToTuple(RECT rect) =>

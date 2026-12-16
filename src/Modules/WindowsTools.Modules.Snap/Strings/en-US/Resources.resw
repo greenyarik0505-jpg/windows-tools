@@ -18,4 +18,40 @@
   <data name="Module_Description" xml:space="preserve">
     <value>Snap windows to halves, thirds, quarters, center, or across monitors.</value>
   </data>
+  <data name="Zones_Title" xml:space="preserve">
+    <value>Custom zones</value>
+  </data>
+  <data name="Zones_Explain" xml:space="preserve">
+    <value>Zones are saved separately for each monitor configuration. Win+Alt+Z cycles the active window through them.</value>
+  </data>
+  <data name="Zones_Monitor" xml:space="preserve">
+    <value>Monitor</value>
+  </data>
+  <data name="Zones_NoMonitor" xml:space="preserve">
+    <value>No monitor under the cursor.</value>
+  </data>
+  <data name="Zones_Add" xml:space="preserve">
+    <value>Add zone</value>
+  </data>
+  <data name="Zones_Save" xml:space="preserve">
+    <value>Save zones</value>
+  </data>
+  <data name="Zones_Saved" xml:space="preserve">
+    <value>Saved.</value>
+  </data>
+  <data name="Zones_X" xml:space="preserve">
+    <value>X %</value>
+  </data>
+  <data name="Zones_Y" xml:space="preserve">
+    <value>Y %</value>
+  </data>
+  <data name="Zones_Width" xml:space="preserve">
+    <value>W %</value>
+  </data>
+  <data name="Zones_Height" xml:space="preserve">
+    <value>H %</value>
+  </data>
+  <data name="Zones_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
 </root>

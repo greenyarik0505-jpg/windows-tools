@@ -5,7 +5,7 @@ namespace WindowsTools.Modules.Snap;
 /// <summary>
 /// Adapts <see cref="SnapWindowInterop"/> to <see cref="ISnapWindowBackend"/>.
 /// </summary>
-internal sealed class Win32SnapWindowBackend : ISnapWindowBackend
+public sealed class Win32SnapWindowBackend : ISnapWindowBackend
 {
     /// <inheritdoc />
     public nint GetForegroundWindow() => SnapWindowInterop.GetForegroundWindow();
@@ -27,6 +27,19 @@ internal sealed class Win32SnapWindowBackend : ISnapWindowBackend
     {
         var ok = SnapWindowInterop.TryGetMonitorWorkArea(hwnd, out var area);
         workArea = ToSnapRect(area);
+        return ok;
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<nint> GetVisibleTopLevelWindows() => SnapWindowInterop.GetVisibleTopLevelWindows();
+
+    /// <inheritdoc />
+    public bool TryGetMonitorAtCursor(out SnapRect monitorBounds, out SnapRect workArea, out int dpi)
+    {
+        var ok = SnapWindowInterop.TryGetMonitorInfoAtCursor(out var monitor, out var work, out var value);
+        monitorBounds = ToSnapRect(monitor);
+        workArea = ToSnapRect(work);
+        dpi = value;
         return ok;
     }
 

@@ -39,6 +39,7 @@
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Input\WindowsTools.Modules.Input.csproj" />
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Island\WindowsTools.Modules.Island.csproj" />
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Monitor\WindowsTools.Modules.Monitor.csproj" />
+    <ProjectReference Include="..\Modules\WindowsTools.Modules.Snap\WindowsTools.Modules.Snap.csproj" />
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Tools\WindowsTools.Modules.Tools.csproj" />
   </ItemGroup>
   <Target Name="CopyThermalHelperToOutput" AfterTargets="Build">

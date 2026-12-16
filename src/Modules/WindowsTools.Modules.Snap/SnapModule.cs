@@ -1,9 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.UI.Xaml.Controls;
 using WindowsTools.Core.Hooks;
 using WindowsTools.Core.Hotkeys;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
+using WindowsTools.Core.Settings;
 
 namespace WindowsTools.Modules.Snap;
 
@@ -27,11 +29,17 @@ public interface ISnapWindowBackend
     /// <summary>Gets the work area of the next (<c>1</c>) or previous (<c>-1</c>) monitor.</summary>
     bool TryGetNextMonitorWorkArea(nint hwnd, int direction, out SnapRect workArea);
 
+    /// <summary>Gets the monitor under the cursor: full bounds, work area and effective DPI.</summary>
+    bool TryGetMonitorAtCursor(out SnapRect monitorBounds, out SnapRect workArea, out int dpi);
+
     /// <summary>Moves and resizes the window to <paramref name="targetRect"/>.</summary>
     void MoveWindow(nint hwnd, SnapRect targetRect);
 
     /// <summary>Gets the cursor position in screen pixels.</summary>
     bool TryGetCursorPosition(out int x, out int y);
+
+    /// <summary>Returns the handles of visible, non-minimized top-level windows.</summary>
+    IReadOnlyList<nint> GetVisibleTopLevelWindows();
 }
 
 /// <summary>
@@ -43,12 +51,14 @@ public interface ISnapWindowBackend
 /// <param name="windowBackend">Win32 window queries and placement.</param>
 /// <param name="logger">Logger instance.</param>
 /// <param name="localization">Optional localization service for UI strings.</param>
+/// <param name="settingsStore">Optional store for custom zone layouts.</param>
 public sealed partial class SnapModule(
     IHotkeyService hotkeyService,
     IHookService hookService,
     ISnapWindowBackend windowBackend,
     ILogger<SnapModule> logger,
-    ILocalizationService? localization = null) : IModule
+    ILocalizationService? localization = null,
+    ISettingsStore? settingsStore = null) : IModule, IModuleSettingsProvider
 {
     /// <summary>
     /// Stable module identifier, also used as the localization scope.
@@ -61,9 +71,12 @@ public sealed partial class SnapModule(
     private const int _edgeThresholdPx = 12;
 
     private readonly Dictionary<nint, SnapState> _snappedWindows = [];
+    private readonly Dictionary<nint, SnapRect> _dragStartRects = [];
     private readonly Lock _gate = new();
     private IDisposable? _winEventSubscription;
     private bool _stringsRegistered;
+    private CustomZoneStore? _zoneStore;
+    private int _customZoneIndex = -1;
 
     /// <inheritdoc />
     public string Id => ModuleId;
@@ -79,8 +92,15 @@ public sealed partial class SnapModule(
     }
 
     /// <inheritdoc />
-    public Task StartAsync(CancellationToken ct)
+    public async Task StartAsync(CancellationToken ct)
     {
+        if (settingsStore is not null)
+        {
+            _zoneStore = new CustomZoneStore(settingsStore);
+            await _zoneStore.InitializeAsync(ct).ConfigureAwait(false);
+        }
+
+        RegisterSnapHotkey("snap-custom-next", HotkeyModifiers.Win | HotkeyModifiers.Alt, 0x5A, SnapToNextCustomZone);
         RegisterSnapHotkey("snap-left", HotkeyModifiers.Win | HotkeyModifiers.Alt, 0x25, () => SnapForeground(SnapPreset.LeftHalf));
         RegisterSnapHotkey("snap-right", HotkeyModifiers.Win | HotkeyModifiers.Alt, 0x27, () => SnapForeground(SnapPreset.RightHalf));
         RegisterSnapHotkey("snap-top", HotkeyModifiers.Win | HotkeyModifiers.Alt, 0x26, () => SnapForeground(SnapPreset.TopHalf));
@@ -92,7 +112,6 @@ public sealed partial class SnapModule(
 
         _winEventSubscription = hookService.SubscribeWinEvent(OnWinEvent);
         LogStarted(logger);
-        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
@@ -105,8 +124,10 @@ public sealed partial class SnapModule(
         lock (_gate)
         {
             _snappedWindows.Clear();
+            _dragStartRects.Clear();
         }
 
+        _customZoneIndex = -1;
         LogStopped(logger);
         return Task.CompletedTask;
     }
@@ -171,6 +192,61 @@ public sealed partial class SnapModule(
         windowBackend.MoveWindow(hwnd, compensated);
     }
 
+    /// <summary>
+    /// Builds the persistence key for a monitor configuration.
+    /// </summary>
+    /// <param name="monitorBounds">Full monitor bounds in pixels.</param>
+    /// <param name="workArea">Work area in pixels.</param>
+    /// <param name="dpi">Effective DPI.</param>
+    public static MonitorLayoutKey CreateMonitorKey(SnapRect monitorBounds, SnapRect workArea, int dpi) =>
+        new(
+            $"{monitorBounds.Left},{monitorBounds.Top},{monitorBounds.Width},{monitorBounds.Height}",
+            workArea.Width,
+            workArea.Height,
+            dpi);
+
+    /// <inheritdoc />
+    public object CreateSettingsContent()
+    {
+        if (localization is null || _zoneStore is null)
+        {
+            return new TextBlock { Text = "Custom zones are unavailable." };
+        }
+
+        return new SnapSettingsView(_zoneStore, windowBackend, localization).Create();
+    }
+
+    /// <summary>
+    /// Cycles the foreground window through the custom zones of the monitor under the cursor.
+    /// </summary>
+    public void SnapToNextCustomZone()
+    {
+        if (_zoneStore is null)
+        {
+            return;
+        }
+
+        var hwnd = windowBackend.GetForegroundWindow();
+        if (hwnd == 0 ||
+            !windowBackend.TryGetMonitorAtCursor(out var monitorBounds, out var workArea, out var dpi) ||
+            !windowBackend.TryGetWindowBounds(hwnd, out var windowRect, out var extendedFrameRect))
+        {
+            return;
+        }
+
+        var key = CreateMonitorKey(monitorBounds, workArea, dpi);
+        var zones = _zoneStore.GetZones(key);
+        if (zones.Count == 0)
+        {
+            return;
+        }
+
+        _customZoneIndex = CustomZoneCycler.Next(_customZoneIndex, zones.Count);
+        var targetVisual = zones[_customZoneIndex].ToPixelRect(workArea);
+        var compensated = SnapZoneCalculator.CompensateFrameMargins(targetVisual, windowRect, extendedFrameRect);
+        windowBackend.MoveWindow(hwnd, compensated);
+    }
+
     private string GetString(string key, string fallback)
     {
         if (localization is null)
@@ -220,6 +296,7 @@ public sealed partial class SnapModule(
 
         if (args.EventType == _eventSystemMoveSizeStart)
         {
+            _customZoneIndex = -1;
             SnapState? restored = null;
             lock (_gate)
             {
@@ -238,19 +315,31 @@ public sealed partial class SnapModule(
                 var target = SnapZoneCalculator.RestoreSizeUnderCursor(current, restored.OriginalBounds, cursorX);
                 windowBackend.MoveWindow(args.Hwnd, target);
             }
+
+            // Remember where the drag began: the shared border is derived from how far the edge moved.
+            if (windowBackend.TryGetWindowBounds(args.Hwnd, out var dragStart, out _))
+            {
+                lock (_gate)
+                {
+                    _dragStartRects[args.Hwnd] = dragStart;
+                }
+            }
         }
         else if (args.EventType == _eventSystemMoveSizeEnd)
         {
-            TryEdgeSnap(args.Hwnd);
+            if (!TryEdgeSnap(args.Hwnd))
+            {
+                TryResizeAdjacent(args.Hwnd);
+            }
         }
     }
 
-    private void TryEdgeSnap(nint hwnd)
+    private bool TryEdgeSnap(nint hwnd)
     {
         if (!windowBackend.TryGetCursorPosition(out var x, out var y) ||
             !windowBackend.TryGetMonitorWorkArea(hwnd, out var workArea))
         {
-            return;
+            return false;
         }
 
         SnapPreset? edgePreset = null;
@@ -279,8 +368,70 @@ public sealed partial class SnapModule(
             var targetVisual = SnapZoneCalculator.Calculate(workArea, preset);
             var compensated = SnapZoneCalculator.CompensateFrameMargins(targetVisual, windowRect, extendedFrameRect);
             windowBackend.MoveWindow(hwnd, compensated);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void TryResizeAdjacent(nint hwnd)
+    {
+        SnapRect start;
+        lock (_gate)
+        {
+            if (!_dragStartRects.Remove(hwnd, out start))
+            {
+                return;
+            }
+        }
+
+        if (!windowBackend.TryGetWindowBounds(hwnd, out var current, out _))
+        {
+            return;
+        }
+
+        foreach (var other in windowBackend.GetVisibleTopLevelWindows())
+        {
+            if (other == hwnd || !windowBackend.TryGetWindowBounds(other, out var otherRect, out _))
+            {
+                continue;
+            }
+
+            if (IsAdjacent(otherRect.Right, start.Left) && current.Left != start.Left)
+            {
+                var (left, right) = AdjacentResizeCalculator.ResizeHorizontalPair(otherRect, current, current.Left - start.Left);
+                windowBackend.MoveWindow(other, left);
+                windowBackend.MoveWindow(hwnd, right);
+                return;
+            }
+
+            if (IsAdjacent(otherRect.Left, start.Right) && current.Right != start.Right)
+            {
+                var (left, right) = AdjacentResizeCalculator.ResizeHorizontalPair(current, otherRect, current.Right - start.Right);
+                windowBackend.MoveWindow(hwnd, left);
+                windowBackend.MoveWindow(other, right);
+                return;
+            }
+
+            if (IsAdjacent(otherRect.Bottom, start.Top) && current.Top != start.Top)
+            {
+                var (top, bottom) = AdjacentResizeCalculator.ResizeVerticalPair(otherRect, current, current.Top - start.Top);
+                windowBackend.MoveWindow(other, top);
+                windowBackend.MoveWindow(hwnd, bottom);
+                return;
+            }
+
+            if (IsAdjacent(otherRect.Top, start.Bottom) && current.Bottom != start.Bottom)
+            {
+                var (top, bottom) = AdjacentResizeCalculator.ResizeVerticalPair(current, otherRect, current.Bottom - start.Bottom);
+                windowBackend.MoveWindow(hwnd, top);
+                windowBackend.MoveWindow(other, bottom);
+                return;
+            }
         }
     }
+
+    private static bool IsAdjacent(int edge, int otherEdge) => Math.Abs(edge - otherEdge) <= _edgeThresholdPx;
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Snap module started.")]
     private static partial void LogStarted(ILogger logger);

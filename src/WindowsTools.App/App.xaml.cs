@@ -22,6 +22,7 @@ using WindowsTools.Modules.Display;
 using WindowsTools.Modules.Input;
 using WindowsTools.Modules.Island;
 using WindowsTools.Modules.Monitor;
+using WindowsTools.Modules.Snap;
 using WindowsTools.Modules.Tools;
 using WinRT.Interop;
 
@@ -55,6 +56,7 @@ public partial class App : Application, IDisposable
         // hotkeys are released before the Win32 backends that own their threads.
         collection.AddSingleton<IHookBackend, GlobalHookBackend>();
         collection.AddSingleton<IHotkeyBackend, GlobalHotkeyBackend>();
+        collection.AddSingleton<ISnapWindowBackend, Win32SnapWindowBackend>();
         collection.AddWindowsToolsCore(modules);
         collection.AddSingleton<ThemeService>();
         collection.AddSingleton<IAppThemeProvider>(sp => sp.GetRequiredService<ThemeService>());
@@ -114,6 +116,14 @@ public partial class App : Application, IDisposable
                 sp.GetRequiredService<ITrayHost>(),
                 sp.GetRequiredService<ISettingsStore>(),
                 sp.GetRequiredService<ILogger<DisplayModule>>()));
+        collection.AddSingleton<IModule>(sp =>
+            new SnapModule(
+                sp.GetRequiredService<IHotkeyService>(),
+                sp.GetRequiredService<IHookService>(),
+                sp.GetRequiredService<ISnapWindowBackend>(),
+                sp.GetRequiredService<ILogger<SnapModule>>(),
+                sp.GetService<ILocalizationService>(),
+                sp.GetRequiredService<ISettingsStore>()));
         _services = collection.BuildServiceProvider();
 
         foreach (var module in modules)
