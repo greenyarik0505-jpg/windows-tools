@@ -426,4 +426,16 @@
   <data name="Island_Media_UpNextHeader" xml:space="preserve">
     <value>Далі в черзі</value>
   </data>
+  <data name="Island_Animations_Header" xml:space="preserve">
+    <value>Анімації Island</value>
+  </data>
+  <data name="Island_Animations_Off" xml:space="preserve">
+    <value>Вимкнено</value>
+  </data>
+  <data name="Island_Animations_Gentle" xml:space="preserve">
+    <value>Плавні (Fluent)</value>
+  </data>
+  <data name="Island_Animations_Dynamic" xml:space="preserve">
+    <value>Динамічні (пружина та сяйво)</value>
+  </data>
 </root>

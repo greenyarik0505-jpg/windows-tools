@@ -35,6 +35,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     private const string _downloadsSettingsKey = "island.downloads";
     private const string _gestureSettingsKey = "island.gestures";
     private const string _placementSettingsKey = "island.placement";
+    private const string _animationSettingsKey = "island.animations";
 
     private readonly IActivityHub _activityHub;
     private readonly DispatcherQueue? _dispatcherQueue;
@@ -80,6 +81,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     private IslandGestureEvaluator? _gestureEvaluator;
     private IslandGestureSettings _gestureSettings = new();
     private IslandPlacementSettings _placementSettings = new();
+    private IslandAnimationSettings _animationSettings = new();
     private CancellationTokenSource? _mediaCts;
     private Task? _mediaStartTask;
     private EventHandler? _languageChangedHandler;
@@ -224,6 +226,9 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     /// <summary>Gets the active lyrics service while the module is running, or <c>null</c> when stopped.</summary>
     public MediaLyricsService? LyricsService => _lyricsService;
 
+    /// <summary>Gets the currently loaded Island animation style preference.</summary>
+    public IslandAnimationStyle CurrentAnimationStyle => _animationSettings.Style;
+
     /// <inheritdoc />
     public void ConfigureServices(IServiceCollection services)
     {
@@ -239,6 +244,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
 
         IslandStrings.Configure(_localization);
         _viewModel ??= new IslandViewModel(_activityHub, _timeProvider);
+        await LoadAnimationSettingsAsync(ct).ConfigureAwait(false);
         await LoadGestureSettingsAsync(ct).ConfigureAwait(false);
         await LoadPlacementSettingsAsync(ct).ConfigureAwait(false);
         _gestureEvaluator = new IslandGestureEvaluator(_gestureSettings, _timeProvider);
@@ -523,12 +529,71 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     {
         // Each Island feature contributes its own section; they stack on a single settings page.
         var root = new StackPanel { Spacing = 24 };
+        root.Children.Add(CreateAnimationsSettingsSection());
         root.Children.Add(CreateDownloadsSettingsSection());
         root.Children.Add(CreateGestureSettingsSection());
         root.Children.Add(new NotificationSettingsPanel(_notificationService));
         root.Children.Add(CreateCompanionSettingsSection());
         root.Children.Add(CreateLyricsSettingsSection());
         return root;
+    }
+
+    private StackPanel CreateAnimationsSettingsSection()
+    {
+        var panel = new StackPanel { Spacing = 8 };
+        var items = new[]
+        {
+            new ComboBoxItem { Content = GetLocalized("Island_Animations_Off", "Off"), Tag = IslandAnimationStyle.Off },
+            new ComboBoxItem { Content = GetLocalized("Island_Animations_Gentle", "Gentle (Fluent)"), Tag = IslandAnimationStyle.Gentle },
+            new ComboBoxItem { Content = GetLocalized("Island_Animations_Dynamic", "Dynamic (Spring & Glow)"), Tag = IslandAnimationStyle.Dynamic }
+        };
+
+        var combo = new ComboBox
+        {
+            Header = GetLocalized("Island_Animations_Header", "Island animations"),
+            MinWidth = 240,
+            SelectedIndex = Array.FindIndex(items, i => i.Tag is IslandAnimationStyle style && style == _animationSettings.Style)
+        };
+        foreach (var item in items)
+        {
+            combo.Items.Add(item);
+        }
+
+        if (combo.SelectedIndex < 0)
+        {
+            combo.SelectedIndex = 2;
+        }
+
+        combo.SelectionChanged += async (_, _) =>
+        {
+            if (combo.SelectedItem is not ComboBoxItem { Tag: IslandAnimationStyle selected })
+            {
+                return;
+            }
+
+            var next = new IslandAnimationSettings { SchemaVersion = 1, Style = selected };
+            _animationSettings = next;
+            IslandAnimations.Style = selected;
+            _overlayWindow?.RefreshAnimationStyle();
+
+            try
+            {
+                if (_settingsStore is not null)
+                {
+                    await _settingsStore.SaveAsync(_animationSettingsKey, next);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (_logger is not null)
+                {
+                    LogMediaStartFailed(_logger, ex);
+                }
+            }
+        };
+
+        panel.Children.Add(combo);
+        return panel;
     }
 
     private StackPanel CreateLyricsSettingsSection()
@@ -686,6 +751,29 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
                 LogMediaStartFailed(_logger, ex);
             }
         }
+    }
+
+    private async Task LoadAnimationSettingsAsync(CancellationToken ct)
+    {
+        if (_settingsStore is not null)
+        {
+            try
+            {
+                _animationSettings = await _settingsStore
+                    .LoadAsync(_animationSettingsKey, new IslandAnimationSettings(), ct)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _animationSettings = new IslandAnimationSettings();
+            }
+        }
+
+        IslandAnimations.Style = _animationSettings.Style;
     }
 
     private async Task LoadGestureSettingsAsync(CancellationToken ct)

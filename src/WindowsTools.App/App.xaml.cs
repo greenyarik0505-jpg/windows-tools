@@ -223,7 +223,6 @@ public partial class App : Application, IDisposable
     }
 
     private static IReadOnlyList<IModule> CreateModules() =>
-    private static IReadOnlyList<IModule> CreateModules() =>
         (IModule[])[new ToolsModule(), new MonitorModule(), new CleanerModule(), new InputModule()];
 
     private void OnTrayPrimaryClicked(object? sender, (int X, int Y) anchor)
