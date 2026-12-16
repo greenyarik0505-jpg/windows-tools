@@ -17,6 +17,7 @@ using WindowsTools.Core.Tray;
 using WindowsTools.Core.Updates;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Agents;
+using WindowsTools.Modules.Cleaner;
 using WindowsTools.Modules.Display;
 using WindowsTools.Modules.Input;
 using WindowsTools.Modules.Island;
@@ -125,6 +126,10 @@ public partial class App : Application, IDisposable
             {
                 monitorModule.AttachServices(_services);
             }
+            else if (module is CleanerModule cleanerModule)
+            {
+                cleanerModule.AttachServices(_services);
+            }
             else if (module is InputModule inputModule)
             {
                 inputModule.AttachServices(_services);
@@ -218,7 +223,7 @@ public partial class App : Application, IDisposable
     }
 
     private static IReadOnlyList<IModule> CreateModules() =>
-        (IModule[])[new ToolsModule(), new MonitorModule(), new InputModule()];
+        (IModule[])[new ToolsModule(), new MonitorModule(), new CleanerModule(), new InputModule()];
 
     private void OnTrayPrimaryClicked(object? sender, (int X, int Y) anchor)
     {
