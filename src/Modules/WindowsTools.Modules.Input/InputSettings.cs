@@ -41,6 +41,11 @@ public sealed class InputSettings
     public string SnippetLines { get; set; } = string.Empty;
 
     /// <summary>
+    /// Gets or sets a value indicating whether wheel steps are split into smooth sub-steps.
+    /// </summary>
+    public bool SmoothScroll { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether vertical scrolling is inverted.
     /// </summary>
     public bool InvertScroll { get; set; }

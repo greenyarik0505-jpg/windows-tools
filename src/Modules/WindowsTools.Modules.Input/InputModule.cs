@@ -29,6 +29,9 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
     private InputDebounceFilter _debounce = new(TimeSpan.FromMilliseconds(30));
     private SnippetExpander _snippets = new();
     private bool _snippetsEnabled;
+    private readonly Lock _smoothGate = new();
+    private readonly Queue<(int Delta, bool Horizontal)> _smoothSteps = new();
+    private Timer? _smoothTimer;
 
     /// <inheritdoc />
     public string Id => ModuleId;
@@ -91,6 +94,13 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
         _debounce = new InputDebounceFilter(TimeSpan.FromMilliseconds(30));
         _snippets = new SnippetExpander();
         _snippetsEnabled = false;
+        lock (_smoothGate)
+        {
+            _smoothTimer?.Dispose();
+            _smoothTimer = null;
+            _smoothSteps.Clear();
+        }
+
         return Task.CompletedTask;
     }
 
@@ -216,6 +226,7 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
         var needsMouseHook =
             settings.InvertScroll ||
             settings.HorizontalWithShift ||
+            settings.SmoothScroll ||
             MouseButtonMapping.Resolve(MouseButtonMapping.BackButton, settings.MouseBack, settings.MouseForward) is not null ||
             MouseButtonMapping.Resolve(MouseButtonMapping.ForwardButton, settings.MouseBack, settings.MouseForward) is not null;
 
@@ -289,12 +300,50 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
             settings.InvertScroll,
             settings.HorizontalWithShift);
 
+        var horizontal = transform == WheelTransform.Horizontal;
+        var targetDelta = transform == WheelTransform.InvertVertical ? -delta : delta;
+
+        if (settings.SmoothScroll)
+        {
+            EnqueueSmoothScroll(targetDelta, horizontal);
+            return true;
+        }
+
         return transform switch
         {
             WheelTransform.Horizontal => InputInjectionInterop.SendMouseWheel(delta, horizontal: true),
             WheelTransform.InvertVertical => InputInjectionInterop.SendMouseWheel(-delta, horizontal: false),
             _ => false,
         };
+    }
+
+    private void EnqueueSmoothScroll(int delta, bool horizontal)
+    {
+        lock (_smoothGate)
+        {
+            foreach (var step in new SmoothScrollInterpolator().SplitDelta(delta))
+            {
+                _smoothSteps.Enqueue((step, horizontal));
+            }
+
+            _smoothTimer ??= new Timer(PumpSmoothScroll, null, dueTime: 0, period: 15);
+        }
+    }
+
+    private void PumpSmoothScroll(object? state)
+    {
+        lock (_smoothGate)
+        {
+            if (_smoothSteps.Count == 0)
+            {
+                _smoothTimer?.Dispose();
+                _smoothTimer = null;
+                return;
+            }
+
+            var (delta, horizontal) = _smoothSteps.Dequeue();
+            _ = InputInjectionInterop.SendMouseWheel(delta, horizontal);
+        }
     }
 
     private async Task ApplyAndSaveAsync(InputSettings settings)
