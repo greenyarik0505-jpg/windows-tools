@@ -11,6 +11,7 @@ using WindowsTools.Modules.Tools.CleaningMode;
 using WindowsTools.Modules.Tools.CommandBar;
 using WindowsTools.Modules.Tools.KeepAwake;
 using WindowsTools.Modules.Tools.KillProcess;
+using WindowsTools.Modules.Tools.PortManager;
 using WindowsTools.Modules.Tools.QuickPanel;
 using WindowsTools.Modules.Tools.Scratchpad;
 using WindowsTools.Modules.Tools.Wallpaper;
@@ -37,6 +38,7 @@ public sealed class ToolsModule : IModule
     private EventHandler? _languageChangedHandler;
     private EventHandler<bool>? _cleaningModeStateHandler;
     private CleaningModeOverlayWindow? _cleaningOverlay;
+    private WallpaperSettings _wallpaperSettings = new();
 
     /// <inheritdoc />
     public string Id => ModuleId;
@@ -61,6 +63,8 @@ public sealed class ToolsModule : IModule
         services.TryAddSingleton<QuickPanelController>();
         services.TryAddSingleton<IProcessService, SystemProcessService>();
         services.TryAddSingleton<KillProcessController>();
+        services.TryAddSingleton<IPortService, SystemPortService>();
+        services.TryAddSingleton<PortManagerController>();
         services.TryAddSingleton<IDesktopWallpaperInterop, DesktopWallpaperInterop>();
         services.TryAddSingleton<IWallpaperService, SystemWallpaperService>();
         services.TryAddSingleton<WallpaperController>();
@@ -93,7 +97,6 @@ public sealed class ToolsModule : IModule
         var scratchpad = _services.GetRequiredService<ScratchpadController>();
         await scratchpad.LoadAsync(ct).ConfigureAwait(false);
 
-        var scratchpadWindows = _services.GetRequiredService<ScratchpadWindowService>();
         var commandBar = _services.GetRequiredService<CommandBarController>();
         commandBar.RegisterCommand(new CommandEntry(
             "keep-awake-toggle",
@@ -133,27 +136,12 @@ public sealed class ToolsModule : IModule
                 await settingsStore.SaveAsync(_keepAwakeSettingsSection, settings);
             }));
 
-        var killProcess = _services.GetRequiredService<KillProcessController>();
-        var wallpaper = _services.GetRequiredService<WallpaperController>();
-        var wallpaperSettings = await settingsStore
+        _wallpaperSettings = await settingsStore
             .LoadAsync(WallpaperModuleSections.Wallpaper, new WallpaperSettings(), ct)
             .ConfigureAwait(false);
 
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterSections(
-            trayHost,
-            controller,
-            cleaningMode,
-            scratchpad,
-            scratchpadWindows,
-            commandBar,
-            quickPanel,
-            killProcess,
-            wallpaper,
-            wallpaperSettings,
-            settingsStore,
-            localization,
-            settings);
+        RegisterSections(trayHost, controller, settingsStore, localization, settings);
 
         _cleaningModeStateHandler = (_, active) => SetCleaningOverlay(active, localization);
         cleaningMode.StateChanged += _cleaningModeStateHandler;
@@ -163,20 +151,7 @@ public sealed class ToolsModule : IModule
         }
 
         _languageChangedHandler = (_, _) =>
-            RegisterSections(
-                trayHost,
-                controller,
-                cleaningMode,
-                scratchpad,
-                scratchpadWindows,
-                commandBar,
-                quickPanel,
-                killProcess,
-                wallpaper,
-                wallpaperSettings,
-                settingsStore,
-                localization,
-                settings);
+            RegisterSections(trayHost, controller, settingsStore, localization, settings);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -220,18 +195,25 @@ public sealed class ToolsModule : IModule
     private void RegisterSections(
         ITrayHost trayHost,
         KeepAwakeController controller,
-        CleaningModeController cleaningMode,
-        ScratchpadController scratchpad,
-        ScratchpadWindowService scratchpadWindows,
-        CommandBarController commandBar,
-        QuickPanelController quickPanel,
-        KillProcessController killProcess,
-        WallpaperController wallpaper,
-        WallpaperSettings wallpaperSettings,
         ISettingsStore settingsStore,
         ILocalizationService localization,
         KeepAwakeSettings settings)
     {
+        var services = _services;
+        if (services is null)
+        {
+            return;
+        }
+
+        var cleaningMode = services.GetRequiredService<CleaningModeController>();
+        var scratchpad = services.GetRequiredService<ScratchpadController>();
+        var scratchpadWindows = services.GetRequiredService<ScratchpadWindowService>();
+        var commandBar = services.GetRequiredService<CommandBarController>();
+        var quickPanel = services.GetRequiredService<QuickPanelController>();
+        var killProcess = services.GetRequiredService<KillProcessController>();
+        var portManager = services.GetRequiredService<PortManagerController>();
+        var wallpaper = services.GetRequiredService<WallpaperController>();
+
         lock (_trayGate)
         {
             DisposeSectionsLocked();
@@ -273,10 +255,16 @@ public sealed class ToolsModule : IModule
                 () => KillProcessFlyoutBuilder.Build(killProcess, localization))));
 
             _traySectionRegistrations.Add(trayHost.RegisterSection(new TraySectionDescriptor(
+                $"{ModuleId}.port-manager",
+                localization.GetString(ModuleId, "PortManager_Title"),
+                Order: 16,
+                () => PortManagerFlyoutBuilder.Build(portManager, localization))));
+
+            _traySectionRegistrations.Add(trayHost.RegisterSection(new TraySectionDescriptor(
                 $"{ModuleId}.wallpaper",
                 localization.GetString(ModuleId, "Wallpaper_Title"),
-                Order: 16,
-                () => WallpaperFlyoutBuilder.Build(wallpaper, settingsStore, wallpaperSettings, localization))));
+                Order: 17,
+                () => WallpaperFlyoutBuilder.Build(wallpaper, settingsStore, _wallpaperSettings, localization))));
         }
     }
 
