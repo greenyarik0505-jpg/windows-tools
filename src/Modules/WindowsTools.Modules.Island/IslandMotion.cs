@@ -16,6 +16,18 @@ public enum IslandAnimationStyle
 }
 
 /// <summary>
+/// Persisted Island animation intensity preference.
+/// </summary>
+public sealed class IslandAnimationSettings
+{
+    /// <summary>Settings schema version.</summary>
+    public int SchemaVersion { get; set; } = 1;
+
+    /// <summary>Selected animation preset for Island transitions and ambient effects.</summary>
+    public IslandAnimationStyle Style { get; set; } = IslandAnimationStyle.Dynamic;
+}
+
+/// <summary>
 /// Pure timing and layout math for Island animations, kept free of WinUI so it can be unit tested.
 /// </summary>
 public static class IslandMotion
