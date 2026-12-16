@@ -5,11 +5,22 @@ namespace WindowsTools.Modules.Capture.Annotations;
 /// </summary>
 public enum AnnotationTool
 {
+    /// <summary>Directional arrow pointer.</summary>
     Arrow,
+
+    /// <summary>Rectangular outline or box.</summary>
     Rectangle,
+
+    /// <summary>Translucent marker highlight.</summary>
     Highlight,
+
+    /// <summary>Privacy blur or pixelation region.</summary>
     Blur,
+
+    /// <summary>Text label overlay.</summary>
     Text,
+
+    /// <summary>Sequential numbered callout badge.</summary>
     StepNumber
 }
 

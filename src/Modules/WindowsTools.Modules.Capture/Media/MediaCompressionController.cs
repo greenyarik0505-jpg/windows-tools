@@ -5,9 +5,16 @@ namespace WindowsTools.Modules.Capture.Media;
 /// </summary>
 public enum MediaCompressionFormat
 {
+    /// <summary>H.264/H.265 MP4 video output.</summary>
     Mp4,
+
+    /// <summary>WebP image or animated sequence output.</summary>
     WebP,
+
+    /// <summary>Lossless PNG image output.</summary>
     Png,
+
+    /// <summary>Animated GIF loop output.</summary>
     Gif
 }
 
