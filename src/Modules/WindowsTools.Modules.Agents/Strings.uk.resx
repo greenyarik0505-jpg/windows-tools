@@ -132,4 +132,34 @@
   <data name="Notify_LimitsToggle" xml:space="preserve">
     <value>Коли ліміт плану досяг 80 % або 95 %</value>
   </data>
+  <data name="Flyout_Title" xml:space="preserve">
+    <value>ШІ-агенти</value>
+  </data>
+  <data name="Flyout_Cost" xml:space="preserve">
+    <value>≈ ${0}</value>
+  </data>
+  <data name="Flyout_LimitValue" xml:space="preserve">
+    <value>{0} · скидання {1}</value>
+  </data>
+  <data name="Flyout_Today" xml:space="preserve">
+    <value>Сьогодні: сесій {0} · ≈ ${1}</value>
+  </data>
+  <data name="Flyout_TodayNoCost" xml:space="preserve">
+    <value>Сьогодні: сесій {0} · токенів {1}</value>
+  </data>
+  <data name="Providers_Header" xml:space="preserve">
+    <value>Які агенти відстежувати</value>
+  </data>
+  <data name="Providers_Explain" xml:space="preserve">
+    <value>Файли вимкненого агента взагалі не читаються.</value>
+  </data>
+  <data name="Hooks_Header" xml:space="preserve">
+    <value>Миттєвий статус Claude Code</value>
+  </data>
+  <data name="Privacy_Header" xml:space="preserve">
+    <value>Приватність</value>
+  </data>
+  <data name="Privacy_Explain" xml:space="preserve">
+    <value>WindowsTools читає з файлів агентів на цьому ПК лише метадані: назву сесії, теку проєкту, стан, назву інструмента, модель і кількість токенів. Твої запити, відповіді чи код не читаються, і нічого не надсилається в мережу.</value>
+  </data>
 </root>

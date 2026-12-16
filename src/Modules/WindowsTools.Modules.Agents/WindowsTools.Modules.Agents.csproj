@@ -20,5 +20,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\WindowsTools.Core\WindowsTools.Core.csproj" />
+    <ProjectReference Include="..\..\WindowsTools.Interop\WindowsTools.Interop.csproj" />
   </ItemGroup>
 </Project>
