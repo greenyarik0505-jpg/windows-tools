@@ -14,6 +14,7 @@ using WindowsTools.Modules.Tools.KillProcess;
 using WindowsTools.Modules.Tools.PortManager;
 using WindowsTools.Modules.Tools.QuickPanel;
 using WindowsTools.Modules.Tools.Scratchpad;
+using WindowsTools.Modules.Tools.ColorPicker;
 using WindowsTools.Modules.Tools.Wallpaper;
 
 namespace WindowsTools.Modules.Tools;
@@ -66,6 +67,8 @@ public sealed class ToolsModule : IModule
         services.TryAddSingleton<PortManagerController>();
         services.TryAddSingleton<IWallpaperService, SystemWallpaperService>();
         services.TryAddSingleton<WallpaperController>();
+        services.TryAddSingleton<IScreenColorSamplerInterop, ScreenColorSamplerInterop>();
+        services.TryAddSingleton<ColorPickerController>();
     }
 
     /// <inheritdoc />
@@ -207,6 +210,8 @@ public sealed class ToolsModule : IModule
         var killProcess = services.GetRequiredService<KillProcessController>();
         var portManager = services.GetRequiredService<PortManagerController>();
         var wallpaper = services.GetRequiredService<WallpaperController>();
+        var colorPicker = services.GetRequiredService<ColorPickerController>();
+        var screenSampler = services.GetRequiredService<IScreenColorSamplerInterop>();
 
         lock (_trayGate)
         {
@@ -259,6 +264,12 @@ public sealed class ToolsModule : IModule
                 localization.GetString(ModuleId, "Wallpaper_Title"),
                 Order: 17,
                 () => WallpaperFlyoutBuilder.Build(wallpaper, localization))));
+
+            _traySectionRegistrations.Add(trayHost.RegisterSection(new TraySectionDescriptor(
+                $"{ModuleId}.color-picker",
+                localization.GetString(ModuleId, "ColorPicker_Title"),
+                Order: 18,
+                () => ColorPickerFlyoutBuilder.Build(colorPicker, screenSampler, localization))));
         }
     }
 

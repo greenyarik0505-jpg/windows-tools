@@ -162,4 +162,13 @@
   <data name="Wallpaper_Empty" xml:space="preserve">
     <value>No wallpapers found</value>
   </data>
+  <data name="ColorPicker_Title" xml:space="preserve">
+    <value>Color Picker</value>
+  </data>
+  <data name="ColorPicker_PickScreen" xml:space="preserve">
+    <value>Pick from screen</value>
+  </data>
+  <data name="ColorPicker_PickScreenHint" xml:space="preserve">
+    <value>Click anywhere to sample a color. Press Esc to cancel.</value>
+  </data>
 </root>
