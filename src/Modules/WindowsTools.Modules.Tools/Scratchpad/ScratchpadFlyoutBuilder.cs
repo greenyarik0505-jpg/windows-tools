@@ -5,19 +5,20 @@ using WindowsTools.Core.Localization;
 namespace WindowsTools.Modules.Tools.Scratchpad;
 
 /// <summary>
-/// Builds the Scratchpad section UI for the Tools tray flyout.
+/// Builds the Scratchpad tray section UI.
 /// </summary>
 internal static class ScratchpadFlyoutBuilder
 {
-    public static UIElement Build(ScratchpadController controller, ILocalizationService localization)
+    public static UIElement Build(
+        ScratchpadController controller,
+        ScratchpadWindowService windowService,
+        ILocalizationService localization)
     {
-        var container = new StackPanel { Spacing = 8 };
+        ArgumentNullException.ThrowIfNull(controller);
+        ArgumentNullException.ThrowIfNull(windowService);
+        ArgumentNullException.ThrowIfNull(localization);
 
-        var header = new TextBlock
-        {
-            Text = localization.GetString(ToolsModule.ModuleId, "Scratchpad_Title"),
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
-        };
+        var container = new StackPanel { Spacing = 8 };
 
         var inputBox = new TextBox
         {
@@ -33,12 +34,24 @@ internal static class ScratchpadFlyoutBuilder
             HorizontalAlignment = HorizontalAlignment.Right
         };
 
-        var notesPanel = new StackPanel { Spacing = 6 };
+        var notesPanel = new StackPanel { Spacing = 8 };
         var scrollViewer = new ScrollViewer
         {
-            MaxHeight = 180,
+            MaxHeight = 240,
             Content = notesPanel
         };
+
+        async Task SafeExecuteAsync(Func<Task> action)
+        {
+            try
+            {
+                await action();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+            {
+                // A failed disk write must not crash the tray flyout; the next edit retries the save.
+            }
+        }
 
         void RefreshList()
         {
@@ -56,72 +69,121 @@ internal static class ScratchpadFlyoutBuilder
 
             foreach (var note in notes)
             {
-                var row = new Grid { ColumnSpacing = 6 };
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-                var text = new TextBlock
-                {
-                    Text = note.Content,
-                    TextWrapping = TextWrapping.Wrap,
-                    MaxLines = 3,
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                Grid.SetColumn(text, 0);
-                row.Children.Add(text);
-
-                var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-                var pinBtn = new Button
-                {
-                    Content = localization.GetString(
-                        ToolsModule.ModuleId,
-                        note.IsPinned ? "Scratchpad_Unpin" : "Scratchpad_Pin"),
-                    Padding = new Thickness(6, 2, 6, 2)
-                };
-                pinBtn.Click += async (_, _) =>
-                {
-                    await controller.TogglePinAsync(note.Id);
-                    RefreshList();
-                };
-
-                var deleteBtn = new Button
-                {
-                    Content = localization.GetString(ToolsModule.ModuleId, "Scratchpad_Delete"),
-                    Padding = new Thickness(6, 2, 6, 2)
-                };
-                deleteBtn.Click += async (_, _) =>
-                {
-                    await controller.DeleteNoteAsync(note.Id);
-                    RefreshList();
-                };
-
-                actions.Children.Add(pinBtn);
-                actions.Children.Add(deleteBtn);
-                Grid.SetColumn(actions, 1);
-                row.Children.Add(actions);
-
-                notesPanel.Children.Add(row);
+                notesPanel.Children.Add(CreateNoteRow(note, controller, windowService, localization, RefreshList, SafeExecuteAsync));
             }
         }
 
         addButton.Click += async (_, _) =>
         {
-            if (string.IsNullOrWhiteSpace(inputBox.Text))
+            var content = inputBox.Text.Trim();
+            if (content.Length == 0)
             {
                 return;
             }
 
-            await controller.AddNoteAsync("Note", inputBox.Text.Trim());
-            inputBox.Text = string.Empty;
-            RefreshList();
+            await SafeExecuteAsync(async () =>
+            {
+                await controller.AddNoteAsync(DeriveTitle(content), content);
+                inputBox.Text = string.Empty;
+                RefreshList();
+            });
         };
 
-        container.Children.Add(header);
         container.Children.Add(inputBox);
         container.Children.Add(addButton);
         container.Children.Add(scrollViewer);
 
         RefreshList();
         return container;
+    }
+
+    private static Border CreateNoteRow(
+        ScratchpadNote note,
+        ScratchpadController controller,
+        ScratchpadWindowService windowService,
+        ILocalizationService localization,
+        Action refreshList,
+        Func<Func<Task>, Task> safeExecuteAsync)
+    {
+        var card = new Border
+        {
+            Padding = new Thickness(8),
+            CornerRadius = new CornerRadius(4),
+            BorderThickness = new Thickness(1),
+            BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"]
+        };
+
+        var layout = new StackPanel { Spacing = 6 };
+
+        var editor = new TextBox
+        {
+            Text = note.Content,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            MinHeight = 40
+        };
+
+        // Every keystroke updates the in-memory note; the controller coalesces and persists snapshots.
+        editor.TextChanged += async (_, _) =>
+            await safeExecuteAsync(() => controller.UpdateContentAsync(note.Id, editor.Text));
+
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 4,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+
+        var pinButton = new Button
+        {
+            Content = localization.GetString(
+                ToolsModule.ModuleId,
+                note.IsPinned ? "Scratchpad_Unpin" : "Scratchpad_Pin"),
+            Padding = new Thickness(6, 2, 6, 2)
+        };
+        pinButton.Click += async (_, _) =>
+            await safeExecuteAsync(async () =>
+            {
+                await controller.TogglePinAsync(note.Id);
+                refreshList();
+            });
+
+        var openButton = new Button
+        {
+            Content = localization.GetString(ToolsModule.ModuleId, "Scratchpad_OpenWindow"),
+            Padding = new Thickness(6, 2, 6, 2)
+        };
+        openButton.Click += (_, _) => windowService.OpenNote(note);
+
+        var deleteButton = new Button
+        {
+            Content = localization.GetString(ToolsModule.ModuleId, "Scratchpad_Delete"),
+            Padding = new Thickness(6, 2, 6, 2)
+        };
+        deleteButton.Click += async (_, _) =>
+            await safeExecuteAsync(async () =>
+            {
+                await controller.DeleteNoteAsync(note.Id);
+                windowService.CloseNote(note.Id);
+                refreshList();
+            });
+
+        actions.Children.Add(pinButton);
+        actions.Children.Add(openButton);
+        actions.Children.Add(deleteButton);
+
+        layout.Children.Add(editor);
+        layout.Children.Add(actions);
+        card.Child = layout;
+        return card;
+    }
+
+    private static string DeriveTitle(string content)
+    {
+        var firstLine = content
+            .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .FirstOrDefault();
+
+        return string.IsNullOrWhiteSpace(firstLine) ? content.Trim() : firstLine;
     }
 }

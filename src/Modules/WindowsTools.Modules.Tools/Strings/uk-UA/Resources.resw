@@ -87,4 +87,10 @@
   <data name="Scratchpad_Empty" xml:space="preserve">
     <value>Нотаток ще немає</value>
   </data>
+  <data name="Scratchpad_OpenWindow" xml:space="preserve">
+    <value>Відкрити у вікні</value>
+  </data>
+  <data name="Scratchpad_AlwaysOnTop" xml:space="preserve">
+    <value>Поверх інших вікон</value>
+  </data>
 </root>

@@ -5,11 +5,13 @@ namespace WindowsTools.Modules.Tools.Scratchpad;
 /// <summary>
 /// Manages scratchpad notes and their persistence.
 /// </summary>
-public sealed class ScratchpadController
+public sealed class ScratchpadController : IDisposable
 {
     internal const string SettingsSection = "tools.scratchpad";
 
     private readonly ISettingsStore _settingsStore;
+    private readonly Lock _gate = new();
+    private readonly SemaphoreSlim _saveGate = new(1, 1);
     private readonly List<ScratchpadNote> _notes = [];
 
     /// <summary>
@@ -22,12 +24,21 @@ public sealed class ScratchpadController
     }
 
     /// <summary>
-    /// Current notes ordered with pinned notes first, then most recently updated.
+    /// Gets a snapshot of the current notes ordered with pinned notes first, then most recently updated.
     /// </summary>
-    public IReadOnlyList<ScratchpadNote> Notes => _notes
-        .OrderByDescending(n => n.IsPinned)
-        .ThenByDescending(n => n.UpdatedAt)
-        .ToList();
+    public IReadOnlyList<ScratchpadNote> Notes
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _notes
+                    .OrderByDescending(n => n.IsPinned)
+                    .ThenByDescending(n => n.UpdatedAt)
+                    .ToList();
+            }
+        }
+    }
 
     /// <summary>
     /// Loads saved notes from the settings store.
@@ -37,8 +48,12 @@ public sealed class ScratchpadController
         var settings = await _settingsStore
             .LoadAsync(SettingsSection, new ScratchpadSettings(), ct)
             .ConfigureAwait(false);
-        _notes.Clear();
-        _notes.AddRange(settings.Notes);
+
+        lock (_gate)
+        {
+            _notes.Clear();
+            _notes.AddRange(settings.Notes);
+        }
     }
 
     /// <summary>
@@ -46,36 +61,50 @@ public sealed class ScratchpadController
     /// </summary>
     public async Task<ScratchpadNote> AddNoteAsync(string title, string content, CancellationToken ct = default)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+
         var note = new ScratchpadNote(
             Guid.NewGuid().ToString("N"),
-            string.IsNullOrWhiteSpace(title) ? "Note" : title.Trim(),
+            title.Trim(),
             content ?? string.Empty,
             IsPinned: false,
             UpdatedAt: DateTimeOffset.UtcNow);
 
-        _notes.Add(note);
+        lock (_gate)
+        {
+            _notes.Add(note);
+        }
+
         await SaveAsync(ct).ConfigureAwait(false);
         return note;
     }
 
     /// <summary>
-    /// Updates an existing note's content.
+    /// Updates an existing note's content and persists the change.
     /// </summary>
     public async Task<bool> UpdateContentAsync(string id, string content, CancellationToken ct = default)
     {
-        var index = _notes.FindIndex(n => n.Id == id);
-        if (index < 0)
+        var updated = false;
+        lock (_gate)
         {
-            return false;
+            var index = _notes.FindIndex(n => n.Id == id);
+            if (index >= 0)
+            {
+                _notes[index] = _notes[index] with
+                {
+                    Content = content ?? string.Empty,
+                    UpdatedAt = DateTimeOffset.UtcNow
+                };
+                updated = true;
+            }
         }
 
-        _notes[index] = _notes[index] with
+        if (updated)
         {
-            Content = content ?? string.Empty,
-            UpdatedAt = DateTimeOffset.UtcNow
-        };
-        await SaveAsync(ct).ConfigureAwait(false);
-        return true;
+            await SaveAsync(ct).ConfigureAwait(false);
+        }
+
+        return updated;
     }
 
     /// <summary>
@@ -83,19 +112,27 @@ public sealed class ScratchpadController
     /// </summary>
     public async Task<bool> TogglePinAsync(string id, CancellationToken ct = default)
     {
-        var index = _notes.FindIndex(n => n.Id == id);
-        if (index < 0)
+        var updated = false;
+        lock (_gate)
         {
-            return false;
+            var index = _notes.FindIndex(n => n.Id == id);
+            if (index >= 0)
+            {
+                _notes[index] = _notes[index] with
+                {
+                    IsPinned = !_notes[index].IsPinned,
+                    UpdatedAt = DateTimeOffset.UtcNow
+                };
+                updated = true;
+            }
         }
 
-        _notes[index] = _notes[index] with
+        if (updated)
         {
-            IsPinned = !_notes[index].IsPinned,
-            UpdatedAt = DateTimeOffset.UtcNow
-        };
-        await SaveAsync(ct).ConfigureAwait(false);
-        return true;
+            await SaveAsync(ct).ConfigureAwait(false);
+        }
+
+        return updated;
     }
 
     /// <summary>
@@ -103,14 +140,43 @@ public sealed class ScratchpadController
     /// </summary>
     public async Task<bool> DeleteNoteAsync(string id, CancellationToken ct = default)
     {
-        var removed = _notes.RemoveAll(n => n.Id == id) > 0;
+        bool removed;
+        lock (_gate)
+        {
+            removed = _notes.RemoveAll(n => n.Id == id) > 0;
+        }
+
         if (removed)
         {
             await SaveAsync(ct).ConfigureAwait(false);
         }
+
         return removed;
     }
 
-    private Task SaveAsync(CancellationToken ct) =>
-        _settingsStore.SaveAsync(SettingsSection, new ScratchpadSettings { Notes = [.. _notes] }, ct);
+    /// <summary>
+    /// Releases resources used to serialize saves.
+    /// </summary>
+    public void Dispose() => _saveGate.Dispose();
+
+    // Serializes writes and snapshots the list while holding the save gate so the last write
+    // always contains every mutation that completed before it.
+    private async Task SaveAsync(CancellationToken ct)
+    {
+        await _saveGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            ScratchpadSettings snapshot;
+            lock (_gate)
+            {
+                snapshot = new ScratchpadSettings { Notes = [.. _notes] };
+            }
+
+            await _settingsStore.SaveAsync(SettingsSection, snapshot, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _saveGate.Release();
+        }
+    }
 }

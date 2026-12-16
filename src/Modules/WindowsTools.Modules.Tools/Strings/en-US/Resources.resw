@@ -87,4 +87,10 @@
   <data name="Scratchpad_Empty" xml:space="preserve">
     <value>No notes yet</value>
   </data>
+  <data name="Scratchpad_OpenWindow" xml:space="preserve">
+    <value>Open window</value>
+  </data>
+  <data name="Scratchpad_AlwaysOnTop" xml:space="preserve">
+    <value>Always on top</value>
+  </data>
 </root>
