@@ -42,4 +42,193 @@
   <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
     <value>2 hours</value>
   </data>
+  <data name="CleaningMode_Title" xml:space="preserve">
+    <value>Cleaning Mode</value>
+  </data>
+  <data name="CleaningMode_Duration" xml:space="preserve">
+    <value>Lock duration</value>
+  </data>
+  <data name="CleaningMode_30Sec" xml:space="preserve">
+    <value>30 seconds</value>
+  </data>
+  <data name="CleaningMode_1Min" xml:space="preserve">
+    <value>1 minute</value>
+  </data>
+  <data name="CleaningMode_2Min" xml:space="preserve">
+    <value>2 minutes</value>
+  </data>
+  <data name="CleaningMode_Start" xml:space="preserve">
+    <value>Start cleaning lock</value>
+  </data>
+  <data name="CleaningMode_Stop" xml:space="preserve">
+    <value>Unlock</value>
+  </data>
+  <data name="CleaningMode_UnlockHint" xml:space="preserve">
+    <value>Hold Ctrl + Alt + Shift for 2 seconds to unlock. Cleaning Mode ends automatically after the selected time.</value>
+  </data>
+  <data name="Scratchpad_Title" xml:space="preserve">
+    <value>Scratchpad</value>
+  </data>
+  <data name="Scratchpad_Placeholder" xml:space="preserve">
+    <value>Write a quick note...</value>
+  </data>
+  <data name="Scratchpad_Add" xml:space="preserve">
+    <value>Add note</value>
+  </data>
+  <data name="Scratchpad_Pin" xml:space="preserve">
+    <value>Pin</value>
+  </data>
+  <data name="Scratchpad_Unpin" xml:space="preserve">
+    <value>Unpin</value>
+  </data>
+  <data name="Scratchpad_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Scratchpad_Empty" xml:space="preserve">
+    <value>No notes yet</value>
+  </data>
+  <data name="Scratchpad_OpenWindow" xml:space="preserve">
+    <value>Open window</value>
+  </data>
+  <data name="Scratchpad_AlwaysOnTop" xml:space="preserve">
+    <value>Always on top</value>
+  </data>
+  <data name="CommandBar_Title" xml:space="preserve">
+    <value>Command Bar</value>
+  </data>
+  <data name="CommandBar_SearchPlaceholder" xml:space="preserve">
+    <value>Type a command...</value>
+  </data>
+  <data name="CommandBar_Empty" xml:space="preserve">
+    <value>No matching commands</value>
+  </data>
+  <data name="QuickPanel_Title" xml:space="preserve">
+    <value>Quick Panel</value>
+  </data>
+  <data name="QuickPanel_Empty" xml:space="preserve">
+    <value>No quick toggles</value>
+  </data>
+  <data name="KillProcess_Title" xml:space="preserve">
+    <value>Kill Process</value>
+  </data>
+  <data name="KillProcess_SearchPlaceholder" xml:space="preserve">
+    <value>Search by name, title, or PID...</value>
+  </data>
+  <data name="KillProcess_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="KillProcess_Kill" xml:space="preserve">
+    <value>Kill</value>
+  </data>
+  <data name="KillProcess_KillTree" xml:space="preserve">
+    <value>Kill tree</value>
+  </data>
+  <data name="KillProcess_KillTreeConfirm" xml:space="preserve">
+    <value>Terminate process tree for {0} ({1})?</value>
+  </data>
+  <data name="KillProcess_Confirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="KillProcess_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="KillProcess_Restart" xml:space="preserve">
+    <value>Restart</value>
+  </data>
+  <data name="KillProcess_Protected" xml:space="preserve">
+    <value>Protected</value>
+  </data>
+  <data name="KillProcess_Empty" xml:space="preserve">
+    <value>No matching processes</value>
+  </data>
+  <data name="PortManager_Title" xml:space="preserve">
+    <value>Port Manager</value>
+  </data>
+  <data name="PortManager_SearchPlaceholder" xml:space="preserve">
+    <value>Filter by port, protocol, or process...</value>
+  </data>
+  <data name="PortManager_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="PortManager_Empty" xml:space="preserve">
+    <value>No active ports found</value>
+  </data>
+  <data name="PortManager_State_UdpListen" xml:space="preserve">
+    <value>Listening (UDP)</value>
+  </data>
+  <data name="PortManager_State_Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="PortManager_State_Closed" xml:space="preserve">
+    <value>Closed</value>
+  </data>
+  <data name="PortManager_State_Listen" xml:space="preserve">
+    <value>Listen</value>
+  </data>
+  <data name="PortManager_State_SynSent" xml:space="preserve">
+    <value>SYN sent</value>
+  </data>
+  <data name="PortManager_State_SynReceived" xml:space="preserve">
+    <value>SYN received</value>
+  </data>
+  <data name="PortManager_State_Established" xml:space="preserve">
+    <value>Established</value>
+  </data>
+  <data name="PortManager_State_FinWait1" xml:space="preserve">
+    <value>FIN wait 1</value>
+  </data>
+  <data name="PortManager_State_FinWait2" xml:space="preserve">
+    <value>FIN wait 2</value>
+  </data>
+  <data name="PortManager_State_CloseWait" xml:space="preserve">
+    <value>Close wait</value>
+  </data>
+  <data name="PortManager_State_Closing" xml:space="preserve">
+    <value>Closing</value>
+  </data>
+  <data name="PortManager_State_LastAck" xml:space="preserve">
+    <value>Last ACK</value>
+  </data>
+  <data name="PortManager_State_TimeWait" xml:space="preserve">
+    <value>Time wait</value>
+  </data>
+  <data name="PortManager_State_DeleteTcb" xml:space="preserve">
+    <value>Delete TCB</value>
+  </data>
+  <data name="Wallpaper_Title" xml:space="preserve">
+    <value>Wallpapers</value>
+  </data>
+  <data name="Wallpaper_SearchPlaceholder" xml:space="preserve">
+    <value>Search wallpapers...</value>
+  </data>
+  <data name="Wallpaper_Empty" xml:space="preserve">
+    <value>No wallpapers found</value>
+  </data>
+  <data name="ColorPicker_Title" xml:space="preserve">
+    <value>Color Picker</value>
+  </data>
+  <data name="ColorPicker_PickScreen" xml:space="preserve">
+    <value>Pick from screen</value>
+  </data>
+  <data name="ColorPicker_PickScreenHint" xml:space="preserve">
+    <value>Click anywhere to sample a color. Press Esc to cancel.</value>
+  </data>
+  <data name="RadialMenu_Title" xml:space="preserve">
+    <value>Radial Menu</value>
+  </data>
+  <data name="RadialMenu_Empty" xml:space="preserve">
+    <value>No favorite actions configured</value>
+  </data>
+  <data name="RadialMenu_HotkeyHint" xml:space="preserve">
+    <value>Press Ctrl+Shift+R to open the radial menu at the cursor.</value>
+  </data>
+  <data name="RadialMenu_Open" xml:space="preserve">
+    <value>Open radial menu</value>
+  </data>
+  <data name="RadialMenu_OpenSettings" xml:space="preserve">
+    <value>Open settings</value>
+  </data>
+  <data name="RadialMenu_PickHint" xml:space="preserve">
+    <value>Move and release</value>
+  </data>
 </root>

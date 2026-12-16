@@ -8,8 +8,8 @@
 
     <Border
       Padding="{StaticResource CardContentPadding}"
-      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+      Background="{ThemeResource WtCardBackgroundBrush}"
+      BorderBrush="{ThemeResource WtCardBorderBrush}"
       BorderThickness="1"
       CornerRadius="{StaticResource CardCornerRadius}">
       <StackPanel Spacing="4">
@@ -31,8 +31,8 @@
 
     <Border
       Padding="{StaticResource CardContentPadding}"
-      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+      Background="{ThemeResource WtCardBackgroundBrush}"
+      BorderBrush="{ThemeResource WtCardBorderBrush}"
       BorderThickness="1"
       CornerRadius="{StaticResource CardCornerRadius}">
       <StackPanel Spacing="12">
@@ -72,6 +72,15 @@
         <Button x:Name="OpenLogsButton" Click="OnOpenLogsClicked" />
         <Button x:Name="OpenSettingsFolderButton" Click="OnOpenSettingsFolderClicked" />
       </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button x:Name="InstallAppButton" Click="OnInstallAppClicked" />
+        <Button x:Name="UninstallAppButton" Click="OnUninstallAppClicked" />
+      </StackPanel>
+      <TextBlock
+        x:Name="InstallStatusText"
+        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+        Style="{StaticResource CaptionTextBlockStyle}"
+        TextWrapping="Wrap" />
     </StackPanel>
   </StackPanel>
 </UserControl>

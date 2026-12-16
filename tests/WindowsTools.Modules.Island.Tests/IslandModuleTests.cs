@@ -155,6 +155,31 @@ public sealed class IslandModuleTests
     }
 
     /// <summary>
+    /// Verifies custom dragged coordinates round-trip, stay centered on the anchor across size changes, and clamp to screen edges.
+    /// </summary>
+    [Fact]
+    public void PlacementCalculatorPreservesCustomDragAnchorAndClampsWithinBounds()
+    {
+        var bounds = new PixelRect(0, 0, 1920, 1080);
+
+        // Dragging a 220x38 pill near x=1330, y=100 sets center around x=1440 (75% width).
+        var anchor = IslandPlacementCalculator.ComputeCustomAnchor(bounds, windowX: 1330, windowY: 100, overlayWidth: 220, scale: 1.0);
+        Assert.True(anchor.HasCustomPosition);
+        Assert.Equal(0.75, anchor.CenterRatioX, precision: 2);
+        Assert.Equal(100, anchor.TopOffsetDip, precision: 1);
+
+        // Expanding width from 220 to 400 keeps center near 1440 (left = 1240, y = 100).
+        var expanded = IslandPlacementCalculator.ComputePosition(bounds, overlayWidth: 400, overlayHeight: 220, defaultTopOffsetPx: 8, anchor, scale: 1.0);
+        Assert.Equal(1240, expanded.X);
+        Assert.Equal(100, expanded.Y);
+
+        // Dragging near the bottom-right corner still clamps inside monitor bounds.
+        var clamped = IslandPlacementCalculator.ClampToBounds(bounds, desiredX: 1850, desiredY: 1060, overlayWidth: 400, overlayHeight: 200);
+        Assert.Equal(1520, clamped.X);
+        Assert.Equal(880, clamped.Y);
+    }
+
+    /// <summary>
     /// Verifies that en-US and uk-UA resource files define the exact same localization keys.
     /// </summary>
     [Fact]
@@ -192,6 +217,40 @@ public sealed class IslandModuleTests
 
         await localization.SetLanguageAsync(AppLanguage.EnUs);
         Assert.Equal("No active events", localization.GetString(islandScope, "Island_IdleSubtitle"));
+    }
+
+    /// <summary>
+    /// Verifies that the Island remains visible in idle state and hides only when suppressed by fullscreen.
+    /// </summary>
+    [Fact]
+    public void IslandRemainsVisibleWhenIdleAndHidesOnFullscreen()
+    {
+        var hub = new ActivityHub();
+        using var vm = new IslandViewModel(hub);
+
+        Assert.Null(vm.FeaturedActivity);
+        Assert.True(vm.IsVisible);
+
+        vm.SetFullscreenHidden(true);
+        Assert.False(vm.IsVisible);
+
+        vm.SetFullscreenHidden(false);
+        Assert.True(vm.IsVisible);
+    }
+
+    /// <summary>
+    /// Verifies that IslandModule loads the persisted animation preset on StartAsync.
+    /// </summary>
+    [Fact]
+    public async Task StartAsyncLoadsSavedAnimationStylePreferenceAsync()
+    {
+        var hub = new ActivityHub();
+        var store = new InMemorySettingsStore();
+        await store.SaveAsync("island.animations", new IslandAnimationSettings { SchemaVersion = 1, Style = IslandAnimationStyle.Gentle });
+
+        await using var module = new IslandModule(hub, settingsStore: store);
+        await module.StartAsync(CancellationToken.None);
+        Assert.Equal(IslandAnimationStyle.Gentle, module.CurrentAnimationStyle);
     }
 
     private sealed class InMemorySettingsStore : ISettingsStore

@@ -129,7 +129,7 @@ public sealed class DisplayMonitorInterop : IDisplayMonitorInterop
             or DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY.DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED
         || (unchecked((uint)technology) & unchecked((uint)DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY.DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL)) != 0;
 
-    private static DISPLAYCONFIG_PATH_INFO[] QueryActivePaths()
+    internal static DISPLAYCONFIG_PATH_INFO[] QueryActivePaths()
     {
         // The configuration can change between the two calls; retry a few times as the docs recommend.
         for (var attempt = 0; attempt < 3; attempt++)
@@ -183,7 +183,7 @@ public sealed class DisplayMonitorInterop : IDisplayMonitorInterop
             : string.Empty;
     }
 
-    private static (string FriendlyName, string DevicePath, DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY Technology) GetTargetName(
+    internal static (string FriendlyName, string DevicePath, DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY Technology) GetTargetName(
         DISPLAYCONFIG_PATH_TARGET_INFO target)
     {
         var request = new DISPLAYCONFIG_TARGET_DEVICE_NAME

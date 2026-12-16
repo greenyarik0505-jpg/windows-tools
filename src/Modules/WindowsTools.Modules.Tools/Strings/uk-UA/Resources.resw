@@ -42,4 +42,193 @@
   <data name="KeepAwake_Duration_2Hours" xml:space="preserve">
     <value>2 год</value>
   </data>
+  <data name="CleaningMode_Title" xml:space="preserve">
+    <value>Режим прибирання</value>
+  </data>
+  <data name="CleaningMode_Duration" xml:space="preserve">
+    <value>Тривалість блокування</value>
+  </data>
+  <data name="CleaningMode_30Sec" xml:space="preserve">
+    <value>30 секунд</value>
+  </data>
+  <data name="CleaningMode_1Min" xml:space="preserve">
+    <value>1 хвилина</value>
+  </data>
+  <data name="CleaningMode_2Min" xml:space="preserve">
+    <value>2 хвилини</value>
+  </data>
+  <data name="CleaningMode_Start" xml:space="preserve">
+    <value>Почати прибирання</value>
+  </data>
+  <data name="CleaningMode_Stop" xml:space="preserve">
+    <value>Розблокувати</value>
+  </data>
+  <data name="CleaningMode_UnlockHint" xml:space="preserve">
+    <value>Утримуйте Ctrl + Alt + Shift протягом 2 секунд, щоб розблокувати. Режим завершиться автоматично після вибраного часу.</value>
+  </data>
+  <data name="Scratchpad_Title" xml:space="preserve">
+    <value>Нотатки</value>
+  </data>
+  <data name="Scratchpad_Placeholder" xml:space="preserve">
+    <value>Швидка нотатка...</value>
+  </data>
+  <data name="Scratchpad_Add" xml:space="preserve">
+    <value>Додати</value>
+  </data>
+  <data name="Scratchpad_Pin" xml:space="preserve">
+    <value>Закріпити</value>
+  </data>
+  <data name="Scratchpad_Unpin" xml:space="preserve">
+    <value>Відкріпити</value>
+  </data>
+  <data name="Scratchpad_Delete" xml:space="preserve">
+    <value>Видалити</value>
+  </data>
+  <data name="Scratchpad_Empty" xml:space="preserve">
+    <value>Нотаток ще немає</value>
+  </data>
+  <data name="Scratchpad_OpenWindow" xml:space="preserve">
+    <value>Відкрити у вікні</value>
+  </data>
+  <data name="Scratchpad_AlwaysOnTop" xml:space="preserve">
+    <value>Поверх інших вікон</value>
+  </data>
+  <data name="CommandBar_Title" xml:space="preserve">
+    <value>Панель команд</value>
+  </data>
+  <data name="CommandBar_SearchPlaceholder" xml:space="preserve">
+    <value>Введіть команду...</value>
+  </data>
+  <data name="CommandBar_Empty" xml:space="preserve">
+    <value>Команд не знайдено</value>
+  </data>
+  <data name="QuickPanel_Title" xml:space="preserve">
+    <value>Швидка панель</value>
+  </data>
+  <data name="QuickPanel_Empty" xml:space="preserve">
+    <value>Швидких перемикачів немає</value>
+  </data>
+  <data name="KillProcess_Title" xml:space="preserve">
+    <value>Завершення процесів</value>
+  </data>
+  <data name="KillProcess_SearchPlaceholder" xml:space="preserve">
+    <value>Пошук за назвою, заголовком або PID...</value>
+  </data>
+  <data name="KillProcess_Refresh" xml:space="preserve">
+    <value>Оновити</value>
+  </data>
+  <data name="KillProcess_Kill" xml:space="preserve">
+    <value>Завершити</value>
+  </data>
+  <data name="KillProcess_KillTree" xml:space="preserve">
+    <value>Дерево</value>
+  </data>
+  <data name="KillProcess_KillTreeConfirm" xml:space="preserve">
+    <value>Завершити дерево процесів для {0} ({1})?</value>
+  </data>
+  <data name="KillProcess_Confirm" xml:space="preserve">
+    <value>Підтвердити</value>
+  </data>
+  <data name="KillProcess_Cancel" xml:space="preserve">
+    <value>Скасувати</value>
+  </data>
+  <data name="KillProcess_Restart" xml:space="preserve">
+    <value>Перезапустити</value>
+  </data>
+  <data name="KillProcess_Protected" xml:space="preserve">
+    <value>Захищено</value>
+  </data>
+  <data name="KillProcess_Empty" xml:space="preserve">
+    <value>Процесів не знайдено</value>
+  </data>
+  <data name="PortManager_Title" xml:space="preserve">
+    <value>Менеджер портів</value>
+  </data>
+  <data name="PortManager_SearchPlaceholder" xml:space="preserve">
+    <value>Фільтр за портом, протоколом або процесом...</value>
+  </data>
+  <data name="PortManager_Refresh" xml:space="preserve">
+    <value>Оновити</value>
+  </data>
+  <data name="PortManager_Empty" xml:space="preserve">
+    <value>Активних портів не знайдено</value>
+  </data>
+  <data name="PortManager_State_UdpListen" xml:space="preserve">
+    <value>Прослуховування (UDP)</value>
+  </data>
+  <data name="PortManager_State_Unknown" xml:space="preserve">
+    <value>Невідомо</value>
+  </data>
+  <data name="PortManager_State_Closed" xml:space="preserve">
+    <value>Закрито</value>
+  </data>
+  <data name="PortManager_State_Listen" xml:space="preserve">
+    <value>Прослуховування</value>
+  </data>
+  <data name="PortManager_State_SynSent" xml:space="preserve">
+    <value>SYN надіслано</value>
+  </data>
+  <data name="PortManager_State_SynReceived" xml:space="preserve">
+    <value>SYN отримано</value>
+  </data>
+  <data name="PortManager_State_Established" xml:space="preserve">
+    <value>Встановлено</value>
+  </data>
+  <data name="PortManager_State_FinWait1" xml:space="preserve">
+    <value>FIN wait 1</value>
+  </data>
+  <data name="PortManager_State_FinWait2" xml:space="preserve">
+    <value>FIN wait 2</value>
+  </data>
+  <data name="PortManager_State_CloseWait" xml:space="preserve">
+    <value>Close wait</value>
+  </data>
+  <data name="PortManager_State_Closing" xml:space="preserve">
+    <value>Закриття</value>
+  </data>
+  <data name="PortManager_State_LastAck" xml:space="preserve">
+    <value>Останній ACK</value>
+  </data>
+  <data name="PortManager_State_TimeWait" xml:space="preserve">
+    <value>Time wait</value>
+  </data>
+  <data name="PortManager_State_DeleteTcb" xml:space="preserve">
+    <value>Delete TCB</value>
+  </data>
+  <data name="Wallpaper_Title" xml:space="preserve">
+    <value>Шпалери</value>
+  </data>
+  <data name="Wallpaper_SearchPlaceholder" xml:space="preserve">
+    <value>Пошук шпалер...</value>
+  </data>
+  <data name="Wallpaper_Empty" xml:space="preserve">
+    <value>Шпалери не знайдено</value>
+  </data>
+  <data name="ColorPicker_Title" xml:space="preserve">
+    <value>Піпетка</value>
+  </data>
+  <data name="ColorPicker_PickScreen" xml:space="preserve">
+    <value>Зняти колір з екрана</value>
+  </data>
+  <data name="ColorPicker_PickScreenHint" xml:space="preserve">
+    <value>Клацніть, щоб зняти колір. Esc — скасувати.</value>
+  </data>
+  <data name="RadialMenu_Title" xml:space="preserve">
+    <value>Радіальне меню</value>
+  </data>
+  <data name="RadialMenu_Empty" xml:space="preserve">
+    <value>Обраних дій ще немає</value>
+  </data>
+  <data name="RadialMenu_HotkeyHint" xml:space="preserve">
+    <value>Ctrl+Shift+R — відкрити радіальне меню біля курсора.</value>
+  </data>
+  <data name="RadialMenu_Open" xml:space="preserve">
+    <value>Відкрити радіальне меню</value>
+  </data>
+  <data name="RadialMenu_OpenSettings" xml:space="preserve">
+    <value>Відкрити налаштування</value>
+  </data>
+  <data name="RadialMenu_PickHint" xml:space="preserve">
+    <value>Наведіть і відпустіть</value>
+  </data>
 </root>

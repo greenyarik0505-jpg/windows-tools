@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -21,6 +22,9 @@ public sealed partial class ModulesSettingsView : UserControl
     private readonly HashSet<string> _busyModules = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _failedModules = new(StringComparer.OrdinalIgnoreCase);
     private string? _justToggledModuleId;
+    private string _searchQuery = string.Empty;
+    private string _filterMode = "all";
+    private bool _updatingFilterControls;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ModulesSettingsView"/> class.
@@ -69,7 +73,26 @@ public sealed partial class ModulesSettingsView : UserControl
     {
         HeaderText.Text = AppStrings.Get("Settings_Modules_Title", "Modules");
         IntroText.Text = AppStrings.Get("Settings_Modules_Intro", "Turn off what you don't use. A turned-off module uses no memory or CPU.");
-        EmptyText.Text = AppStrings.Get("Settings_Modules_Empty", "No modules are installed.");
+        SearchBox.PlaceholderText = AppStrings.Get("Settings_Modules_SearchPlaceholder", "Search modules...");
+
+        _updatingFilterControls = true;
+        try
+        {
+            FilterAllItem.Content = AppStrings.Get("Settings_Modules_FilterAll", "All");
+            FilterEnabledItem.Content = AppStrings.Get("Settings_Modules_FilterEnabled", "Enabled");
+            FilterDisabledItem.Content = AppStrings.Get("Settings_Modules_FilterDisabled", "Disabled");
+            FilterComboBox.SelectedIndex = _filterMode switch
+            {
+                "enabled" => 1,
+                "disabled" => 2,
+                _ => 0,
+            };
+        }
+        finally
+        {
+            _updatingFilterControls = false;
+        }
+
         Rebuild();
     }
 
@@ -85,21 +108,91 @@ public sealed partial class ModulesSettingsView : UserControl
 
         ModuleList.Children.Clear();
         var modules = _moduleManager.Modules;
+        var enabledCount = modules.Count(static m => m.IsEnabled);
+        var summaryFormat = AppStrings.Get("Settings_Modules_ActiveCountFormat", "{0} of {1} enabled");
+        ActiveSummaryText.Text = modules.Count == 0
+            ? string.Empty
+            : string.Format(CultureInfo.CurrentCulture, summaryFormat, enabledCount, modules.Count);
+
+        var filteredCount = 0;
         foreach (var state in modules)
         {
+            if (!MatchesFilter(state))
+            {
+                continue;
+            }
+
+            filteredCount++;
             ModuleList.Children.Add(CreateCard(state));
         }
 
-        EmptyText.Visibility = modules.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (modules.Count == 0)
+        {
+            EmptyText.Text = AppStrings.Get("Settings_Modules_Empty", "No modules are installed.");
+            EmptyText.Visibility = Visibility.Visible;
+        }
+        else if (filteredCount == 0)
+        {
+            EmptyText.Text = AppStrings.Get("Settings_Modules_NoMatches", "No modules match your search.");
+            EmptyText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            EmptyText.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private bool MatchesFilter(ModuleRuntimeState state)
+    {
+        if (_filterMode == "enabled" && !state.IsEnabled)
+        {
+            return false;
+        }
+
+        if (_filterMode == "disabled" && state.IsEnabled)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(_searchQuery))
+        {
+            return true;
+        }
+
+        var module = state.Module;
+        var displayName = AppStrings.Get($"Module_{module.Id}_Name", module.Metadata.Name);
+        var displayDescription = AppStrings.Get($"Module_{module.Id}_Description", module.Metadata.Description);
+        return displayName.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
+               || displayDescription.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
+               || module.Id.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void OnSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        _searchQuery = sender.Text.Trim();
+        Rebuild();
+    }
+
+    private void OnFilterSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingFilterControls)
+        {
+            return;
+        }
+
+        _filterMode = (FilterComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "all";
+        Rebuild();
     }
 
     private Border CreateCard(ModuleRuntimeState state)
     {
         var module = state.Module;
         var metadata = module.Metadata;
+        var displayName = AppStrings.Get($"Module_{module.Id}_Name", metadata.Name);
+        var displayDescription = AppStrings.Get($"Module_{module.Id}_Description", metadata.Description);
 
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        header.Children.Add(new TextBlock { Text = metadata.Name, Style = GetStyle("ModuleNameStyle") });
+        header.Children.Add(new TextBlock { Text = displayName, Style = GetStyle("ModuleNameStyle") });
         if (metadata.IsExperimental)
         {
             header.Children.Add(CreateBadge(AppStrings.Get("Settings_Modules_Experimental", "Experimental"), "ExperimentalBadgeStyle"));
@@ -112,7 +205,7 @@ public sealed partial class ModulesSettingsView : UserControl
 
         var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(header);
-        text.Children.Add(new TextBlock { Text = metadata.Description, Style = GetStyle("ModuleDescriptionStyle") });
+        text.Children.Add(new TextBlock { Text = displayDescription, Style = GetStyle("ModuleDescriptionStyle") });
 
         var error = _failedModules.TryGetValue(module.Id, out var failure) ? failure : null;
         if (error is not null)
@@ -131,7 +224,7 @@ public sealed partial class ModulesSettingsView : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             Tag = module.Id,
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, metadata.Name);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, displayName);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(toggle, "ModuleToggle_" + module.Id);
 
         // Attach after setting IsOn so building the card does not start or stop the module.

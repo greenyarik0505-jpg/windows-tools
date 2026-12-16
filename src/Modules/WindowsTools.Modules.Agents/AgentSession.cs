@@ -13,6 +13,12 @@ public enum AgentKind
 
     /// <summary>OpenCode.</summary>
     OpenCode,
+
+    /// <summary>Google Antigravity.</summary>
+    Antigravity,
+
+    /// <summary>Z.ai ZCode.</summary>
+    ZCode,
 }
 
 /// <summary>
@@ -69,7 +75,17 @@ public sealed record AgentSession(
     string? Model,
     TokenUsage Tokens,
     DateTimeOffset StartedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt)
+{
+    /// <summary>
+    /// Gets what the session's tokens would cost at pay-as-you-go API prices, in US dollars, or <c>null</c> when a
+    /// model of the session has no known price. An estimate, not a bill: subscriptions are priced differently.
+    /// </summary>
+    public decimal? EstimatedCostUsd { get; init; }
+
+    /// <summary>Gets the process id of the agent, when the agent reports it (Claude Code's session registry).</summary>
+    public int? ProcessId { get; init; }
+}
 
 /// <summary>
 /// Reads live sessions of one agent from local data. Implementations must be read-only and tolerate format drift.

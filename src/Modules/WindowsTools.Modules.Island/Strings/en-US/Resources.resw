@@ -123,8 +123,188 @@
   <data name="Island_Media_SourceLabel" xml:space="preserve">
     <value>Source</value>
   </data>
+  <data name="Island_Media_BarsOnTooltip" xml:space="preserve">
+    <value>Music bars: on. Click to turn off</value>
+  </data>
+  <data name="Island_Media_BarsOffTooltip" xml:space="preserve">
+    <value>Music bars: off. Click to turn on</value>
+  </data>
   <data name="Island_Media_UnknownArtist" xml:space="preserve">
     <value>Unknown artist</value>
+  </data>
+  <data name="Island_Lyrics_Toggle" xml:space="preserve">
+    <value>Show synced lyrics (lrclib.net)</value>
+  </data>
+  <data name="Island_Companion_Name" xml:space="preserve">
+    <value>Bit</value>
+  </data>
+  <data name="Island_Companion_Toggle" xml:space="preserve">
+    <value>Island Companion mascot</value>
+  </data>
+  <data name="Island_Companion_Idle" xml:space="preserve">
+    <value>Quietly watching</value>
+  </data>
+  <data name="Island_Companion_Greeting" xml:space="preserve">
+    <value>Hey! Ready when you are</value>
+  </data>
+  <data name="Island_Companion_Active" xml:space="preserve">
+    <value>In the flow</value>
+  </data>
+  <data name="Island_Companion_Waiting" xml:space="preserve">
+    <value>Waiting on you</value>
+  </data>
+  <data name="Island_Companion_Done" xml:space="preserve">
+    <value>Nice work!</value>
+  </data>
+  <data name="Island_Companion_Error" xml:space="preserve">
+    <value>Something needs a look</value>
+  </data>
+  <data name="Island_Companion_WaveAction" xml:space="preserve">
+    <value>Say hi</value>
+  </data>
+  <data name="Island_Notifications_GrantAccess" xml:space="preserve">
+    <value>Grant permission</value>
+  </data>
+  <data name="Island_Notifications_Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Island_Notifications_MuteAppPrefix" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="Island_Notifications_Empty" xml:space="preserve">
+    <value>No new notifications</value>
+  </data>
+  <data name="Island_Notifications_DeniedHelp" xml:space="preserve">
+    <value>Notification access is denied. Open Windows Settings &gt; Privacy &amp; security &gt; Notifications and allow WindowsTools.</value>
+  </data>
+  <data name="Island_Notifications_PromptHelp" xml:space="preserve">
+    <value>Grant Windows notification permission to display incoming alerts in Island.</value>
+  </data>
+  <data name="Island_Notifications_DeniedShort" xml:space="preserve">
+    <value>Notifications blocked</value>
+  </data>
+  <data name="Island_Notifications_PromptShort" xml:space="preserve">
+    <value>Allow notifications</value>
+  </data>
+  <data name="Island_Notifications_SettingsHeader" xml:space="preserve">
+    <value>System notifications in Island</value>
+  </data>
+  <data name="Island_Notifications_ShowToggle" xml:space="preserve">
+    <value>Show incoming Windows notifications</value>
+  </data>
+  <data name="Island_Notifications_DndToggle" xml:space="preserve">
+    <value>Respect Windows Do Not Disturb / Focus</value>
+  </data>
+  <data name="Island_Notifications_FilterHeader" xml:space="preserve">
+    <value>Exclude apps (comma-separated)</value>
+  </data>
+  <data name="Island_Notifications_ApplyFilter" xml:space="preserve">
+    <value>Save app filter</value>
+  </data>
+  <data name="Island_Notifications_StatusAllowed" xml:space="preserve">
+    <value>Windows notification access: Granted.</value>
+  </data>
+  <data name="Island_Gestures_Header" xml:space="preserve">
+    <value>Touchpad and scroll gestures</value>
+  </data>
+  <data name="Island_Gestures_ScrollLabel" xml:space="preserve">
+    <value>Scroll wheel over Island to open or collapse</value>
+  </data>
+  <data name="Island_Gestures_SwipeLabel" xml:space="preserve">
+    <value>Swipe horizontally over Island to switch tracks</value>
+  </data>
+  <data name="Island_Watch_Monitoring" xml:space="preserve">
+    <value>Watching region</value>
+  </data>
+  <data name="Island_Watch_Triggered" xml:space="preserve">
+    <value>Condition met!</value>
+  </data>
+  <data name="Island_Watch_StartFirst" xml:space="preserve">
+    <value>Watch window</value>
+  </data>
+  <data name="Island_Watch_Stop" xml:space="preserve">
+    <value>Stop watch</value>
+  </data>
+  <data name="Island_Watch_PickWindow" xml:space="preserve">
+    <value>Select window</value>
+  </data>
+  <data name="Island_Watch_ModeChange" xml:space="preserve">
+    <value>Any change</value>
+  </data>
+  <data name="Island_Watch_ModeSettled" xml:space="preserve">
+    <value>Stopped changing</value>
+  </data>
+  <data name="Island_Watch_ModeText" xml:space="preserve">
+    <value>Text appears</value>
+  </data>
+  <data name="Island_Watch_TargetText" xml:space="preserve">
+    <value>Text to match...</value>
+  </data>
+  <data name="Island_Calendar_Title" xml:space="preserve">
+    <value>Calendar</value>
+  </data>
+  <data name="Island_Calendar_Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="Island_Calendar_StartsIn" xml:space="preserve">
+    <value>In {0}m</value>
+  </data>
+  <data name="Island_Calendar_InProgress" xml:space="preserve">
+    <value>Now</value>
+  </data>
+  <data name="Island_Calendar_AllDay" xml:space="preserve">
+    <value>All day</value>
+  </data>
+  <data name="Island_Calendar_DismissTooltip" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Island_Accessory_Connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Island_Accessory_LowBattery" xml:space="preserve">
+    <value>Low battery: {0}%</value>
+  </data>
+  <data name="Island_Accessory_DismissTooltip" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Island_Accessory_NoneConnected" xml:space="preserve">
+    <value>Accessories: none connected</value>
+  </data>
+  <data name="Island_Accessory_TrayPrefix" xml:space="preserve">
+    <value>Accessories: </value>
+  </data>
+  <data name="Island_Downloads_Downloading" xml:space="preserve">
+    <value>Downloading...</value>
+  </data>
+  <data name="Island_Downloads_Ready" xml:space="preserve">
+    <value>Downloaded</value>
+  </data>
+  <data name="Island_Downloads_MultipleReady" xml:space="preserve">
+    <value>{0} files downloaded</value>
+  </data>
+  <data name="Island_Downloads_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Island_Downloads_RevealTooltip" xml:space="preserve">
+    <value>Show in Explorer</value>
+  </data>
+  <data name="Island_Downloads_DismissTooltip" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Island_Downloads_SettingsHeader" xml:space="preserve">
+    <value>Downloads folder monitor</value>
+  </data>
+  <data name="Island_Downloads_EnableLabel" xml:space="preserve">
+    <value>Watch folder for new downloads</value>
+  </data>
+  <data name="Island_Downloads_BrowseFolder" xml:space="preserve">
+    <value>Choose folder...</value>
+  </data>
+  <data name="Island_Downloads_ResetFolder" xml:space="preserve">
+    <value>Default (Downloads)</value>
+  </data>
+  <data name="Island_Downloads_FolderMissing" xml:space="preserve">
+    <value>Selected folder does not exist.</value>
   </data>
   <data name="Island_Agents_Title" xml:space="preserve">
     <value>AI agents</value>
@@ -159,7 +339,103 @@
   <data name="Island_Agents_ListName" xml:space="preserve">
     <value>Agent sessions</value>
   </data>
+  <data name="Island_Agents_GroupCountFormat" xml:space="preserve">
+    <value>×{0}</value>
+  </data>
+  <data name="Island_Agents_GroupExpandTooltip" xml:space="preserve">
+    <value>Show sessions in group</value>
+  </data>
+  <data name="Island_Agents_GroupCollapseTooltip" xml:space="preserve">
+    <value>Collapse group</value>
+  </data>
+  <data name="Island_Agents_BackButton" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Island_Agents_DetailEscHint" xml:space="preserve">
+    <value>Esc to close</value>
+  </data>
+  <data name="Island_Agents_OpenTerminal" xml:space="preserve">
+    <value>Open terminal</value>
+  </data>
+  <data name="Island_Agents_ModelLabel" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="Island_Agents_ModelUnknown" xml:space="preserve">
+    <value>Not reported</value>
+  </data>
+  <data name="Island_Agents_TokensLabel" xml:space="preserve">
+    <value>Tokens</value>
+  </data>
+  <data name="Island_Agents_TokensBreakdownFormat" xml:space="preserve">
+    <value>In: {0} · Out: {1} · Cache: {2}</value>
+  </data>
+  <data name="Island_Agents_TokensCacheSplitFormat" xml:space="preserve">
+    <value>Cache read: {0} · write: {1}</value>
+  </data>
+  <data name="Island_Agents_TokensUnavailable" xml:space="preserve">
+    <value>Not reported yet</value>
+  </data>
+  <data name="Island_Agents_CostLabel" xml:space="preserve">
+    <value>Cost</value>
+  </data>
+  <data name="Island_Agents_CostEstimateFormat" xml:space="preserve">
+    <value>~${0} (est.)</value>
+  </data>
+  <data name="Island_Agents_CostExactFormat" xml:space="preserve">
+    <value>${0}</value>
+  </data>
+  <data name="Island_Agents_StepsHeader" xml:space="preserve">
+    <value>Recent steps</value>
+  </data>
+  <data name="Island_Agents_StepNoDetail" xml:space="preserve">
+    <value>Status updated</value>
+  </data>
+  <data name="Island_Agents_StatusWaiting" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="Island_Agents_StatusWorking" xml:space="preserve">
+    <value>Working</value>
+  </data>
+  <data name="Island_Agents_StatusError" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Island_Agents_StatusIdle" xml:space="preserve">
+    <value>Idle</value>
+  </data>
+  <data name="Island_Agents_TodayHeader" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="Island_Agents_TodayLiveEstimateHeader" xml:space="preserve">
+    <value>Today (est.)</value>
+  </data>
+  <data name="Island_Agents_TodaySessionsFormat" xml:space="preserve">
+    <value>{0} sess.</value>
+  </data>
+  <data name="Island_Agents_TodayTokensFormat" xml:space="preserve">
+    <value>{0} tok.</value>
+  </data>
+  <data name="Island_Agents_ViewDetailsTooltip" xml:space="preserve">
+    <value>View session details</value>
+  </data>
+  <data name="Island_Placement_DragHint" xml:space="preserve">
+    <value>Drag Island anywhere on screen; double-click to reset to top-center.</value>
+  </data>
+  <data name="Island_Placement_ResetButton" xml:space="preserve">
+    <value>Reset position to top-center</value>
+  </data>
   <data name="Island_Media_UpNextHeader" xml:space="preserve">
     <value>Up next</value>
+  </data>
+  <data name="Island_Animations_Header" xml:space="preserve">
+    <value>Island animations</value>
+  </data>
+  <data name="Island_Animations_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Island_Animations_Gentle" xml:space="preserve">
+    <value>Gentle (Fluent)</value>
+  </data>
+  <data name="Island_Animations_Dynamic" xml:space="preserve">
+    <value>Dynamic (Spring &amp; Glow)</value>
   </data>
 </root>

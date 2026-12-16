@@ -129,6 +129,106 @@ public sealed class HookServiceTests
         Assert.False(backend.IsKeyboardInstalled);
     }
 
+    /// <summary>
+    /// Verifies that an interceptor runs synchronously on the hook thread and can swallow an event.
+    /// </summary>
+    [Fact]
+    public void InterceptorSwallowsEventSynchronously()
+    {
+        using var backend = new FakeHookBackend();
+        using var service = new HookService(backend, NullLogger<HookService>.Instance);
+
+        using var keyboard = service.SubscribeKeyboardInterception(args => args.VirtualKey == 0x41);
+        using var mouse = service.SubscribeMouseInterception(args => args.Message == 0x201);
+
+        var swallowedKey = new KeyboardHookEvent(0x41, 0x1E, true, false, false);
+        var passedKey = new KeyboardHookEvent(0x42, 0x30, true, false, false);
+        backend.EmitKeyboard(swallowedKey);
+        backend.EmitKeyboard(passedKey);
+        Assert.True(swallowedKey.Handled);
+        Assert.False(passedKey.Handled);
+
+        var swallowedClick = new MouseHookEvent(0x201, 10, 20, 0, false);
+        var passedMove = new MouseHookEvent(0x200, 10, 20, 0, false);
+        backend.EmitMouse(swallowedClick);
+        backend.EmitMouse(passedMove);
+        Assert.True(swallowedClick.Handled);
+        Assert.False(passedMove.Handled);
+    }
+
+    /// <summary>
+    /// Verifies that a throwing interceptor is isolated: later interceptors still run and the event is not
+    /// swallowed by the failure itself.
+    /// </summary>
+    [Fact]
+    public void FailingInterceptorDoesNotBreakOtherInterceptors()
+    {
+        using var backend = new FakeHookBackend();
+        using var service = new HookService(backend, NullLogger<HookService>.Instance);
+
+        var secondCalls = 0;
+        using var failing = service.SubscribeKeyboardInterception(_ => throw new InvalidOperationException("boom"));
+        using var second = service.SubscribeKeyboardInterception(args =>
+        {
+            secondCalls++;
+            return args.VirtualKey == 0x41;
+        });
+
+        var swallowed = new KeyboardHookEvent(0x41, 0x1E, true, false, false);
+        var passed = new KeyboardHookEvent(0x42, 0x30, true, false, false);
+        backend.EmitKeyboard(swallowed);
+        backend.EmitKeyboard(passed);
+
+        Assert.Equal(2, secondCalls);
+        Assert.True(swallowed.Handled);
+        Assert.False(passed.Handled);
+    }
+
+    /// <summary>
+    /// Verifies that interceptors share the hook reference count with observers and that disposing the
+    /// last interceptor uninstalls the hook.
+    /// </summary>
+    [Fact]
+    public void InterceptorKeepsHookInstalledUntilUnsubscribed()
+    {
+        using var backend = new FakeHookBackend();
+        using var service = new HookService(backend, NullLogger<HookService>.Instance);
+
+        var interceptor = service.SubscribeKeyboardInterception(_ => false);
+        Assert.True(backend.IsKeyboardInstalled);
+        Assert.Equal(1, service.KeyboardSubscriberCount);
+
+        var observer = service.SubscribeKeyboard(_ => { });
+        Assert.Equal(1, backend.KeyboardInstallCount);
+        Assert.Equal(2, service.KeyboardSubscriberCount);
+
+        observer.Dispose();
+        Assert.True(backend.IsKeyboardInstalled);
+        Assert.Equal(1, service.KeyboardSubscriberCount);
+
+        interceptor.Dispose();
+        Assert.False(backend.IsKeyboardInstalled);
+        Assert.Equal(0, service.KeyboardSubscriberCount);
+
+        var swallowed = new KeyboardHookEvent(0x41, 0x1E, true, false, false);
+        backend.EmitKeyboard(swallowed);
+        Assert.False(swallowed.Handled);
+    }
+
+    /// <summary>
+    /// Verifies that a failed install does not leave an interceptor behind.
+    /// </summary>
+    [Fact]
+    public void FailedInstallDoesNotLeakInterceptor()
+    {
+        using var backend = new FakeHookBackend { FailNextKeyboardInstall = true };
+        using var service = new HookService(backend, NullLogger<HookService>.Instance);
+
+        Assert.Throws<InvalidOperationException>(() => service.SubscribeKeyboardInterception(_ => true));
+        Assert.Equal(0, service.KeyboardSubscriberCount);
+        Assert.False(backend.IsKeyboardInstalled);
+    }
+
     private sealed class FakeHookBackend : IHookBackend
     {
         public int KeyboardInstallCount { get; private set; }

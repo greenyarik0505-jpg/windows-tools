@@ -5,7 +5,7 @@ namespace WindowsTools.Core.Hooks;
 
 /// <summary>
 /// Default implementation of <see cref="IHookService"/> with reference-counted hook lifetimes,
-/// non-blocking channel dispatch, and per-subscriber exception isolation.
+/// non-blocking channel dispatch, synchronous interception, and per-subscriber exception isolation.
 /// </summary>
 /// <remarks>
 /// Backend install/uninstall calls are serialized by <c>_installGate</c>. The hook callbacks never
@@ -36,9 +36,24 @@ public sealed partial class HookService : IHookService, IAsyncDisposable, IDispo
         _backend = backend ?? throw new ArgumentNullException(nameof(backend));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
-        _keyboard = new HookSlot<KeyboardHookEvent>("keyboard", _backend.InstallKeyboardHook, _backend.UninstallKeyboardHook);
-        _mouse = new HookSlot<MouseHookEvent>("mouse", _backend.InstallMouseHook, _backend.UninstallMouseHook);
-        _winEvent = new HookSlot<WinEventHookEvent>("WinEvent", _backend.InstallWinEventHook, _backend.UninstallWinEventHook);
+        _keyboard = new HookSlot<KeyboardHookEvent>(
+            "keyboard",
+            _backend.InstallKeyboardHook,
+            _backend.UninstallKeyboardHook,
+            static args => args.Handled,
+            static (args, handled) => args.Handled = handled);
+        _mouse = new HookSlot<MouseHookEvent>(
+            "mouse",
+            _backend.InstallMouseHook,
+            _backend.UninstallMouseHook,
+            static args => args.Handled,
+            static (args, handled) => args.Handled = handled);
+        _winEvent = new HookSlot<WinEventHookEvent>(
+            "WinEvent",
+            _backend.InstallWinEventHook,
+            _backend.UninstallWinEventHook,
+            static _ => false,
+            static (_, _) => { });
 
         _dispatchChannel = Channel.CreateUnbounded<Action>(new UnboundedChannelOptions
         {
@@ -55,13 +70,13 @@ public sealed partial class HookService : IHookService, IAsyncDisposable, IDispo
     }
 
     /// <inheritdoc />
-    public int KeyboardSubscriberCount => _keyboard.Snapshot.Length;
+    public int KeyboardSubscriberCount => _keyboard.SubscriberCount;
 
     /// <inheritdoc />
-    public int MouseSubscriberCount => _mouse.Snapshot.Length;
+    public int MouseSubscriberCount => _mouse.SubscriberCount;
 
     /// <inheritdoc />
-    public int WinEventSubscriberCount => _winEvent.Snapshot.Length;
+    public int WinEventSubscriberCount => _winEvent.SubscriberCount;
 
     /// <inheritdoc />
     public IDisposable SubscribeKeyboard(Action<KeyboardHookEvent> handler) => Subscribe(_keyboard, handler);
@@ -71,6 +86,14 @@ public sealed partial class HookService : IHookService, IAsyncDisposable, IDispo
 
     /// <inheritdoc />
     public IDisposable SubscribeWinEvent(Action<WinEventHookEvent> handler) => Subscribe(_winEvent, handler);
+
+    /// <inheritdoc />
+    public IDisposable SubscribeKeyboardInterception(Func<KeyboardHookEvent, bool> interceptor) =>
+        SubscribeInterception(_keyboard, interceptor);
+
+    /// <inheritdoc />
+    public IDisposable SubscribeMouseInterception(Func<MouseHookEvent, bool> interceptor) =>
+        SubscribeInterception(_mouse, interceptor);
 
     /// <inheritdoc />
     public void Dispose()
@@ -93,28 +116,47 @@ public sealed partial class HookService : IHookService, IAsyncDisposable, IDispo
         lock (_installGate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-
-            if (!slot.IsInstalled)
-            {
-                try
-                {
-                    slot.Install();
-                }
-                catch (Exception ex)
-                {
-                    // The handler is not added, so a failed install never leaves a phantom subscriber
-                    // that would keep the reference count above zero forever.
-                    LogInstallFailed(_logger, slot.Name, ex);
-                    throw;
-                }
-
-                slot.IsInstalled = true;
-            }
-
-            slot.Snapshot = [.. slot.Snapshot, handler];
+            EnsureInstalled(slot);
+            slot.Observers = [.. slot.Observers, handler];
         }
 
         return new Subscription(() => Unsubscribe(slot, handler));
+    }
+
+    private Subscription SubscribeInterception<TEvent>(HookSlot<TEvent> slot, Func<TEvent, bool> interceptor)
+    {
+        ArgumentNullException.ThrowIfNull(interceptor);
+
+        lock (_installGate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            EnsureInstalled(slot);
+            slot.Interceptors = [.. slot.Interceptors, interceptor];
+        }
+
+        return new Subscription(() => UnsubscribeInterception(slot, interceptor));
+    }
+
+    private void EnsureInstalled<TEvent>(HookSlot<TEvent> slot)
+    {
+        if (slot.IsInstalled)
+        {
+            return;
+        }
+
+        try
+        {
+            slot.Install();
+        }
+        catch (Exception ex)
+        {
+            // The handler is not added, so a failed install never leaves a phantom subscriber
+            // that would keep the reference count above zero forever.
+            LogInstallFailed(_logger, slot.Name, ex);
+            throw;
+        }
+
+        slot.IsInstalled = true;
     }
 
     private void Unsubscribe<TEvent>(HookSlot<TEvent> slot, Action<TEvent> handler)
@@ -126,23 +168,53 @@ public sealed partial class HookService : IHookService, IAsyncDisposable, IDispo
                 return;
             }
 
-            var current = slot.Snapshot;
+            var current = slot.Observers;
             var index = Array.IndexOf(current, handler);
             if (index < 0)
             {
                 return;
             }
 
-            var next = new Action<TEvent>[current.Length - 1];
-            Array.Copy(current, 0, next, 0, index);
-            Array.Copy(current, index + 1, next, index, current.Length - index - 1);
-            slot.Snapshot = next;
-
-            if (next.Length == 0)
-            {
-                UninstallSlot(slot);
-            }
+            slot.Observers = RemoveAt(current, index);
+            UninstallIfIdle(slot);
         }
+    }
+
+    private void UnsubscribeInterception<TEvent>(HookSlot<TEvent> slot, Func<TEvent, bool> interceptor)
+    {
+        lock (_installGate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            var current = slot.Interceptors;
+            var index = Array.IndexOf(current, interceptor);
+            if (index < 0)
+            {
+                return;
+            }
+
+            slot.Interceptors = RemoveAt(current, index);
+            UninstallIfIdle(slot);
+        }
+    }
+
+    private void UninstallIfIdle<TEvent>(HookSlot<TEvent> slot)
+    {
+        if (slot.SubscriberCount == 0)
+        {
+            UninstallSlot(slot);
+        }
+    }
+
+    private static T[] RemoveAt<T>(T[] source, int index)
+    {
+        var next = new T[source.Length - 1];
+        Array.Copy(source, 0, next, 0, index);
+        Array.Copy(source, index + 1, next, index, source.Length - index - 1);
+        return next;
     }
 
     private void UninstallSlot<TEvent>(HookSlot<TEvent> slot)
@@ -172,8 +244,30 @@ public sealed partial class HookService : IHookService, IAsyncDisposable, IDispo
     // Runs on the backend hook thread: must stay lock-free and return within milliseconds.
     private void EnqueueDispatch<TEvent>(HookSlot<TEvent> slot, TEvent args)
     {
-        var snapshot = slot.Snapshot;
-        if (_disposed || snapshot.Length == 0)
+        if (_disposed)
+        {
+            return;
+        }
+
+        // Interceptors decide synchronously whether the event reaches the application at all.
+        foreach (var interceptor in slot.Interceptors)
+        {
+            try
+            {
+                if (interceptor(args))
+                {
+                    slot.SetHandled(args, true);
+                    break;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogSubscriberFailed(_logger, interceptor.Target?.GetType().Name ?? "Static", ex);
+            }
+        }
+
+        var snapshot = slot.Observers;
+        if (snapshot.Length == 0)
         {
             return;
         }
@@ -216,9 +310,9 @@ public sealed partial class HookService : IHookService, IAsyncDisposable, IDispo
             _backend.MouseEvent -= OnMouseEvent;
             _backend.WinEvent -= OnWinEvent;
 
-            _keyboard.Snapshot = [];
-            _mouse.Snapshot = [];
-            _winEvent.Snapshot = [];
+            _keyboard.Clear();
+            _mouse.Clear();
+            _winEvent.Clear();
             UninstallSlot(_keyboard);
             UninstallSlot(_mouse);
             UninstallSlot(_winEvent);
@@ -236,9 +330,15 @@ public sealed partial class HookService : IHookService, IAsyncDisposable, IDispo
     [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to uninstall the {HookKind} hook.")]
     private static partial void LogUninstallFailed(ILogger logger, string hookKind, Exception exception);
 
-    private sealed class HookSlot<TEvent>(string name, Action install, Action uninstall)
+    private sealed class HookSlot<TEvent>(
+        string name,
+        Action install,
+        Action uninstall,
+        Func<TEvent, bool> getHandled,
+        Action<TEvent, bool> setHandled)
     {
-        private Action<TEvent>[] _snapshot = [];
+        private Action<TEvent>[] _observers = [];
+        private Func<TEvent, bool>[] _interceptors = [];
 
         public string Name { get; } = name;
 
@@ -246,14 +346,32 @@ public sealed partial class HookService : IHookService, IAsyncDisposable, IDispo
 
         public Action Uninstall { get; } = uninstall;
 
+        public Func<TEvent, bool> GetHandled { get; } = getHandled;
+
+        public Action<TEvent, bool> SetHandled { get; } = setHandled;
+
         // Only touched under _installGate.
         public bool IsInstalled { get; set; }
 
+        public int SubscriberCount => Observers.Length + Interceptors.Length;
+
         // Copy-on-write: written under _installGate, read lock-free by the hook thread.
-        public Action<TEvent>[] Snapshot
+        public Action<TEvent>[] Observers
         {
-            get => Volatile.Read(ref _snapshot);
-            set => Volatile.Write(ref _snapshot, value);
+            get => Volatile.Read(ref _observers);
+            set => Volatile.Write(ref _observers, value);
+        }
+
+        public Func<TEvent, bool>[] Interceptors
+        {
+            get => Volatile.Read(ref _interceptors);
+            set => Volatile.Write(ref _interceptors, value);
+        }
+
+        public void Clear()
+        {
+            Observers = [];
+            Interceptors = [];
         }
     }
 

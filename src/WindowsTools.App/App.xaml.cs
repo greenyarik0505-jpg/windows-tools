@@ -7,14 +7,19 @@ using WindowsTools.Core;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Hooks;
 using WindowsTools.Core.Hotkeys;
+using WindowsTools.Core.Installing;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Startup;
+using WindowsTools.Core.Theming;
 using WindowsTools.Core.Tray;
 using WindowsTools.Core.Updates;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Agents;
+using WindowsTools.Modules.Cleaner;
+using WindowsTools.Modules.Display;
+using WindowsTools.Modules.Input;
 using WindowsTools.Modules.Island;
 using WindowsTools.Modules.Monitor;
 using WindowsTools.Modules.Snap;
@@ -47,13 +52,16 @@ public partial class App : Application, IDisposable
         var collection = new ServiceCollection();
         var modules = CreateModules();
 
-        // Backends first: the container disposes services in reverse order, so hooks and hotkeys
-        // are released before the Win32 backends that own their threads.
+        // Backends first: the container disposes services in reverse order, so hooks and
+        // hotkeys are released before the Win32 backends that own their threads.
         collection.AddSingleton<IHookBackend, GlobalHookBackend>();
         collection.AddSingleton<IHotkeyBackend, GlobalHotkeyBackend>();
         collection.AddSingleton<ISnapWindowBackend, Win32SnapWindowBackend>();
         collection.AddWindowsToolsCore(modules);
         collection.AddSingleton<ThemeService>();
+        collection.AddSingleton<IAppThemeProvider>(sp => sp.GetRequiredService<ThemeService>());
+        collection.AddSingleton<IInstallRegistrationStore, WindowsInstallStore>();
+        collection.AddSingleton<AppInstallerService>();
         collection.AddSingleton<IAutostartStore, RegistryAutostartStore>();
         collection.AddSingleton<IAutostartService>(sp =>
             new AutostartService(
@@ -94,11 +102,20 @@ public partial class App : Application, IDisposable
                 sp.GetService<ILogger<IslandOverlayWindow>>(),
                 sp.GetService<ISettingsStore>(),
                 sp.GetService<ITrayHost>(),
-                sp.GetService<ILocalizationService>()));
+                sp.GetService<ILocalizationService>(),
+                themeProvider: sp.GetService<IAppThemeProvider>()));
         collection.AddSingleton<IModule>(sp =>
             new AgentsModule(
                 sp.GetRequiredService<IActivityHub>(),
-                sp.GetRequiredService<ILoggerFactory>()));
+                sp.GetRequiredService<ILoggerFactory>(),
+                settingsStore: sp.GetRequiredService<ISettingsStore>(),
+                trayHost: sp.GetRequiredService<ITrayHost>()));
+        collection.AddSingleton<IModule>(sp =>
+            new DisplayModule(
+                sp.GetRequiredService<ILocalizationService>(),
+                sp.GetRequiredService<ITrayHost>(),
+                sp.GetRequiredService<ISettingsStore>(),
+                sp.GetRequiredService<ILogger<DisplayModule>>()));
         collection.AddSingleton<IModule>(sp =>
             new SnapModule(
                 sp.GetRequiredService<IHotkeyService>(),
@@ -119,12 +136,31 @@ public partial class App : Application, IDisposable
             {
                 monitorModule.AttachServices(_services);
             }
+            else if (module is CleanerModule cleanerModule)
+            {
+                cleanerModule.AttachServices(_services);
+            }
+            else if (module is InputModule inputModule)
+            {
+                inputModule.AttachServices(_services);
+            }
         }
     }
 
     /// <inheritdoc />
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+        var localizationService = _services.GetRequiredService<ILocalizationService>();
+        AppStrings.Configure(localizationService);
+
+        var cli = InstallCliParser.Parse(Environment.GetCommandLineArgs());
+        if (cli.Mode != InstallCliMode.None)
+        {
+            await localizationService.InitializeAsync();
+            await HandleInstallerCliAsync(cli);
+            return;
+        }
+
         _singleInstanceGuard = SingleInstanceGuard.Acquire();
         if (!_singleInstanceGuard.IsPrimaryInstance)
         {
@@ -144,8 +180,6 @@ public partial class App : Application, IDisposable
         var logger = _services.GetRequiredService<ILogger<App>>();
         LogAppLaunching(logger);
 
-        var localizationService = _services.GetRequiredService<ILocalizationService>();
-        AppStrings.Configure(localizationService);
         await localizationService.InitializeAsync();
 
         var themeService = _services.GetRequiredService<ThemeService>();
@@ -161,6 +195,7 @@ public partial class App : Application, IDisposable
 
         var trayHost = _services.GetRequiredService<ITrayHost>();
         trayHost.SettingsRequested += OnSettingsRequested;
+        trayHost.BadgeChanged += OnTrayBadgeChanged;
 
         _trayFlyoutWindow = new TrayFlyoutWindow(trayHost, localizationService, themeService);
         _trayIconHost = new TrayIconHost(
@@ -172,7 +207,18 @@ public partial class App : Application, IDisposable
         _trayIconHost.SecondInstanceActivated += OnSecondInstanceActivated;
         _trayIconHost.SettingsClicked += OnTraySettingsClicked;
         _trayIconHost.ExitClicked += OnTrayExitClicked;
+        _trayIconHost.SetBadgeText(trayHost.BadgeText);
         localizationService.LanguageChanged += OnLanguageChanged;
+    }
+
+    private void OnTrayBadgeChanged(object? sender, EventArgs e)
+    {
+        if (sender is not ITrayHost trayHost)
+        {
+            return;
+        }
+
+        _trayFlyoutWindow?.DispatcherQueue.TryEnqueue(() => _trayIconHost?.SetBadgeText(trayHost.BadgeText));
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)
@@ -187,7 +233,7 @@ public partial class App : Application, IDisposable
     }
 
     private static IReadOnlyList<IModule> CreateModules() =>
-        (IModule[])[new ToolsModule(), new MonitorModule()];
+        (IModule[])[new ToolsModule(), new MonitorModule(), new CleanerModule(), new InputModule()];
 
     private void OnTrayPrimaryClicked(object? sender, (int X, int Y) anchor)
     {
@@ -229,8 +275,11 @@ public partial class App : Application, IDisposable
                 _services.GetRequiredService<ThemeService>(),
                 _services.GetRequiredService<IAutostartService>(),
                 _services.GetRequiredService<IModuleManager>(),
+                _services.GetRequiredService<IHotkeyService>(),
                 _services.GetRequiredService<AppUpdateCoordinator>(),
-                _services.GetRequiredService<ILogger<MainWindow>>());
+                _services.GetRequiredService<ILogger<MainWindow>>(),
+                _services.GetRequiredService<AppInstallerService>(),
+                async () => await ShutdownApplicationAsync());
             _settingsWindow.Closed += OnSettingsWindowClosed;
         }
 
@@ -245,6 +294,48 @@ public partial class App : Application, IDisposable
         {
             _settingsWindow.Closed -= OnSettingsWindowClosed;
             _settingsWindow = null;
+        }
+    }
+
+    private async Task HandleInstallerCliAsync(InstallCliOptions cli)
+    {
+        var installer = _services.GetRequiredService<AppInstallerService>();
+        if (cli.Mode == InstallCliMode.Install)
+        {
+            var version = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
+            var installedExe = await installer.InstallAsync(
+                AppContext.BaseDirectory,
+                "WindowsTools.App.exe",
+                version,
+                createDesktopShortcut: true);
+
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = installedExe,
+                UseShellExecute = true
+            });
+            await _services.DisposeAsync();
+            Exit();
+            return;
+        }
+
+        if (cli.Mode == InstallCliMode.Uninstall)
+        {
+            if (cli.KeepSettings is bool keep)
+            {
+                await installer.UninstallAsync(keepSettings: keep, runningBaseDirectory: AppContext.BaseDirectory);
+                await _services.DisposeAsync();
+                Exit();
+                return;
+            }
+
+            var hostWindow = new Window { Title = AppStrings.Get("Install_UninstallDialog_Title", "Uninstall WindowsTools") };
+            hostWindow.Content = new Microsoft.UI.Xaml.Controls.Grid();
+            hostWindow.Activate();
+            _ = await InstallerDialogHelper.RunUninstallFlowAsync(hostWindow.Content.XamlRoot, installer);
+            hostWindow.Close();
+            await _services.DisposeAsync();
+            Exit();
         }
     }
 
@@ -267,6 +358,7 @@ public partial class App : Application, IDisposable
         if (trayHost is not null)
         {
             trayHost.SettingsRequested -= OnSettingsRequested;
+            trayHost.BadgeChanged -= OnTrayBadgeChanged;
         }
 
         var localizationService = _services.GetService<ILocalizationService>();

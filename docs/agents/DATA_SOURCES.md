@@ -34,7 +34,7 @@ VS Code/CLI, OpenCode, Copilot CLI) та за офіційною докумен�
 | Модель | журнал `message.model` (В); статус-рядок `model.id` (К) | `threads.model` (В) | `session.model` (В) | — |
 | Токени сесії | журнал `message.usage` (В) | `threads.tokens_used` — лише сума (В) | `session.tokens_input/output/reasoning/cache_read/cache_write` (В) | — |
 | Вартість | рахуємо самі з токенів (#24); статус-рядок `cost.total_cost_usd` (К) | рахуємо самі | `session.cost` готове (В) | — |
-| Ліміти плану | статус-рядок `rate_limits.five_hour/seven_day/spend_limit` (К) | app-server `account/rateLimits/read` (К) | — (залежить від провайдера моделі) | REST billing API — під питанням (див. нижче) |
+| Ліміти плану | статус-рядок `rate_limits.five_hour/seven_day/spend_limit` (К) — локально ніде не зберігається | журнал: `token_count` → `rate_limits` (В); app-server `account/rateLimits/read` (К) | — (залежить від провайдера моделі) | REST billing API — під питанням (див. нижче) |
 
 ## Claude Code
 
@@ -109,6 +109,24 @@ stdin JSON з полями `session_id`, `model.id`, `cost.total_cost_usd`, `con
 
 ## Codex
 
+### Що використовує провайдер (#20, перевірено 2026-12-09, Codex CLI 0.153 і вихідний код 0.175)
+
+- **Живі сесії** — `%CODEX_HOME%\thread-writer-locks\<thread id>.lock` (за замовчуванням
+  `%USERPROFILE%\.codex`). Процес Codex тримає на файлі ОС-блокування, поки тред відкритий;
+  після закриття файл може лишитися, але без блокування. Перевіряємо **читанням** одного байта
+  (`ERROR_LOCK_VIOLATION` = тримають), самі блокування не беремо — інакше Codex не зміг би відкрити тред.
+  `.coordination.lock` — службовий, пропускаємо.
+- **Метадані** — `sessions\YYYY\MM\DD\rollout-<час>-<thread id>.jsonl`. Неактивні журнали Codex
+  стискає в `.jsonl.zst` і розпаковує назад перед дописуванням, тож живий тред має звичайний `.jsonl`.
+  Записи `{timestamp, type, payload}`: `session_meta` (`cwd`, `parent_thread_id` — субагент),
+  `turn_context` (`cwd`, `model`), `event_msg` з `task_started`/`task_complete`/`turn_aborted`
+  (стан) і `token_count` (`info.total_token_usage` — накопичувально), `response_item` з
+  `function_call`/`custom_tool_call` (`name` — поточна дія). Тексти (`content`, `arguments`,
+  `input`, `output`) не читаємо.
+- **«Чекає на тебе» з журналу не видно**: запити дозволу (`exec_approval_request` тощо) Codex у
+  журнал не пише. Для цього потрібні хуки Codex — окрема задача.
+- Старі версії без `thread-writer-locks`: живими вважаємо `.jsonl`, змінені за останні 10 хвилин.
+
 На цій машині Codex зберігає дані в SQLite, а тека `~/.codex/sessions` порожня — старі
 журнали `rollout-*.jsonl` мігровано. Номери у файлах (`state_5`, `thread_history_1`) —
 версії схеми, тож **шлях до файлу теж може змінитися**.
@@ -166,6 +184,38 @@ Codex теж має хуки (`SessionStart`, `PermissionRequest`, `SessionEnd`,
 сесії: у v1 — `session.idle`, `session.updated`, `permission.updated`; у v2 «хід завершено»
 перейменовано на `session.execution.succeeded`. Провайдер має підтримувати обидві назви.
 
+## Вартість за API-цінами (#24, перевірено 2026-12-09)
+
+Модуль показує, скільки коштували б токени сесії на звичайному API з оплатою за токени. Це **оцінка**
+(у рядку завжди «≈ … за цінами API»), а не рахунок: підписка тарифікується інакше.
+
+- Таблиця цін — `Pricing/ModelPrices.cs`, з датою й посиланнями на сторінки цін Anthropic і OpenAI.
+  Оновлювати разом із релізом. Моделі, якої немає в таблиці, ціни немає: показуємо «ціна невідома», а не нуль.
+- **Claude Code** — ціна рахується по кожній відповіді окремо з `message.usage`: різні моделі в одній
+  сесії, `cache_creation.ephemeral_5m/1h_input_tokens` (1-годинний кеш дорожчий), `speed` = `fast`
+  (ціна швидкого режиму) та `inference_geo` = `us` (×1,1). Для Claude Haiku 5.5 — ціна за розміром промпту (>100K).
+- **Codex** та **OpenCode** дають лише суму за сесію, тож ціна — за базовим тарифом (до 272K) без
+  записів у кеш. Довгі запити роблять реальну ціну вищою. Готове поле `session.cost` OpenCode не беремо,
+  щоб усі агенти рахувалися за однією таблицею.
+
+## Ліміти плану (#23, перевірено 2026-12-09)
+
+Без мережевих запитів і без читання файлів авторизації. Тому показуємо лише те, що агент сам пише на диск.
+
+- **Codex** — у журналі `rollout-*.jsonl` подія `event_msg` з `type` = `token_count` має поле `rate_limits`
+  (структура `RateLimitSnapshot` у `codex-rs/protocol/src/protocol.rs`; подія зберігається в журнал за
+  `codex-rs/rollout/src/policy.rs`): `limit_id`, `primary` / `secondary` з `used_percent`, `window_minutes`,
+  `resets_at` (Unix-секунди; старі версії — `resets_in_seconds`). Беремо лише ліміт плану (`limit_id` = `codex` або
+  відсутній), найсвіжіший серед живих тредів, і пам'ятаємо його, поки модуль увімкнений.
+- **Claude Code** — ліміти бачить лише команда статус-рядка (stdin), на диск вони не потрапляють
+  (`~/.claude.json` має тільки `userRateLimitTier`, без відсотків). Тож без обгортки статус-рядка (окрема зміна
+  конфігурації за згодою, як хуки #19) показати нічого не можемо — і нічого не показуємо.
+- **OpenCode** — лімітів немає: залежать від провайдера моделі.
+
+Значення приходить лише з відповіддю моделі, тому воно буває застарілим. Вважаємо оцінкою (`≈`) значення,
+старше 15 хвилин, і вікно після часу скидання (тоді використано ≈0 %). Пороги 80 % і 95 % породжують подію
+`AgentHub.LimitThresholdCrossed` (для сповіщень #25) один раз на кожне зростання рівня.
+
 ## GitHub Copilot
 
 - Локально (`%USERPROFILE%\.copilot`) є лише `config.json`, lock-файли IDE та логи процесів.
@@ -208,5 +258,5 @@ Codex теж має хуки (`SessionStart`, `PermissionRequest`, `SessionEnd`,
 | #20 Codex | `threads` + `thread_turns` у SQLite тільки на читання; app-server — опційно для лімітів |
 | #21 OpenCode | Таблиця `session` дає токени й вартість одразу; події — через `opencode serve`, якщо запущений |
 | #22 Copilot | Відкласти до перевірки REST API з реальним токеном |
-| #23 ліміти | Claude — обгортка статус-рядка; Codex — app-server. Обидва за окремою згодою |
+| #23 ліміти | Codex — з журналу (`token_count.rate_limits`), без мережі; Claude — лише через обгортку статус-рядка за згодою (не зроблено) |
 | #27 WSL | Ті самі провайдери з іншим коренем шляху й опитуванням замість watcher-а |

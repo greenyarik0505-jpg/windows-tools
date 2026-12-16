@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Input_FocusFollowsMouse" xml:space="preserve">
+    <value>Фокус на вікно під мишею</value>
+  </data>
+  <data name="Input_DisablePointerAcceleration" xml:space="preserve">
+    <value>Вимкнути прискорення вказівника</value>
+  </data>
+  <data name="Input_CloseProtection" xml:space="preserve">
+    <value>Вимагати друге натискання для Alt+F4, Ctrl+W або Ctrl+Q</value>
+  </data>
+  <data name="Input_Debounce" xml:space="preserve">
+    <value>Фільтрувати подвійні натискання зношених клавіш і кнопок</value>
+  </data>
+  <data name="Input_MouseBack" xml:space="preserve">
+    <value>Комбінація для кнопки «назад» (порожньо = назад)</value>
+  </data>
+  <data name="Input_MouseForward" xml:space="preserve">
+    <value>Комбінація для кнопки «вперед» (порожньо = вперед)</value>
+  </data>
+  <data name="Input_MouseHint" xml:space="preserve">
+    <value>Наприклад: Ctrl+Alt+Left. Некоректний текст ігнорується, кнопка працює як звичайно.</value>
+  </data>
+</root>
