@@ -30,6 +30,9 @@
   <data name="Input_SnippetLines" xml:space="preserve">
     <value>Сніпети (тригер=текст, по одному в рядку)</value>
   </data>
+  <data name="Input_SuperKey" xml:space="preserve">
+    <value>Caps Lock працює як Ctrl+Alt+Shift</value>
+  </data>
   <data name="Input_SmoothScroll" xml:space="preserve">
     <value>Плавна прокрутка</value>
   </data>

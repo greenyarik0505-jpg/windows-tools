@@ -67,6 +67,15 @@ public static class InputInjectionInterop
     }
 
     /// <summary>
+    /// Sends one key press or release.
+    /// </summary>
+    public static unsafe bool SendKey(int virtualKey, bool down)
+    {
+        var input = KeyInput(virtualKey, down);
+        return PInvoke.SendInput(1, &input, Marshal.SizeOf<INPUT>()) == 1;
+    }
+
+    /// <summary>
     /// Types text as Unicode characters, independent of the active keyboard layout.
     /// </summary>
     public static unsafe bool SendText(string text)

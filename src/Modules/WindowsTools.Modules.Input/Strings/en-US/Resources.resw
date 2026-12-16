@@ -30,6 +30,9 @@
   <data name="Input_SnippetLines" xml:space="preserve">
     <value>Snippets (trigger=text, one per line)</value>
   </data>
+  <data name="Input_SuperKey" xml:space="preserve">
+    <value>Caps Lock acts as Ctrl+Alt+Shift</value>
+  </data>
   <data name="Input_SmoothScroll" xml:space="preserve">
     <value>Smooth scrolling</value>
   </data>

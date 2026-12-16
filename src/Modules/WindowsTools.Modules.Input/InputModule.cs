@@ -50,6 +50,7 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
         services.TryAddSingleton<PointerAccelerationService>();
         services.TryAddSingleton<FocusFollowsMouseService>();
         services.TryAddSingleton<CloseProtectionService>();
+        services.TryAddSingleton<SuperKeyService>();
     }
 
     /// <summary>
@@ -86,6 +87,7 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
         _services?.GetService<PointerAccelerationService>()?.Restore();
         _services?.GetService<FocusFollowsMouseService>()?.Stop();
         _services?.GetService<CloseProtectionService>()?.Stop();
+        _services?.GetService<SuperKeyService>()?.Stop();
         _mouseInterception?.Dispose();
         _mouseInterception = null;
         _swallowedButtons.Clear();
@@ -156,6 +158,16 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
         }
 
         ApplyMouseButtons(settings);
+
+        var superKey = _services.GetRequiredService<SuperKeyService>();
+        if (settings.SuperKey)
+        {
+            superKey.Start();
+        }
+        else
+        {
+            superKey.Stop();
+        }
 
         _snippetsEnabled = settings.Snippets;
         _snippets = new SnippetExpander(SnippetParser.Parse(settings.SnippetLines));

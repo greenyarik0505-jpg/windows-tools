@@ -46,6 +46,11 @@ public sealed class InputSettings
     public bool SmoothScroll { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether Caps Lock acts as a Ctrl+Alt+Shift modifier.
+    /// </summary>
+    public bool SuperKey { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether vertical scrolling is inverted.
     /// </summary>
     public bool InvertScroll { get; set; }

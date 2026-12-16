@@ -98,10 +98,18 @@ public sealed class CloseProtectionGuard(TimeSpan confirmWindow, TimeProvider? t
 public static class SuperKeyMapper
 {
     /// <summary>
-    /// Gets the modifier combination (Ctrl+Alt+Shift+Win) that the Super key stands for.
+    /// Gets the modifier combination (Ctrl+Alt+Shift) that the Super key stands for.
     /// </summary>
+    /// <remarks>
+    /// The Windows key is left out on purpose: injecting it on its own opens the Start menu.
+    /// </remarks>
     public static HotkeyModifiers SuperModifiers =>
-        HotkeyModifiers.Control | HotkeyModifiers.Alt | HotkeyModifiers.Shift | HotkeyModifiers.Win;
+        HotkeyModifiers.Control | HotkeyModifiers.Alt | HotkeyModifiers.Shift;
+
+    /// <summary>
+    /// Gets the virtual keys of <see cref="SuperModifiers"/> in the order they are pressed.
+    /// </summary>
+    public static IReadOnlyList<int> ToVirtualKeys() => [0x11, 0x12, 0x10];
 }
 
 /// <summary>

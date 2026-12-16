@@ -20,6 +20,7 @@ internal sealed class InputSettingsView
     private readonly CheckBox _invertScroll;
     private readonly CheckBox _horizontalWithShift;
     private readonly CheckBox _smoothScroll;
+    private readonly CheckBox _superKey;
     private readonly CheckBox _snippets;
     private readonly TextBox _snippetLines = new()
     {
@@ -73,6 +74,11 @@ internal sealed class InputSettingsView
             Content = L("Input_SmoothScroll"),
             IsChecked = settings.SmoothScroll
         };
+        _superKey = new CheckBox
+        {
+            Content = L("Input_SuperKey"),
+            IsChecked = settings.SuperKey
+        };
         _snippets = new CheckBox
         {
             Content = L("Input_Snippets"),
@@ -102,6 +108,8 @@ internal sealed class InputSettingsView
         _horizontalWithShift.Unchecked += OnChanged;
         _smoothScroll.Checked += OnChanged;
         _smoothScroll.Unchecked += OnChanged;
+        _superKey.Checked += OnChanged;
+        _superKey.Unchecked += OnChanged;
         _snippets.Checked += OnChanged;
         _snippets.Unchecked += OnChanged;
         _snippetLines.LostFocus += OnSnippetsChanged;
@@ -116,6 +124,7 @@ internal sealed class InputSettingsView
         panel.Children.Add(_invertScroll);
         panel.Children.Add(_horizontalWithShift);
         panel.Children.Add(_smoothScroll);
+        panel.Children.Add(_superKey);
         panel.Children.Add(_snippets);
         panel.Children.Add(_snippetLines);
         panel.Children.Add(_mouseBack);
@@ -140,6 +149,7 @@ internal sealed class InputSettingsView
         _settings.InvertScroll = _invertScroll.IsChecked == true;
         _settings.HorizontalWithShift = _horizontalWithShift.IsChecked == true;
         _settings.SmoothScroll = _smoothScroll.IsChecked == true;
+        _settings.SuperKey = _superKey.IsChecked == true;
         await _apply(_settings);
     }
 

@@ -1,3 +1,4 @@
+using WindowsTools.Core.Hotkeys;
 using WindowsTools.Modules.Input;
 using Xunit;
 
@@ -131,6 +132,18 @@ public sealed class InputGuardsTests
         time.Advance(TimeSpan.FromSeconds(3));
         Assert.False(guard.ShouldAllowClose(1));
         Assert.True(guard.ShouldAllowClose(1));
+    }
+
+    /// <summary>
+    /// Verifies: the Super key maps to Ctrl+Alt+Shift and never injects the Windows key.
+    /// </summary>
+    [Fact]
+    public void SuperKeyMapsToCtrlAltShift()
+    {
+        Assert.Equal(
+            HotkeyModifiers.Control | HotkeyModifiers.Alt | HotkeyModifiers.Shift,
+            SuperKeyMapper.SuperModifiers);
+        Assert.Equal([0x11, 0x12, 0x10], SuperKeyMapper.ToVirtualKeys());
     }
 
     private sealed class FakeTimeProvider : TimeProvider
