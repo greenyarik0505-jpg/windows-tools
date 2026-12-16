@@ -34,6 +34,8 @@ public interface INetworkPortInterop
 /// </summary>
 public sealed class NetworkPortInterop : INetworkPortInterop
 {
+    private const uint _errorSuccess = 0;
+    private const uint _errorInsufficientBuffer = 122;
     /// <inheritdoc />
     public IReadOnlyList<OwnedPortEndpoint> QueryOwnedEndpoints()
     {
@@ -176,7 +178,7 @@ public sealed class NetworkPortInterop : INetworkPortInterop
             (uint)family,
             TCP_TABLE_CLASS.TCP_TABLE_OWNER_PID_ALL,
             0);
-        if (error != WIN32_ERROR.ERROR_INSUFFICIENT_BUFFER && error != WIN32_ERROR.NO_ERROR)
+        if (error != _errorInsufficientBuffer && error != _errorSuccess)
         {
             return false;
         }
@@ -189,7 +191,7 @@ public sealed class NetworkPortInterop : INetworkPortInterop
             (uint)family,
             TCP_TABLE_CLASS.TCP_TABLE_OWNER_PID_ALL,
             0);
-        return error == WIN32_ERROR.NO_ERROR;
+        return error == _errorSuccess;
     }
 
     private static unsafe bool TryGetUdpTable(ADDRESS_FAMILY family, out IntPtr table)
@@ -203,7 +205,7 @@ public sealed class NetworkPortInterop : INetworkPortInterop
             (uint)family,
             UDP_TABLE_CLASS.UDP_TABLE_OWNER_PID,
             0);
-        if (error != WIN32_ERROR.ERROR_INSUFFICIENT_BUFFER && error != WIN32_ERROR.NO_ERROR)
+        if (error != _errorInsufficientBuffer && error != _errorSuccess)
         {
             return false;
         }
@@ -216,7 +218,7 @@ public sealed class NetworkPortInterop : INetworkPortInterop
             (uint)family,
             UDP_TABLE_CLASS.UDP_TABLE_OWNER_PID,
             0);
-        return error == WIN32_ERROR.NO_ERROR;
+        return error == _errorSuccess;
     }
 
     private static unsafe IPAddress ToIpv6Address(in __byte_16 ucLocalAddr)
