@@ -45,7 +45,9 @@ internal sealed class CalendarExpandedView : StackPanel
             var t = DateOnly.FromDateTime(DateTime.Now);
             _displayedMonth = new DateOnly(t.Year, t.Month, 1);
             Rebuild();
+            IslandAnimations.PopIn(_grid, fromScale: 0.96f, overshootScale: 1.02f);
         };
+        IslandAnimations.AttachTactileFeedback(todayBtn, hoverScale: 1.06f, pressScale: 0.93f);
 
         _dismissButton = MakeIconBtn(subtle, "\uE711", () => _service.SetPinned(false));
         ToolTipService.SetToolTip(_dismissButton, IslandStrings.Get("Island_Calendar_DismissTooltip", "Dismiss"));
@@ -84,6 +86,10 @@ internal sealed class CalendarExpandedView : StackPanel
     {
         _displayedMonth = _displayedMonth.AddMonths(delta);
         Rebuild();
+        if (IsLoaded)
+        {
+            IslandAnimations.FadeIn(_grid, fromOffsetY: 0f, fromOffsetX: delta > 0 ? 12f : -12f);
+        }
     }
 
     private void Rebuild()
@@ -166,6 +172,11 @@ internal sealed class CalendarExpandedView : StackPanel
                     TextTrimming = TextTrimming.CharacterEllipsis
                 });
             }
+
+            if (IsLoaded)
+            {
+                IslandAnimations.FadeSlideStagger(_eventsPanel.Children, fromOffsetY: 6f);
+            }
         }
         else
         {
@@ -178,6 +189,7 @@ internal sealed class CalendarExpandedView : StackPanel
     {
         var btn = new Button { Style = style, Padding = new Thickness(6, 3, 6, 3), Content = new FontIcon { Glyph = glyph, FontSize = 11 } };
         btn.Click += (_, _) => onClick();
+        IslandAnimations.AttachTactileFeedback(btn, hoverScale: 1.08f, pressScale: 0.9f);
         return btn;
     }
 }

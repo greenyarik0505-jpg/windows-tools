@@ -62,6 +62,11 @@ internal sealed class AccessoryExpandedView : StackPanel
             row.Children.Add(valText);
             _rowsPanel.Children.Add(row);
         }
+
+        if (IsLoaded && _rowsPanel.Children.Count > 0)
+        {
+            IslandAnimations.FadeSlideStagger(_rowsPanel.Children, fromOffsetY: 6f);
+        }
     }
 
     private StackPanel BuildBannerRow(AccessoryBannerState banner, Style? subtleStyle)
@@ -94,6 +99,7 @@ internal sealed class AccessoryExpandedView : StackPanel
         };
         ToolTipService.SetToolTip(dismissBtn, IslandStrings.Get("Island_Accessory_DismissTooltip", "Dismiss"));
         dismissBtn.Click += (_, _) => _service.DismissBanner();
+        IslandAnimations.AttachTactileFeedback(dismissBtn, hoverScale: 1.08f, pressScale: 0.9f);
         Grid.SetColumn(dismissBtn, 2);
         row.Children.Add(dismissBtn);
 
