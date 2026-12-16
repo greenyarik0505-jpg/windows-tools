@@ -66,6 +66,11 @@ public sealed partial class IslandOverlayWindow : Window
     private AgentsExpandedView? _agentsView;
     private bool _isPulsing;
     private bool _isWaitingNudgeActive;
+    private bool _isActiveBreathing;
+    private string _lastCollapsedTitle = string.Empty;
+    private string _lastExpandedTitle = string.Empty;
+    private bool _wasExtraBadgeVisible;
+    private bool _wasWaitingBadgeVisible;
     private bool _isWindowShown;
     private (int Width, int Height)? _currentSizePx;
     private (int Width, int Height) _animationFrom;
@@ -187,6 +192,7 @@ public sealed partial class IslandOverlayWindow : Window
         _sizeAnimationTimer.Tick -= OnSizeAnimationTick;
         SyncCollapsedPulse(false);
         SyncWaitingNudge(false);
+        SyncActiveBreathing(false);
         IslandAnimations.StopAllAnimations(PillContainer);
         IslandAnimations.StopAllAnimations(StatusDot);
         IslandAnimations.StopAllAnimations(ExpandedIcon);
@@ -253,6 +259,25 @@ public sealed partial class IslandOverlayWindow : Window
         CollapsedWaitingText.Text = IslandStrings.Get("Island_WaitingBadge", "Waiting");
         ToolTipService.SetToolTip(CollapseButton, IslandStrings.Get("Island_CollapseTooltip", "Collapse"));
         _agentsView?.ApplyLocalizedStrings();
+    }
+
+    /// <summary>
+    /// Re-synchronizes ambient animations on the open overlay after animation preferences change.
+    /// </summary>
+    internal void RefreshAnimationStyle()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_disposed)
+            {
+                RenderState();
+            }
+        });
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)
@@ -782,6 +807,7 @@ public sealed partial class IslandOverlayWindow : Window
         var featured = _viewModel.FeaturedActivity;
         var secondary = _viewModel.SecondaryActivities;
         var expanded = _viewModel.IsExpanded;
+        var previousFeaturedId = _lastFeaturedId;
 
         _lastExpanded = expanded;
         _lastFeaturedId = featured?.Id;
@@ -795,6 +821,10 @@ public sealed partial class IslandOverlayWindow : Window
         {
             CollapsedTitleText.Text = IslandStrings.Get("Island_IdleTitle", "WindowsTools");
             ExpandedTitleText.Text = IslandStrings.Get("Island_IdleTitle", "WindowsTools");
+            _lastCollapsedTitle = CollapsedTitleText.Text;
+            _lastExpandedTitle = ExpandedTitleText.Text;
+            _wasExtraBadgeVisible = false;
+            _wasWaitingBadgeVisible = false;
             ExpandedSubtitleText.Text = IslandStrings.Get("Island_IdleSubtitle", "No active events");
             ExpandedSubtitleText.Visibility = Visibility.Visible;
             CollapsedExtraBadge.Visibility = Visibility.Collapsed;
@@ -812,24 +842,43 @@ public sealed partial class IslandOverlayWindow : Window
             StatusDot.Fill = GetStatusDotBrush(isWaiting: false);
             SyncCollapsedPulse(false);
             SyncWaitingNudge(false);
+            SyncActiveBreathing(false);
             _targetWidth = expanded ? _expandedWidth : _collapsedWidth;
             _targetHeight = expanded ? _expandedHeight : _collapsedHeight;
             return;
         }
 
+        var sameFeatured = string.Equals(previousFeaturedId, featured.Id, StringComparison.OrdinalIgnoreCase);
+
         var agentSessions = _viewModel.AgentSessions;
         var multiAgentMode = AgentSessionTracker.IsAgentActivity(featured) && agentSessions.Count > 1;
         var agentSummary = multiAgentMode ? AgentSessionSummary.From(agentSessions) : default;
         var isWaiting = multiAgentMode ? agentSummary.Waiting > 0 : featured.State == ActivityState.WaitingForUser;
+        var isActive = !isWaiting && featured.State == ActivityState.Active;
 
         StatusDot.Fill = GetStatusDotBrush(isWaiting);
         CollapsedWaitingBadge.Visibility = isWaiting ? Visibility.Visible : Visibility.Collapsed;
+        if (isWaiting && !_wasWaitingBadgeVisible && _isWindowShown)
+        {
+            IslandAnimations.PopIn(expanded ? WaitingBadge : CollapsedWaitingBadge, fromScale: 0.72f, overshootScale: 1.12f);
+        }
+
+        _wasWaitingBadgeVisible = isWaiting;
         SyncCollapsedPulse(isWaiting && !expanded);
         SyncWaitingNudge(isWaiting);
+        SyncActiveBreathing(isActive && !expanded);
 
-        CollapsedTitleText.Text = multiAgentMode
+        var collapsedTitle = multiAgentMode
             ? AgentElapsedFormatter.FormatSummary(agentSummary)
             : featured.Title;
+        CollapsedTitleText.Text = collapsedTitle;
+        if (sameFeatured && !expanded && _isWindowShown && !string.IsNullOrEmpty(_lastCollapsedTitle) &&
+            !string.Equals(_lastCollapsedTitle, collapsedTitle, StringComparison.Ordinal))
+        {
+            IslandAnimations.CrossSlideText(CollapsedTitleText);
+        }
+
+        _lastCollapsedTitle = collapsedTitle;
         ExpandedIcon.Glyph = string.IsNullOrWhiteSpace(featured.IconGlyph) ? "" : featured.IconGlyph;
 
         var collapsedExtraCount = multiAgentMode
@@ -838,12 +887,21 @@ public sealed partial class IslandOverlayWindow : Window
         if (collapsedExtraCount > 0)
         {
             var fmt = IslandStrings.Get("Island_MoreActivitiesFormat", "+{0}");
-            CollapsedExtraText.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, fmt, collapsedExtraCount);
+            var nextExtra = string.Format(System.Globalization.CultureInfo.CurrentCulture, fmt, collapsedExtraCount);
+            var extraChanged = !_wasExtraBadgeVisible || !string.Equals(CollapsedExtraText.Text, nextExtra, StringComparison.Ordinal);
+            CollapsedExtraText.Text = nextExtra;
             CollapsedExtraBadge.Visibility = Visibility.Visible;
+            if (extraChanged && !expanded && _isWindowShown)
+            {
+                IslandAnimations.PopIn(CollapsedExtraBadge, fromScale: 0.72f, overshootScale: 1.12f);
+            }
+
+            _wasExtraBadgeVisible = true;
         }
         else
         {
             CollapsedExtraBadge.Visibility = Visibility.Collapsed;
+            _wasExtraBadgeVisible = false;
         }
 
         // Agent sessions get a dedicated list instead of the generic card, unless the publisher brings its own view.
@@ -891,6 +949,13 @@ public sealed partial class IslandOverlayWindow : Window
             _agentsView?.CloseDetail();
             DisposeDetailEscapeHook();
             ExpandedTitleText.Text = featured.Title;
+            if (sameFeatured && expanded && _isWindowShown && !string.IsNullOrEmpty(_lastExpandedTitle) &&
+                !string.Equals(_lastExpandedTitle, featured.Title, StringComparison.Ordinal))
+            {
+                IslandAnimations.CrossSlideText(ExpandedTitleText);
+            }
+
+            _lastExpandedTitle = featured.Title;
             ExpandedSubtitleText.Text = featured.Subtitle ?? string.Empty;
             ExpandedSubtitleText.Visibility = string.IsNullOrWhiteSpace(featured.Subtitle)
                 ? Visibility.Collapsed
@@ -1017,6 +1082,25 @@ public sealed partial class IslandOverlayWindow : Window
         }
     }
 
+    private void SyncActiveBreathing(bool shouldBreathe)
+    {
+        shouldBreathe = shouldBreathe && IslandAnimations.AreEnabled && IslandAnimations.Style == IslandAnimationStyle.Dynamic;
+        if (shouldBreathe == _isActiveBreathing)
+        {
+            return;
+        }
+
+        _isActiveBreathing = shouldBreathe;
+        if (shouldBreathe)
+        {
+            IslandAnimations.StartBreathingGlow(StatusDot);
+        }
+        else
+        {
+            IslandAnimations.StopBreathingGlow(StatusDot);
+        }
+    }
+
     private void OnIndicatorClicked(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string id })
@@ -1032,6 +1116,7 @@ public sealed partial class IslandOverlayWindow : Window
             StopSizeAnimation();
             SyncCollapsedPulse(false);
             SyncWaitingNudge(false);
+            SyncActiveBreathing(false);
             _currentSizePx = null;
             _isWindowShown = false;
             AppWindow.Hide();
@@ -1146,12 +1231,8 @@ public sealed partial class IslandOverlayWindow : Window
 
         // Expanding uses a brisk spring curve for Dynamic Island liveliness; collapses stay crisp without undershooting.
         var fullModeTransition = _lastExpanded == growing;
-        _animationDuration = fullModeTransition
-            ? (growing ? IslandMotion.SpringExpandDuration : IslandMotion.CollapseDuration)
-            : IslandMotion.ResizeDuration;
-        _animationEasing = growing
-            ? (fullModeTransition ? IslandMotion.SpringOut : IslandMotion.SpringReturn)
-            : IslandMotion.EasyEase;
+        _animationDuration = IslandMotion.ResolveDuration(IslandAnimations.Style, growing, fullModeTransition);
+        _animationEasing = IslandMotion.ResolveEasing(IslandAnimations.Style, growing, fullModeTransition);
         _sizeAnimationClock.Restart();
         if (!_sizeAnimationTimer.IsRunning)
         {

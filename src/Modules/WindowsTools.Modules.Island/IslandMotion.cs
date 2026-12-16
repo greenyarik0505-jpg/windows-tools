@@ -1,6 +1,21 @@
 namespace WindowsTools.Modules.Island;
 
 /// <summary>
+/// Motion intensity presets for Island animations.
+/// </summary>
+public enum IslandAnimationStyle
+{
+    /// <summary>Disables Island animations regardless of Windows settings.</summary>
+    Off = 0,
+
+    /// <summary>Uses smooth Fluent curves without spring overshoot or ambient loops.</summary>
+    Gentle = 1,
+
+    /// <summary>Uses full Dynamic Island spring curves, bounces, staggers, and breathing status glow.</summary>
+    Dynamic = 2
+}
+
+/// <summary>
 /// Pure timing and layout math for Island animations, kept free of WinUI so it can be unit tested.
 /// </summary>
 public static class IslandMotion
@@ -82,6 +97,46 @@ public static class IslandMotion
         var clampedIndex = Math.Clamp(index, 0, Math.Max(0, maxSteps));
         var perStep = step ?? StaggerStep;
         return (baseDelay ?? TimeSpan.Zero) + TimeSpan.FromTicks(perStep.Ticks * clampedIndex);
+    }
+
+    /// <summary>
+    /// Chooses the window-resize easing curve for the active animation style.
+    /// </summary>
+    public static Func<double, double> ResolveEasing(IslandAnimationStyle style, bool growing, bool fullModeTransition)
+    {
+        if (!growing)
+        {
+            return EasyEase;
+        }
+
+        return style switch
+        {
+            IslandAnimationStyle.Dynamic => fullModeTransition ? SpringOut : SpringReturn,
+            _ => Decelerate
+        };
+    }
+
+    /// <summary>
+    /// Chooses the window-resize duration for the active animation style.
+    /// </summary>
+    public static TimeSpan ResolveDuration(IslandAnimationStyle style, bool growing, bool fullModeTransition)
+    {
+        if (style == IslandAnimationStyle.Off)
+        {
+            return TimeSpan.Zero;
+        }
+
+        if (!fullModeTransition)
+        {
+            return ResizeDuration;
+        }
+
+        if (!growing)
+        {
+            return CollapseDuration;
+        }
+
+        return style == IslandAnimationStyle.Dynamic ? SpringExpandDuration : ExpandDuration;
     }
 
     /// <summary>

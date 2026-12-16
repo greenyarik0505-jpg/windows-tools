@@ -13,20 +13,32 @@ namespace WindowsTools.Modules.Island;
 internal static class IslandAnimations
 {
     private static readonly TimeSpan _pulsePeriod = TimeSpan.FromMilliseconds(1600);
+    private static readonly TimeSpan _breathingPeriod = TimeSpan.FromMilliseconds(2200);
     private static readonly TimeSpan _attentionPeriod = TimeSpan.FromMilliseconds(2400);
     private static readonly TimeSpan _fadeDuration = TimeSpan.FromMilliseconds(220);
+    private static readonly TimeSpan _textMorphDuration = TimeSpan.FromMilliseconds(190);
     private static readonly TimeSpan _popDuration = TimeSpan.FromMilliseconds(300);
     private static readonly TimeSpan _pressDuration = TimeSpan.FromMilliseconds(210);
     private static readonly TimeSpan _hoverDuration = TimeSpan.FromMilliseconds(160);
     private static readonly Lazy<UISettings?> _uiSettings = new(CreateUiSettings);
 
     /// <summary>
-    /// Gets a value indicating whether the user allows animations ("Animation effects" in Windows settings).
+    /// Gets or sets the user-selected animation style for Island transitions and ambient effects.
+    /// </summary>
+    public static IslandAnimationStyle Style { get; set; } = IslandAnimationStyle.Dynamic;
+
+    /// <summary>
+    /// Gets a value indicating whether Island animations are currently enabled by both settings and Windows preferences.
     /// </summary>
     public static bool AreEnabled
     {
         get
         {
+            if (Style == IslandAnimationStyle.Off)
+            {
+                return false;
+            }
+
             try
             {
                 return _uiSettings.Value?.AnimationsEnabled ?? true;
@@ -190,12 +202,13 @@ internal static class IslandAnimations
         var compositor = visual.Compositor;
         var length = duration ?? _popDuration;
         var startDelay = delay ?? TimeSpan.Zero;
+        var effectiveOvershoot = Style == IslandAnimationStyle.Dynamic ? overshootScale : Math.Min(overshootScale, 1.02f);
         var springEase = compositor.CreateCubicBezierEasingFunction(new Vector2(0.18f, 1.24f), new Vector2(0.32f, 1f));
         var fadeEase = compositor.CreateCubicBezierEasingFunction(new Vector2(0.1f, 0.9f), new Vector2(0.2f, 1f));
 
         var scale = compositor.CreateVector3KeyFrameAnimation();
         scale.InsertKeyFrame(0f, new Vector3(fromScale, fromScale, 1f));
-        scale.InsertKeyFrame(0.65f, new Vector3(overshootScale, overshootScale, 1f), fadeEase);
+        scale.InsertKeyFrame(0.65f, new Vector3(effectiveOvershoot, effectiveOvershoot, 1f), fadeEase);
         scale.InsertKeyFrame(1f, Vector3.One, springEase);
         scale.Duration = length;
         scale.DelayTime = startDelay;
@@ -294,7 +307,7 @@ internal static class IslandAnimations
     public static void StartAttentionNudge(UIElement element)
     {
         var visual = ElementCompositionPreview.GetElementVisual(element);
-        if (!AreEnabled)
+        if (!AreEnabled || Style != IslandAnimationStyle.Dynamic)
         {
             StopAttentionNudge(element);
             return;
@@ -324,6 +337,60 @@ internal static class IslandAnimations
         var visual = ElementCompositionPreview.GetElementVisual(element);
         visual.StopAnimation(nameof(Visual.Scale));
         visual.Scale = Vector3.One;
+    }
+
+    /// <summary>
+    /// Smoothly morphs a title or status text block upward with fade when its caption updates in place.
+    /// </summary>
+    public static void CrossSlideText(UIElement element, float fromOffsetY = -6f, TimeSpan? duration = null)
+    {
+        FadeIn(element, fromOffsetY: fromOffsetY, duration: duration ?? _textMorphDuration);
+    }
+
+    /// <summary>
+    /// Starts a gentle ambient breathing scale and opacity loop on <paramref name="element"/> for active work.
+    /// </summary>
+    public static void StartBreathingGlow(UIElement element, float minOpacity = 0.62f, float peakScale = 1.14f)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        if (!AreEnabled || Style != IslandAnimationStyle.Dynamic)
+        {
+            StopBreathingGlow(element);
+            return;
+        }
+
+        EnsureCenterPoint(element, visual);
+        var compositor = visual.Compositor;
+        var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.45f, 0f), new Vector2(0.55f, 1f));
+
+        var scale = compositor.CreateVector3KeyFrameAnimation();
+        scale.InsertKeyFrame(0f, Vector3.One);
+        scale.InsertKeyFrame(0.5f, new Vector3(peakScale, peakScale, 1f), ease);
+        scale.InsertKeyFrame(1f, Vector3.One, ease);
+        scale.Duration = _breathingPeriod;
+        scale.IterationBehavior = AnimationIterationBehavior.Forever;
+
+        var opacity = compositor.CreateScalarKeyFrameAnimation();
+        opacity.InsertKeyFrame(0f, 1f);
+        opacity.InsertKeyFrame(0.5f, minOpacity, ease);
+        opacity.InsertKeyFrame(1f, 1f, ease);
+        opacity.Duration = _breathingPeriod;
+        opacity.IterationBehavior = AnimationIterationBehavior.Forever;
+
+        visual.StartAnimation(nameof(Visual.Scale), scale);
+        visual.StartAnimation(nameof(Visual.Opacity), opacity);
+    }
+
+    /// <summary>
+    /// Stops the ambient breathing glow started by <see cref="StartBreathingGlow"/> and restores steady appearance.
+    /// </summary>
+    public static void StopBreathingGlow(UIElement element)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        visual.StopAnimation(nameof(Visual.Scale));
+        visual.StopAnimation(nameof(Visual.Opacity));
+        visual.Scale = Vector3.One;
+        visual.Opacity = 1f;
     }
 
     /// <summary>

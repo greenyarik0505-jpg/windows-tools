@@ -69,4 +69,19 @@ public sealed class IslandMotionTests
             IslandMotion.StaggerDelay(IslandMotion.MaxStaggeredItems, baseDelay),
             IslandMotion.StaggerDelay(IslandMotion.MaxStaggeredItems + 10, baseDelay));
     }
+
+    /// <summary>Verifies ResolveEasing and ResolveDuration select spring vs fluent curves per animation style.</summary>
+    [Fact]
+    public void ResolveEasingAndDurationRespectAnimationStyle()
+    {
+        Assert.Equal(TimeSpan.Zero, IslandMotion.ResolveDuration(IslandAnimationStyle.Off, growing: true, fullModeTransition: true));
+        Assert.Equal(IslandMotion.ExpandDuration, IslandMotion.ResolveDuration(IslandAnimationStyle.Gentle, growing: true, fullModeTransition: true));
+        Assert.Equal(IslandMotion.SpringExpandDuration, IslandMotion.ResolveDuration(IslandAnimationStyle.Dynamic, growing: true, fullModeTransition: true));
+        Assert.Equal(IslandMotion.CollapseDuration, IslandMotion.ResolveDuration(IslandAnimationStyle.Dynamic, growing: false, fullModeTransition: true));
+
+        var dynamicMid = IslandMotion.ResolveEasing(IslandAnimationStyle.Dynamic, growing: true, fullModeTransition: true)(0.45);
+        var gentleMid = IslandMotion.ResolveEasing(IslandAnimationStyle.Gentle, growing: true, fullModeTransition: true)(0.45);
+        Assert.True(dynamicMid > 1.0, $"Expected dynamic spring curve to overshoot above 1.0 at t=0.45, got {dynamicMid:F4}");
+        Assert.InRange(gentleMid, 0.0, 1.0);
+    }
 }
