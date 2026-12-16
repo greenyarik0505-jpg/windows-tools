@@ -21,16 +21,17 @@
     <Border
       x:Name="PillContainer"
       CornerRadius="21"
-      BorderThickness="0"
+      BorderThickness="1"
       Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}"
       Padding="14,6">
       <Grid>
         <!-- Music bars sit over the status dot while media plays; the opaque backdrop hides the dot. A collapsed child leaves the border empty. -->
         <Border
+          x:Name="CollapsedMusicBarsBorder"
           Canvas.ZIndex="1"
           HorizontalAlignment="Left"
           VerticalAlignment="Center"
-          Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
+          Background="#FF0B0F18">
           <media:MusicBarsView x:Name="CollapsedMusicBars" x:FieldModifier="internal" Visibility="Collapsed" />
         </Border>
 

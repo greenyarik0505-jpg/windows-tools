@@ -12,6 +12,7 @@ using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Startup;
+using WindowsTools.Core.Theming;
 using WindowsTools.Core.Tray;
 using WindowsTools.Core.Updates;
 using WindowsTools.Interop;
@@ -55,6 +56,7 @@ public partial class App : Application, IDisposable
         collection.AddSingleton<IHotkeyBackend, GlobalHotkeyBackend>();
         collection.AddWindowsToolsCore(modules);
         collection.AddSingleton<ThemeService>();
+        collection.AddSingleton<IAppThemeProvider>(sp => sp.GetRequiredService<ThemeService>());
         collection.AddSingleton<IInstallRegistrationStore, WindowsInstallStore>();
         collection.AddSingleton<AppInstallerService>();
         collection.AddSingleton<IAutostartStore, RegistryAutostartStore>();
@@ -97,7 +99,8 @@ public partial class App : Application, IDisposable
                 sp.GetService<ILogger<IslandOverlayWindow>>(),
                 sp.GetService<ISettingsStore>(),
                 sp.GetService<ITrayHost>(),
-                sp.GetService<ILocalizationService>()));
+                sp.GetService<ILocalizationService>(),
+                themeProvider: sp.GetService<IAppThemeProvider>()));
         collection.AddSingleton<IModule>(sp =>
             new AgentsModule(
                 sp.GetRequiredService<IActivityHub>(),

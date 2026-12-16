@@ -9,6 +9,7 @@ using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
+using WindowsTools.Core.Theming;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Island.Accessories;
@@ -40,6 +41,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     private readonly ISettingsStore? _settingsStore;
     private readonly ITrayHost? _trayHost;
     private readonly ILocalizationService? _localization;
+    private readonly IAppThemeProvider? _themeProvider;
     private readonly ITimerAlertPlayer? _injectedAlertPlayer;
     private readonly TimeProvider? _timeProvider;
     private readonly IMediaSessionSource? _injectedMediaSource;
@@ -91,6 +93,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     /// <param name="localization">Optional localization service for live language updates.</param>
     /// <param name="alertPlayer">Optional timer alert player; a Windows player is created when omitted and a UI dispatcher is available.</param>
     /// <param name="timeProvider">Optional time provider; defaults to the system clock.</param>
+    /// <param name="themeProvider"></param>
     [ActivatorUtilitiesConstructor]
     public IslandModule(
         IActivityHub activityHub,
@@ -100,7 +103,8 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         ITrayHost? trayHost = null,
         ILocalizationService? localization = null,
         ITimerAlertPlayer? alertPlayer = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        IAppThemeProvider? themeProvider = null)
         : this(
             activityHub,
             mediaSessionSource: null,
@@ -110,7 +114,9 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
             trayHost,
             localization,
             alertPlayer,
-            timeProvider)
+            timeProvider,
+            notificationSource: null,
+            themeProvider: themeProvider)
     {
     }
 
@@ -127,6 +133,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     /// <param name="alertPlayer">Optional timer alert player; a Windows player is created when omitted and a UI dispatcher is available.</param>
     /// <param name="timeProvider">Optional time provider; defaults to the system clock.</param>
     /// <param name="notificationSource"></param>
+    /// <param name="themeProvider">Optional theme provider for live light/dark switching.</param>
     public IslandModule(
         IActivityHub activityHub,
         IMediaSessionSource? mediaSessionSource,
@@ -137,7 +144,8 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         ILocalizationService? localization = null,
         ITimerAlertPlayer? alertPlayer = null,
         TimeProvider? timeProvider = null,
-        ISystemNotificationSource? notificationSource = null)
+        ISystemNotificationSource? notificationSource = null,
+        IAppThemeProvider? themeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(activityHub);
         _activityHub = activityHub;
@@ -150,6 +158,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         _localization = localization;
         _injectedAlertPlayer = alertPlayer;
         _timeProvider = timeProvider;
+        _themeProvider = themeProvider;
     }
 
     /// <inheritdoc />
@@ -344,7 +353,8 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
                         _gestureEvaluator,
                         HandleGestureActionAsync,
                         _placementSettings,
-                        SavePlacementSettings);
+                        SavePlacementSettings,
+                        _themeProvider);
                     if (_collapsedMusicBars is null && _mediaPublisher is not null && _musicBarsPreferences is not null)
                     {
                         _collapsedMusicBars = new CollapsedMusicBarsPresenter(
