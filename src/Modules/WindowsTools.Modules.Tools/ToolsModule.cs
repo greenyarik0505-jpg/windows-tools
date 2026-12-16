@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using WindowsTools.Core.Hotkeys;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
@@ -15,6 +16,7 @@ using WindowsTools.Modules.Tools.PortManager;
 using WindowsTools.Modules.Tools.QuickPanel;
 using WindowsTools.Modules.Tools.Scratchpad;
 using WindowsTools.Modules.Tools.ColorPicker;
+using WindowsTools.Modules.Tools.RadialMenu;
 using WindowsTools.Modules.Tools.Wallpaper;
 
 namespace WindowsTools.Modules.Tools;
@@ -69,6 +71,8 @@ public sealed class ToolsModule : IModule
         services.TryAddSingleton<WallpaperController>();
         services.TryAddSingleton<IScreenColorSamplerInterop, ScreenColorSamplerInterop>();
         services.TryAddSingleton<ColorPickerController>();
+        services.TryAddSingleton<RadialMenuController>();
+        services.TryAddSingleton<RadialMenuHost>();
     }
 
     /// <inheritdoc />
@@ -138,6 +142,17 @@ public sealed class ToolsModule : IModule
             }));
 
         var trayHost = _services.GetRequiredService<ITrayHost>();
+        var radialMenu = _services.GetRequiredService<RadialMenuController>();
+        var radialHost = _services.GetRequiredService<RadialMenuHost>();
+        ConfigureRadialMenu(radialMenu, controller, cleaningMode, trayHost, settings, localization);
+
+        var hotkeyService = _services.GetRequiredService<IHotkeyService>();
+        hotkeyService.Register(
+            ModuleId,
+            "radial-menu",
+            new HotkeyGesture(HotkeyModifiers.Control | HotkeyModifiers.Shift, 0x52),
+            () => radialHost.Show(radialMenu, localization));
+
         RegisterSections(trayHost, controller, settingsStore, localization, settings);
 
         _cleaningModeStateHandler = (_, active) => SetCleaningOverlay(active, localization);
@@ -148,7 +163,10 @@ public sealed class ToolsModule : IModule
         }
 
         _languageChangedHandler = (_, _) =>
+        {
+            ConfigureRadialMenu(radialMenu, controller, cleaningMode, trayHost, settings, localization);
             RegisterSections(trayHost, controller, settingsStore, localization, settings);
+        };
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -186,7 +204,54 @@ public sealed class ToolsModule : IModule
         }
 
         CloseCleaningOverlay();
+
+        _services?.GetService<IHotkeyService>()?.UnregisterModule(ModuleId);
+        _services?.GetService<RadialMenuHost>()?.Close();
+
         return Task.CompletedTask;
+    }
+
+    private static void ConfigureRadialMenu(
+        RadialMenuController radialMenu,
+        KeepAwakeController keepAwake,
+        CleaningModeController cleaningMode,
+        ITrayHost trayHost,
+        KeepAwakeSettings settings,
+        ILocalizationService localization)
+    {
+        radialMenu.ClearActions();
+        radialMenu.RegisterAction(new RadialAction(
+            "keep-awake",
+            localization.GetString(ModuleId, "KeepAwake_Title"),
+            () =>
+            {
+                if (keepAwake.IsActive)
+                {
+                    keepAwake.Disable();
+                }
+                else
+                {
+                    keepAwake.Enable(settings.KeepDisplayOn, settings.Duration);
+                }
+            }));
+        radialMenu.RegisterAction(new RadialAction(
+            "open-settings",
+            localization.GetString(ModuleId, "RadialMenu_OpenSettings"),
+            () => trayHost.RequestSettings()));
+        radialMenu.RegisterAction(new RadialAction(
+            "cleaning-mode",
+            localization.GetString(ModuleId, "CleaningMode_Title"),
+            () =>
+            {
+                if (cleaningMode.IsActive)
+                {
+                    cleaningMode.Disable();
+                }
+                else
+                {
+                    cleaningMode.Enable(TimeSpan.FromMinutes(1));
+                }
+            }));
     }
 
     private void RegisterSections(
@@ -212,6 +277,8 @@ public sealed class ToolsModule : IModule
         var wallpaper = services.GetRequiredService<WallpaperController>();
         var colorPicker = services.GetRequiredService<ColorPickerController>();
         var screenSampler = services.GetRequiredService<IScreenColorSamplerInterop>();
+        var radialMenu = services.GetRequiredService<RadialMenuController>();
+        var radialHost = services.GetRequiredService<RadialMenuHost>();
 
         lock (_trayGate)
         {
@@ -270,6 +337,12 @@ public sealed class ToolsModule : IModule
                 localization.GetString(ModuleId, "ColorPicker_Title"),
                 Order: 18,
                 () => ColorPickerFlyoutBuilder.Build(colorPicker, screenSampler, localization))));
+
+            _traySectionRegistrations.Add(trayHost.RegisterSection(new TraySectionDescriptor(
+                $"{ModuleId}.radial-menu",
+                localization.GetString(ModuleId, "RadialMenu_Title"),
+                Order: 19,
+                () => RadialMenuFlyoutBuilder.Build(radialMenu, radialHost, localization))));
         }
     }
 
