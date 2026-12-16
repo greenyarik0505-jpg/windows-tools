@@ -11,8 +11,8 @@
     <Style x:Key="ModuleCardStyle" TargetType="Border">
       <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-      <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+      <Setter Property="Background" Value="{ThemeResource WtCardBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{ThemeResource WtCardBorderBrush}" />
     </Style>
     <Style x:Key="ModuleCardRowStyle" TargetType="Grid">
       <Setter Property="Padding" Value="{StaticResource CardContentPadding}" />
@@ -73,12 +73,44 @@
 
   <StackPanel Spacing="{StaticResource SectionSpacing}">
     <StackPanel Spacing="4">
-      <TextBlock x:Name="HeaderText" Style="{StaticResource TitleTextBlockStyle}" />
+      <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock x:Name="HeaderText" Style="{StaticResource TitleTextBlockStyle}" />
+        <TextBlock
+          x:Name="ActiveSummaryText"
+          Grid.Column="1"
+          VerticalAlignment="Bottom"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          Style="{StaticResource CaptionTextBlockStyle}" />
+      </Grid>
       <TextBlock
         x:Name="IntroText"
         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
         TextWrapping="Wrap" />
     </StackPanel>
+
+    <Grid ColumnSpacing="8">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <AutoSuggestBox
+        x:Name="SearchBox"
+        QueryIcon="Find"
+        TextChanged="OnSearchTextChanged" />
+      <ComboBox
+        x:Name="FilterComboBox"
+        Grid.Column="1"
+        MinWidth="140"
+        SelectionChanged="OnFilterSelectionChanged">
+        <ComboBoxItem x:Name="FilterAllItem" Tag="all" />
+        <ComboBoxItem x:Name="FilterEnabledItem" Tag="enabled" />
+        <ComboBoxItem x:Name="FilterDisabledItem" Tag="disabled" />
+      </ComboBox>
+    </Grid>
 
     <!-- Cards slide smoothly when a neighbour grows or shrinks (for example when module settings expand). -->
     <StackPanel x:Name="ModuleList" Spacing="{StaticResource ItemSpacing}">

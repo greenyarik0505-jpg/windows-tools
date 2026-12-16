@@ -19,5 +19,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Modules\WindowsTools.Modules.Monitor\WindowsTools.Modules.Monitor.csproj" />
+    <ProjectReference Include="..\..\src\WindowsTools.ThermalHelper\WindowsTools.ThermalHelper.csproj" />
   </ItemGroup>
 </Project>

@@ -212,7 +212,7 @@ public sealed class MonitorWidgetsService : IAsyncDisposable
             return;
         }
 
-        if (!_settings.PublishToIsland || !_latest.TryGetValue(_settings.IslandMetric, out var sample))
+        if (!_settings.PublishToIsland)
         {
             if (_lastPublishedIslandTitle is not null)
             {
@@ -222,7 +222,11 @@ public sealed class MonitorWidgetsService : IAsyncDisposable
             return;
         }
 
-        var title = $"{GetMetricTitle(sample.Id)}: {sample.ValueText}";
+        var valueText = _latest.TryGetValue(_settings.IslandMetric, out var sample)
+            ? sample.ValueText
+            : _localization.GetString(MonitorModule.ModuleId, "Widget_MetricUnavailable");
+
+        var title = $"{GetMetricTitle(_settings.IslandMetric)}: {valueText}";
         if (string.Equals(title, _lastPublishedIslandTitle, StringComparison.Ordinal))
         {
             return;
