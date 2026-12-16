@@ -62,6 +62,26 @@ public sealed class MouseFeaturesTests
     }
 
     /// <summary>
+    /// Verifies: Shift-horizontal wins over inversion, inversion applies to vertical only, and other messages pass.
+    /// </summary>
+    [Fact]
+    public void WheelRouterPrefersShiftHorizontalThenInversion()
+    {
+        Assert.Equal(
+            WheelTransform.Horizontal,
+            MouseWheelRouter.Decide(MouseWheelRouter.VerticalWheelMessage, 120, shiftHeld: true, invertVertical: true, horizontalWithShift: true));
+        Assert.Equal(
+            WheelTransform.InvertVertical,
+            MouseWheelRouter.Decide(MouseWheelRouter.VerticalWheelMessage, 120, shiftHeld: false, invertVertical: true, horizontalWithShift: true));
+        Assert.Equal(
+            WheelTransform.None,
+            MouseWheelRouter.Decide(MouseWheelRouter.VerticalWheelMessage, 120, shiftHeld: true, invertVertical: false, horizontalWithShift: false));
+        Assert.Equal(
+            WheelTransform.None,
+            MouseWheelRouter.Decide(0x020E, 120, shiftHeld: true, invertVertical: true, horizontalWithShift: true));
+    }
+
+    /// <summary>
     /// Verifies: a configured chord is parsed per button, and empty or invalid text keeps the native action.
     /// </summary>
     [Fact]

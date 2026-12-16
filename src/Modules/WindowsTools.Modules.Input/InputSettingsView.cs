@@ -17,6 +17,8 @@ internal sealed class InputSettingsView
     private readonly CheckBox _disablePointerAcceleration;
     private readonly CheckBox _closeProtection;
     private readonly CheckBox _debounce;
+    private readonly CheckBox _invertScroll;
+    private readonly CheckBox _horizontalWithShift;
     private readonly TextBox _mouseBack = new();
     private readonly TextBox _mouseForward = new();
 
@@ -48,6 +50,16 @@ internal sealed class InputSettingsView
             Content = L("Input_Debounce"),
             IsChecked = settings.Debounce
         };
+        _invertScroll = new CheckBox
+        {
+            Content = L("Input_InvertScroll"),
+            IsChecked = settings.InvertScroll
+        };
+        _horizontalWithShift = new CheckBox
+        {
+            Content = L("Input_HorizontalWithShift"),
+            IsChecked = settings.HorizontalWithShift
+        };
         _mouseBack.Header = L("Input_MouseBack");
         _mouseBack.Text = settings.MouseBack;
         _mouseForward.Header = L("Input_MouseForward");
@@ -64,6 +76,10 @@ internal sealed class InputSettingsView
         _closeProtection.Unchecked += OnChanged;
         _debounce.Checked += OnChanged;
         _debounce.Unchecked += OnChanged;
+        _invertScroll.Checked += OnChanged;
+        _invertScroll.Unchecked += OnChanged;
+        _horizontalWithShift.Checked += OnChanged;
+        _horizontalWithShift.Unchecked += OnChanged;
         _mouseBack.LostFocus += OnMouseMappingChanged;
         _mouseForward.LostFocus += OnMouseMappingChanged;
 
@@ -72,6 +88,8 @@ internal sealed class InputSettingsView
         panel.Children.Add(_disablePointerAcceleration);
         panel.Children.Add(_closeProtection);
         panel.Children.Add(_debounce);
+        panel.Children.Add(_invertScroll);
+        panel.Children.Add(_horizontalWithShift);
         panel.Children.Add(_mouseBack);
         panel.Children.Add(_mouseForward);
         panel.Children.Add(new TextBlock
@@ -91,6 +109,8 @@ internal sealed class InputSettingsView
         _settings.DisablePointerAcceleration = _disablePointerAcceleration.IsChecked == true;
         _settings.CloseProtection = _closeProtection.IsChecked == true;
         _settings.Debounce = _debounce.IsChecked == true;
+        _settings.InvertScroll = _invertScroll.IsChecked == true;
+        _settings.HorizontalWithShift = _horizontalWithShift.IsChecked == true;
         await _apply(_settings);
     }
 

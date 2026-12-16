@@ -24,6 +24,12 @@
   <data name="Input_Debounce" xml:space="preserve">
     <value>Фільтрувати подвійні натискання зношених клавіш і кнопок</value>
   </data>
+  <data name="Input_InvertScroll" xml:space="preserve">
+    <value>Інвертувати прокрутку</value>
+  </data>
+  <data name="Input_HorizontalWithShift" xml:space="preserve">
+    <value>Shift + колесо прокручує горизонтально</value>
+  </data>
   <data name="Input_MouseBack" xml:space="preserve">
     <value>Комбінація для кнопки «назад» (порожньо = назад)</value>
   </data>

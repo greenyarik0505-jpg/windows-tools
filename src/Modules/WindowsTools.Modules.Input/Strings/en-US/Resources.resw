@@ -24,6 +24,12 @@
   <data name="Input_Debounce" xml:space="preserve">
     <value>Filter double presses from worn keys and buttons</value>
   </data>
+  <data name="Input_InvertScroll" xml:space="preserve">
+    <value>Invert scrolling</value>
+  </data>
+  <data name="Input_HorizontalWithShift" xml:space="preserve">
+    <value>Shift + wheel scrolls horizontally</value>
+  </data>
   <data name="Input_MouseBack" xml:space="preserve">
     <value>Back button chord (empty = Back)</value>
   </data>

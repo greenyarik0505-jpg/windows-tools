@@ -54,6 +54,11 @@ public static class PointerInterop
     }
 
     /// <summary>
+    /// Returns <see langword="true"/> while the key is held down.
+    /// </summary>
+    public static bool IsKeyDown(int virtualKey) => PInvoke.GetKeyState(virtualKey) < 0;
+
+    /// <summary>
     /// Gets the current foreground window, or <see cref="nint.Zero"/>.
     /// </summary>
     public static unsafe nint GetForegroundWindow() => (nint)PInvoke.GetForegroundWindow().Value;

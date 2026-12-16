@@ -42,6 +42,30 @@ public static class InputInjectionInterop
         }
     }
 
+    /// <summary>
+    /// Sends one wheel step.
+    /// </summary>
+    /// <param name="delta">Wheel delta; positive means up for vertical and left for horizontal.</param>
+    /// <param name="horizontal">Whether to scroll horizontally.</param>
+    /// <returns><see langword="true"/> when Windows accepted the event.</returns>
+    public static unsafe bool SendMouseWheel(int delta, bool horizontal)
+    {
+        var input = new INPUT
+        {
+            type = INPUT_TYPE.INPUT_MOUSE,
+            Anonymous = new INPUT._Anonymous_e__Union
+            {
+                mi = new MOUSEINPUT
+                {
+                    mouseData = (uint)delta,
+                    dwFlags = horizontal ? MOUSE_EVENT_FLAGS.MOUSEEVENTF_HWHEEL : MOUSE_EVENT_FLAGS.MOUSEEVENTF_WHEEL,
+                },
+            },
+        };
+
+        return PInvoke.SendInput(1, &input, Marshal.SizeOf<INPUT>()) == 1;
+    }
+
     private static INPUT KeyInput(int virtualKey, bool down) => new()
     {
         type = INPUT_TYPE.INPUT_KEYBOARD,

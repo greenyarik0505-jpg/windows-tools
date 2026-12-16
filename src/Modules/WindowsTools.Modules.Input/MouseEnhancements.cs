@@ -75,6 +75,58 @@ public sealed class MouseButtonMapper
 }
 
 /// <summary>
+/// What to do with an incoming wheel event (#77).
+/// </summary>
+public enum WheelTransform
+{
+    /// <summary>Keep the original event.</summary>
+    None,
+
+    /// <summary>Replace it with a vertical wheel of the opposite sign.</summary>
+    InvertVertical,
+
+    /// <summary>Replace it with a horizontal wheel of the same delta.</summary>
+    Horizontal,
+}
+
+/// <summary>
+/// Decides how the wheel should be transformed from the user's settings (#77).
+/// </summary>
+public static class MouseWheelRouter
+{
+    /// <summary><c>WM_MOUSEWHEEL</c>.</summary>
+    public const int VerticalWheelMessage = 0x020A;
+
+    /// <summary>
+    /// Decides whether a wheel event is passed through, inverted, or turned into horizontal scrolling.
+    /// </summary>
+    /// <param name="message">The mouse message.</param>
+    /// <param name="delta">The wheel delta.</param>
+    /// <param name="shiftHeld">Whether Shift is held.</param>
+    /// <param name="invertVertical">Whether vertical scrolling is inverted.</param>
+    /// <param name="horizontalWithShift">Whether Shift turns the wheel into horizontal scrolling.</param>
+    public static WheelTransform Decide(
+        int message,
+        int delta,
+        bool shiftHeld,
+        bool invertVertical,
+        bool horizontalWithShift)
+    {
+        if (message != VerticalWheelMessage || delta == 0)
+        {
+            return WheelTransform.None;
+        }
+
+        if (horizontalWithShift && shiftHeld)
+        {
+            return WheelTransform.Horizontal;
+        }
+
+        return invertVertical ? WheelTransform.InvertVertical : WheelTransform.None;
+    }
+}
+
+/// <summary>
 /// Turns the user's per-button text into a key chord and back into virtual keys (#80).
 /// </summary>
 public static class MouseButtonMapping

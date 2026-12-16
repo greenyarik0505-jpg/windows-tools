@@ -172,11 +172,13 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
             return;
         }
 
-        var hasMapping =
+        var needsMouseHook =
+            settings.InvertScroll ||
+            settings.HorizontalWithShift ||
             MouseButtonMapping.Resolve(MouseButtonMapping.BackButton, settings.MouseBack, settings.MouseForward) is not null ||
             MouseButtonMapping.Resolve(MouseButtonMapping.ForwardButton, settings.MouseBack, settings.MouseForward) is not null;
 
-        if (hasMapping)
+        if (needsMouseHook)
         {
             _mouseInterception ??= _services.GetRequiredService<IHookService>().SubscribeMouseInterception(OnMouseButton);
         }
@@ -192,7 +194,17 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
     {
         const int wmXButtonDown = 0x020B;
         const int wmXButtonUp = 0x020C;
-        if (args.IsInjected || args.Message is not (wmXButtonDown or wmXButtonUp))
+        if (args.IsInjected)
+        {
+            return false;
+        }
+
+        if (args.Message == MouseWheelRouter.VerticalWheelMessage)
+        {
+            return OnWheel(args);
+        }
+
+        if (args.Message is not (wmXButtonDown or wmXButtonUp))
         {
             return false;
         }
@@ -214,6 +226,34 @@ public sealed class InputModule : IModule, IModuleSettingsProvider
         }
 
         return _swallowedButtons.Remove(button);
+    }
+
+    private bool OnWheel(MouseHookEvent args)
+    {
+        if (_settings is not { } settings)
+        {
+            return false;
+        }
+
+        var delta = (short)((uint)args.MouseData >> 16);
+        var shiftHeld =
+            PointerInterop.IsKeyDown(0x10) ||
+            PointerInterop.IsKeyDown(0xA0) ||
+            PointerInterop.IsKeyDown(0xA1);
+
+        var transform = MouseWheelRouter.Decide(
+            args.Message,
+            delta,
+            shiftHeld,
+            settings.InvertScroll,
+            settings.HorizontalWithShift);
+
+        return transform switch
+        {
+            WheelTransform.Horizontal => InputInjectionInterop.SendMouseWheel(delta, horizontal: true),
+            WheelTransform.InvertVertical => InputInjectionInterop.SendMouseWheel(-delta, horizontal: false),
+            _ => false,
+        };
     }
 
     private async Task ApplyAndSaveAsync(InputSettings settings)
