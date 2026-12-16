@@ -6,7 +6,7 @@ namespace WindowsTools.Modules.Tools.Tests;
 public sealed class RadialMenuControllerTests
 {
     [Fact]
-    public void GetSectorIndex_RespectsDeadzoneAndAngles()
+    public void GetSectorIndexRespectsDeadzoneAndAngles()
     {
         Assert.Equal(-1, RadialMenuController.GetSectorIndex(5, 5, 4, deadzoneRadius: 16));
         Assert.Equal(0, RadialMenuController.GetSectorIndex(10, -50, 4));
@@ -16,7 +16,7 @@ public sealed class RadialMenuControllerTests
     }
 
     [Fact]
-    public void ExecuteAtOffset_InvokesSelectedAction()
+    public void ExecuteAtOffsetInvokesSelectedAction()
     {
         var controller = new RadialMenuController();
         var invoked = string.Empty;

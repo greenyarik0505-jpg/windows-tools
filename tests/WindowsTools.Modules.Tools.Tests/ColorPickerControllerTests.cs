@@ -18,7 +18,7 @@ public sealed class ColorPickerControllerTests
     }
 
     [Fact]
-    public void ColorSample_FormatsHexRgbAndHsl()
+    public void ColorSampleFormatsHexRgbAndHsl()
     {
         var red = new ColorSample(255, 0, 0);
         Assert.Equal("#FF0000", red.ToHex());
@@ -27,7 +27,7 @@ public sealed class ColorPickerControllerTests
     }
 
     [Fact]
-    public void RecordPick_DeduplicatesAndCapsHistory()
+    public void RecordPickDeduplicatesAndCapsHistory()
     {
         var controller = new ColorPickerController(new FakeSampler());
         for (byte i = 0; i < 15; i++)
@@ -44,7 +44,7 @@ public sealed class ColorPickerControllerTests
     }
 
     [Fact]
-    public void TrySampleUnderCursor_UsesInteropSampler()
+    public void TrySampleUnderCursorUsesInteropSampler()
     {
         var controller = new ColorPickerController(new FakeSampler());
         Assert.False(controller.TrySampleUnderCursor(out _));
