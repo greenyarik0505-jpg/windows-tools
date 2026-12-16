@@ -522,13 +522,20 @@ public sealed class MonitorModule : IModule, IDisposable
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed
         };
-        launchHelperBtn.Click += (_, _) =>
+        launchHelperBtn.Click += async (_, _) =>
         {
-            if (!ThermalMonitorService.TryLaunchElevatedHelper())
+            if (ThermalMonitorService.TryLaunchElevatedHelper())
             {
-                helperHintText.Text = localization.GetString(ModuleId, "Thermal_HelperMissing");
-                helperHintText.Visibility = Visibility.Visible;
+                helperHintText.Visibility = Visibility.Collapsed;
+                await Task.Delay(750);
+                await thermalService.RefreshOnceAsync();
+                return;
             }
+
+            helperHintText.Text = ThermalMonitorService.IsHelperInstalled()
+                ? localization.GetString(ModuleId, "Thermal_HelperDenied")
+                : localization.GetString(ModuleId, "Thermal_HelperMissing");
+            helperHintText.Visibility = Visibility.Visible;
         };
 
         void Render()
@@ -549,6 +556,17 @@ public sealed class MonitorModule : IModule, IDisposable
 
             launchHelperBtn.Visibility = Visibility.Collapsed;
             helperHintText.Visibility = Visibility.Collapsed;
+            if (snap.Readings.Count == 0)
+            {
+                sensorsPanel.Children.Add(new TextBlock
+                {
+                    Text = localization.GetString(ModuleId, "Thermal_NoSensors"),
+                    Opacity = 0.75,
+                    TextWrapping = TextWrapping.Wrap
+                });
+                return;
+            }
+
             foreach (var r in snap.Readings.Take(4))
             {
                 sensorsPanel.Children.Add(CreateMetricRow(
@@ -557,17 +575,62 @@ public sealed class MonitorModule : IModule, IDisposable
             }
         }
 
-        void OnUpdated(object? sender, EventArgs e) => box.DispatcherQueue?.TryEnqueue(Render);
+        void OnUpdated(object? sender, EventArgs e) => box.DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (box.XamlRoot?.IsHostVisible == true)
+            {
+                Render();
+            }
+        });
+
+        XamlRoot? trackedRoot = null;
+        var thermalVisible = false;
+        async Task UpdateThermalVisibilityAsync(bool isVisible)
+        {
+            if (isVisible == thermalVisible)
+            {
+                return;
+            }
+
+            thermalVisible = isVisible;
+            await thermalService.SetFlyoutVisibleAsync(isVisible);
+        }
+
+        async void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
+        {
+            await UpdateThermalVisibilityAsync(sender.IsHostVisible);
+            if (sender.IsHostVisible)
+            {
+                Render();
+            }
+        }
+
         box.Loaded += async (_, _) =>
         {
             thermalService.Updated += OnUpdated;
+            if (box.XamlRoot is not null)
+            {
+                trackedRoot = box.XamlRoot;
+                trackedRoot.Changed += OnRootChanged;
+                await UpdateThermalVisibilityAsync(trackedRoot.IsHostVisible);
+            }
+            else
+            {
+                await UpdateThermalVisibilityAsync(true);
+            }
+
             Render();
-            await thermalService.SetFlyoutVisibleAsync(true);
         };
         box.Unloaded += async (_, _) =>
         {
             thermalService.Updated -= OnUpdated;
-            await thermalService.SetFlyoutVisibleAsync(false);
+            if (trackedRoot is not null)
+            {
+                trackedRoot.Changed -= OnRootChanged;
+                trackedRoot = null;
+            }
+
+            await UpdateThermalVisibilityAsync(false);
         };
 
         box.Children.Add(new TextBlock { Text = localization.GetString(ModuleId, "Thermal_Header"), FontWeight = FontWeights.SemiBold, Opacity = 0.8 });
@@ -739,7 +802,7 @@ public sealed class MonitorModule : IModule, IDisposable
             }
 
             viewerRegistered = isVisible;
-            service.SetViewerActive(isVisible);
+            service.SetViewerActive(isVisible, sampleSynchronously: false);
         }
 
         void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
@@ -751,7 +814,7 @@ public sealed class MonitorModule : IModule, IDisposable
             }
         }
 
-        refreshBtn.Click += (_, _) => service.SampleNow();
+        refreshBtn.Click += (_, _) => _ = Task.Run(service.SampleNow);
 
         panel.Loaded += (_, _) =>
         {
@@ -931,7 +994,7 @@ public sealed class MonitorModule : IModule, IDisposable
             }
 
             viewerRegistered = isVisible;
-            service.SetViewerActive(isVisible);
+            service.SetViewerActive(isVisible, sampleSynchronously: false);
         }
 
         void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
@@ -943,7 +1006,7 @@ public sealed class MonitorModule : IModule, IDisposable
             }
         }
 
-        refreshBtn.Click += (_, _) => service.SampleNow();
+        refreshBtn.Click += (_, _) => _ = Task.Run(service.SampleNow);
 
         panel.Loaded += (_, _) =>
         {
@@ -1137,7 +1200,7 @@ public sealed class MonitorModule : IModule, IDisposable
         {
             if (visible == viewerRegistered) { return; }
             viewerRegistered = visible;
-            gpuService.SetViewerActive(visible);
+            gpuService.SetViewerActive(visible, sampleSynchronously: false);
         }
 
         void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
@@ -1146,7 +1209,7 @@ public sealed class MonitorModule : IModule, IDisposable
             if (sender.IsHostVisible) { ApplyGpu(gpuService.LatestSnapshot); }
         }
 
-        refreshBtn.Click += (_, _) => gpuService.SampleNow();
+        refreshBtn.Click += (_, _) => _ = Task.Run(gpuService.SampleNow);
         panel.Loaded += (_, _) =>
         {
             gpuService.SnapshotChanged += OnGpuChanged;
