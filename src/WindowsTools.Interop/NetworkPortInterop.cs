@@ -15,7 +15,7 @@ public readonly record struct OwnedPortEndpoint(
     bool IsTcp,
     IPAddress LocalAddress,
     ushort LocalPort,
-    MIB_TCP_STATE? TcpState,
+    int? TcpState,
     uint OwningProcessId);
 
 /// <summary>
@@ -72,7 +72,7 @@ public sealed class NetworkPortInterop : INetworkPortInterop
                     true,
                     new IPAddress(row.dwLocalAddr),
                     NetworkToHostPort(row.dwLocalPort),
-                    row.dwState,
+                    (int)row.dwState,
                     row.dwOwningPid));
                 rowPtr += rowSize;
             }
@@ -110,7 +110,7 @@ public sealed class NetworkPortInterop : INetworkPortInterop
                     true,
                     ToIpv6Address(row),
                     NetworkToHostPort(row.dwLocalPort),
-                    row.dwState,
+                    (int)row.dwState,
                     row.dwOwningPid));
                 rowPtr += rowSize;
             }

@@ -35,7 +35,7 @@ public sealed class SystemPortService : IPortService
                 ct.ThrowIfCancellationRequested();
                 var protocol = endpoint.IsTcp ? "TCP" : "UDP";
                 var stateKey = endpoint.IsTcp && endpoint.TcpState is { } tcpState
-                    ? PortStateKeys.ForTcp((int)tcpState)
+                    ? PortStateKeys.ForTcp(tcpState)
                     : PortStateKeys.UdpListen;
 
                 var pid = (int)endpoint.OwningProcessId;
