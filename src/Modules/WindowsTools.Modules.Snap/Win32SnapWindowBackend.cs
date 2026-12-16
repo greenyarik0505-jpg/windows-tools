@@ -31,6 +31,16 @@ internal sealed class Win32SnapWindowBackend : ISnapWindowBackend
     }
 
     /// <inheritdoc />
+    public bool TryGetMonitorAtCursor(out SnapRect monitorBounds, out SnapRect workArea, out int dpi)
+    {
+        var ok = SnapWindowInterop.TryGetMonitorInfoAtCursor(out var monitor, out var work, out var value);
+        monitorBounds = ToSnapRect(monitor);
+        workArea = ToSnapRect(work);
+        dpi = value;
+        return ok;
+    }
+
+    /// <inheritdoc />
     public bool TryGetNextMonitorWorkArea(nint hwnd, int direction, out SnapRect workArea)
     {
         var ok = SnapWindowInterop.TryGetNextMonitorWorkArea(hwnd, direction, out var area);

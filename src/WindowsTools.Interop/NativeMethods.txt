@@ -97,6 +97,8 @@ WM_WINDOWPOSCHANGING
 EnumDisplayMonitors
 IsWindow
 MONITORENUMPROC
+GetDpiForMonitor
+MONITOR_DPI_TYPE
 CreateToolhelp32Snapshot
 Process32FirstW
 Process32NextW

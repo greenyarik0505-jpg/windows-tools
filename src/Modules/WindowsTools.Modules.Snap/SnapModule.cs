@@ -4,6 +4,7 @@ using WindowsTools.Core.Hooks;
 using WindowsTools.Core.Hotkeys;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
+using WindowsTools.Core.Settings;
 
 namespace WindowsTools.Modules.Snap;
 
@@ -27,6 +28,9 @@ public interface ISnapWindowBackend
     /// <summary>Gets the work area of the next (<c>1</c>) or previous (<c>-1</c>) monitor.</summary>
     bool TryGetNextMonitorWorkArea(nint hwnd, int direction, out SnapRect workArea);
 
+    /// <summary>Gets the monitor under the cursor: full bounds, work area and effective DPI.</summary>
+    bool TryGetMonitorAtCursor(out SnapRect monitorBounds, out SnapRect workArea, out int dpi);
+
     /// <summary>Moves and resizes the window to <paramref name="targetRect"/>.</summary>
     void MoveWindow(nint hwnd, SnapRect targetRect);
 
@@ -43,12 +47,14 @@ public interface ISnapWindowBackend
 /// <param name="windowBackend">Win32 window queries and placement.</param>
 /// <param name="logger">Logger instance.</param>
 /// <param name="localization">Optional localization service for UI strings.</param>
+/// <param name="settingsStore">Optional store for custom zone layouts.</param>
 public sealed partial class SnapModule(
     IHotkeyService hotkeyService,
     IHookService hookService,
     ISnapWindowBackend windowBackend,
     ILogger<SnapModule> logger,
-    ILocalizationService? localization = null) : IModule
+    ILocalizationService? localization = null,
+    ISettingsStore? settingsStore = null) : IModule
 {
     /// <summary>
     /// Stable module identifier, also used as the localization scope.
@@ -64,6 +70,8 @@ public sealed partial class SnapModule(
     private readonly Lock _gate = new();
     private IDisposable? _winEventSubscription;
     private bool _stringsRegistered;
+    private CustomZoneStore? _zoneStore;
+    private int _customZoneIndex = -1;
 
     /// <inheritdoc />
     public string Id => ModuleId;
@@ -79,8 +87,15 @@ public sealed partial class SnapModule(
     }
 
     /// <inheritdoc />
-    public Task StartAsync(CancellationToken ct)
+    public async Task StartAsync(CancellationToken ct)
     {
+        if (settingsStore is not null)
+        {
+            _zoneStore = new CustomZoneStore(settingsStore);
+            await _zoneStore.InitializeAsync(ct).ConfigureAwait(false);
+        }
+
+        RegisterSnapHotkey("snap-custom-next", HotkeyModifiers.Win | HotkeyModifiers.Alt, 0x5A, SnapToNextCustomZone);
         RegisterSnapHotkey("snap-left", HotkeyModifiers.Win | HotkeyModifiers.Alt, 0x25, () => SnapForeground(SnapPreset.LeftHalf));
         RegisterSnapHotkey("snap-right", HotkeyModifiers.Win | HotkeyModifiers.Alt, 0x27, () => SnapForeground(SnapPreset.RightHalf));
         RegisterSnapHotkey("snap-top", HotkeyModifiers.Win | HotkeyModifiers.Alt, 0x26, () => SnapForeground(SnapPreset.TopHalf));
@@ -92,7 +107,6 @@ public sealed partial class SnapModule(
 
         _winEventSubscription = hookService.SubscribeWinEvent(OnWinEvent);
         LogStarted(logger);
-        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
@@ -107,6 +121,7 @@ public sealed partial class SnapModule(
             _snappedWindows.Clear();
         }
 
+        _customZoneIndex = -1;
         LogStopped(logger);
         return Task.CompletedTask;
     }
@@ -171,6 +186,41 @@ public sealed partial class SnapModule(
         windowBackend.MoveWindow(hwnd, compensated);
     }
 
+    /// <summary>
+    /// Cycles the foreground window through the custom zones of the monitor under the cursor.
+    /// </summary>
+    public void SnapToNextCustomZone()
+    {
+        if (_zoneStore is null)
+        {
+            return;
+        }
+
+        var hwnd = windowBackend.GetForegroundWindow();
+        if (hwnd == 0 ||
+            !windowBackend.TryGetMonitorAtCursor(out var monitorBounds, out var workArea, out var dpi) ||
+            !windowBackend.TryGetWindowBounds(hwnd, out var windowRect, out var extendedFrameRect))
+        {
+            return;
+        }
+
+        var key = new MonitorLayoutKey(
+            $"{monitorBounds.Left},{monitorBounds.Top},{monitorBounds.Width},{monitorBounds.Height}",
+            workArea.Width,
+            workArea.Height,
+            dpi);
+        var zones = _zoneStore.GetZones(key);
+        if (zones.Count == 0)
+        {
+            return;
+        }
+
+        _customZoneIndex = CustomZoneCycler.Next(_customZoneIndex, zones.Count);
+        var targetVisual = zones[_customZoneIndex].ToPixelRect(workArea);
+        var compensated = SnapZoneCalculator.CompensateFrameMargins(targetVisual, windowRect, extendedFrameRect);
+        windowBackend.MoveWindow(hwnd, compensated);
+    }
+
     private string GetString(string key, string fallback)
     {
         if (localization is null)
@@ -220,6 +270,7 @@ public sealed partial class SnapModule(
 
         if (args.EventType == _eventSystemMoveSizeStart)
         {
+            _customZoneIndex = -1;
             SnapState? restored = null;
             lock (_gate)
             {

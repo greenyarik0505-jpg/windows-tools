@@ -7,7 +7,13 @@ namespace WindowsTools.Modules.Snap;
 /// <param name="Width">Monitor width in pixels.</param>
 /// <param name="Height">Monitor height in pixels.</param>
 /// <param name="Dpi">Monitor DPI.</param>
-public sealed record MonitorLayoutKey(string MonitorId, int Width, int Height, int Dpi);
+public sealed record MonitorLayoutKey(string MonitorId, int Width, int Height, int Dpi)
+{
+    /// <summary>
+    /// Gets the stable key used to persist this layout in settings.
+    /// </summary>
+    public string ToStorageKey() => $"{MonitorId}|{Width}x{Height}@{Dpi}";
+}
 
 /// <summary>
 /// Represents a custom snap zone in normalized <c>[0..1]</c> monitor work-area coordinates.

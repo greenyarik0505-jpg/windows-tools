@@ -3,6 +3,7 @@ using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Dwm;
 using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.UI.HiDpi;
 using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace WindowsTools.Interop;
@@ -78,6 +79,39 @@ public static class SnapWindowInterop
         }
 
         workArea = ToTuple(info.rcWork);
+        return true;
+    }
+
+    /// <summary>
+    /// Gets the monitor under the cursor: full bounds, work area and effective DPI.
+    /// </summary>
+    public static bool TryGetMonitorInfoAtCursor(
+        out (int Left, int Top, int Width, int Height) monitorBounds,
+        out (int Left, int Top, int Width, int Height) workArea,
+        out int dpi)
+    {
+        monitorBounds = default;
+        workArea = default;
+        dpi = 96;
+        if (!PInvoke.GetCursorPos(out var point))
+        {
+            return false;
+        }
+
+        var monitor = PInvoke.MonitorFromPoint(point, MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST);
+        var info = new MONITORINFO { cbSize = (uint)Marshal.SizeOf<MONITORINFO>() };
+        if (!PInvoke.GetMonitorInfo(monitor, ref info))
+        {
+            return false;
+        }
+
+        monitorBounds = ToTuple(info.rcMonitor);
+        workArea = ToTuple(info.rcWork);
+        if (PInvoke.GetDpiForMonitor(monitor, MONITOR_DPI_TYPE.MDT_EFFECTIVE_DPI, out var dpiX, out _).Succeeded)
+        {
+            dpi = (int)dpiX;
+        }
+
         return true;
     }
 
