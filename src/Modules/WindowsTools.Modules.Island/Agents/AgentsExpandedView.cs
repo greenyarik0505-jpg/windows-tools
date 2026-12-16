@@ -52,10 +52,22 @@ internal sealed class AgentsExpandedView : Grid
         Unloaded += OnUnloaded;
     }
 
+    /// <summary>Occurs when a session detail card opens or closes (reserved for overlay sizing).</summary>
+    public event EventHandler? DetailViewChanged;
+
+    /// <summary>Gets whether a session detail card is open.</summary>
+    public bool IsDetailOpen => false;
+
+    /// <summary>Closes an open detail card if present.</summary>
+    public bool CloseDetail() => false;
+
+    /// <summary>Applies light/dark styling from the Island theme provider.</summary>
+    public void RefreshTheme(bool? isLight = null) => Refresh(isLight);
+
     /// <summary>
     /// Rebuilds rows when the sessions changed and refreshes the time labels.
     /// </summary>
-    public void Refresh()
+    public void Refresh(bool? isLight = null)
     {
         var sessions = _viewModel.AgentSessions;
         var signature = string.Join(

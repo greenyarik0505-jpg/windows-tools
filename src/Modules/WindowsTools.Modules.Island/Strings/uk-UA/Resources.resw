@@ -348,6 +348,81 @@
   <data name="Island_Agents_GroupCollapseTooltip" xml:space="preserve">
     <value>Згорнути групу</value>
   </data>
+  <data name="Island_Agents_BackButton" xml:space="preserve">
+    <value>Назад</value>
+  </data>
+  <data name="Island_Agents_DetailEscHint" xml:space="preserve">
+    <value>Esc — закрити</value>
+  </data>
+  <data name="Island_Agents_OpenTerminal" xml:space="preserve">
+    <value>Відкрити термінал</value>
+  </data>
+  <data name="Island_Agents_ModelLabel" xml:space="preserve">
+    <value>Модель</value>
+  </data>
+  <data name="Island_Agents_ModelUnknown" xml:space="preserve">
+    <value>Не вказано</value>
+  </data>
+  <data name="Island_Agents_TokensLabel" xml:space="preserve">
+    <value>Токени</value>
+  </data>
+  <data name="Island_Agents_TokensBreakdownFormat" xml:space="preserve">
+    <value>Вхід: {0} · Вихід: {1} · Кеш: {2}</value>
+  </data>
+  <data name="Island_Agents_TokensCacheSplitFormat" xml:space="preserve">
+    <value>Кеш читання: {0} · запис: {1}</value>
+  </data>
+  <data name="Island_Agents_TokensUnavailable" xml:space="preserve">
+    <value>Дані ще не надійшли</value>
+  </data>
+  <data name="Island_Agents_CostLabel" xml:space="preserve">
+    <value>Вартість</value>
+  </data>
+  <data name="Island_Agents_CostEstimateFormat" xml:space="preserve">
+    <value>~${0} (оцінка)</value>
+  </data>
+  <data name="Island_Agents_CostExactFormat" xml:space="preserve">
+    <value>${0}</value>
+  </data>
+  <data name="Island_Agents_StepsHeader" xml:space="preserve">
+    <value>Останні кроки</value>
+  </data>
+  <data name="Island_Agents_StepNoDetail" xml:space="preserve">
+    <value>Стан оновлено</value>
+  </data>
+  <data name="Island_Agents_StatusWaiting" xml:space="preserve">
+    <value>Чекає</value>
+  </data>
+  <data name="Island_Agents_StatusWorking" xml:space="preserve">
+    <value>Працює</value>
+  </data>
+  <data name="Island_Agents_StatusError" xml:space="preserve">
+    <value>Помилка</value>
+  </data>
+  <data name="Island_Agents_StatusIdle" xml:space="preserve">
+    <value>Очікує</value>
+  </data>
+  <data name="Island_Agents_TodayHeader" xml:space="preserve">
+    <value>Сьогодні</value>
+  </data>
+  <data name="Island_Agents_TodayLiveEstimateHeader" xml:space="preserve">
+    <value>Сьогодні (оцінка)</value>
+  </data>
+  <data name="Island_Agents_TodaySessionsFormat" xml:space="preserve">
+    <value>{0} сес.</value>
+  </data>
+  <data name="Island_Agents_TodayTokensFormat" xml:space="preserve">
+    <value>{0} ток.</value>
+  </data>
+  <data name="Island_Agents_ViewDetailsTooltip" xml:space="preserve">
+    <value>Деталі сесії</value>
+  </data>
+  <data name="Island_Placement_DragHint" xml:space="preserve">
+    <value>Перетягуйте Island у будь-яке місце екрана; подвійний клік повертає його вгору по центру.</value>
+  </data>
+  <data name="Island_Placement_ResetButton" xml:space="preserve">
+    <value>Скинути позицію вгору по центру</value>
+  </data>
   <data name="Island_Media_UpNextHeader" xml:space="preserve">
     <value>Далі в черзі</value>
   </data>

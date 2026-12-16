@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using WindowsTools.Modules.Agents.Pricing;
 
 namespace WindowsTools.Modules.Agents.Codex;
 
@@ -275,7 +276,10 @@ public sealed partial class CodexProvider : IAgentProvider
             reader.Model,
             reader.Tokens,
             reader.StartedAt ?? updated,
-            updated);
+            updated)
+        {
+            EstimatedCostUsd = ModelPrices.Estimate(reader.Model, reader.Tokens),
+        };
     }
 
     private static string FolderName(string cwd)

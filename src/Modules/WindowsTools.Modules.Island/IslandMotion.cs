@@ -21,6 +21,8 @@ public static class IslandMotion
     public const double MaxVisibleAgentRows = 3.5;
 
     private const double _agentCardChromeHeight = 76;
+    private const double _agentDailySummaryHeight = 38;
+    private const double _agentDetailCardHeight = 292;
     private const double _indicatorsRowHeight = 42;
 
     /// <summary>
@@ -108,11 +110,26 @@ public static class IslandMotion
     /// </summary>
     /// <param name="sessionCount">Number of agent sessions in the list.</param>
     /// <param name="hasIndicators">Whether the row of other (non-agent) activities is shown.</param>
-    public static double AgentCardHeight(int sessionCount, bool hasIndicators)
+    /// <param name="hasDailySummary">Whether the daily summary footer is shown below the list.</param>
+    /// <param name="isDetailOpen">Whether a session detail card is currently open.</param>
+    public static double AgentCardHeight(
+        int sessionCount,
+        bool hasIndicators,
+        bool hasDailySummary = false,
+        bool isDetailOpen = false)
     {
+        var indicatorsHeight = hasIndicators ? _indicatorsRowHeight : 0;
+        if (isDetailOpen)
+        {
+            return _agentDetailCardHeight + indicatorsHeight;
+        }
+
         var rows = Math.Clamp(sessionCount, 1, int.MaxValue);
         var visibleRows = rows <= 3 ? rows : MaxVisibleAgentRows;
-        return _agentCardChromeHeight + (visibleRows * AgentRowHeight) + (hasIndicators ? _indicatorsRowHeight : 0);
+        return _agentCardChromeHeight
+               + (visibleRows * AgentRowHeight)
+               + (hasDailySummary ? _agentDailySummaryHeight : 0)
+               + indicatorsHeight;
     }
 
     private static double Bezier(double p1, double p2, double s)

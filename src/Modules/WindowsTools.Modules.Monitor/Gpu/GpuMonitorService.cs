@@ -238,7 +238,7 @@ public sealed class GpuMonitorService : IDisposable
     public GpuSnapshot LatestSnapshot { get { lock (_sync) { return _latest; } } }
 
     /// <summary>Starts or stops 1s polling based on visible UI presence.</summary>
-    public void SetViewerActive(bool isVisible)
+    public void SetViewerActive(bool isVisible, bool sampleSynchronously = true)
     {
         var shouldSample = false;
         lock (_sync)
@@ -247,9 +247,14 @@ public sealed class GpuMonitorService : IDisposable
             _activeViewers = isVisible ? _activeViewers + 1 : Math.Max(0, _activeViewers - 1);
             if (_activeViewers > 0 && _pollTimer is null)
             {
-                if (_adapters.Count == 0) { _adapters = _source.DiscoverAdapters(); }
-                _pollTimer = _timeProvider.CreateTimer(static s => ((GpuMonitorService)s!).SampleNow(), this, _pollInterval, _pollInterval);
-                shouldSample = true;
+                if (sampleSynchronously && _adapters.Count == 0)
+                {
+                    _adapters = _source.DiscoverAdapters();
+                }
+
+                var dueTime = sampleSynchronously ? _pollInterval : TimeSpan.FromMilliseconds(1);
+                _pollTimer = _timeProvider.CreateTimer(static s => ((GpuMonitorService)s!).OnTimerTick(), this, dueTime, _pollInterval);
+                shouldSample = sampleSynchronously;
             }
             else if (_activeViewers == 0 && _pollTimer is not null)
             {
@@ -259,6 +264,17 @@ public sealed class GpuMonitorService : IDisposable
         }
 
         if (shouldSample) { SampleNow(); }
+    }
+
+    private void OnTimerTick()
+    {
+        try
+        {
+            SampleNow();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+        }
     }
 
     /// <summary>Captures a GPU telemetry sample immediately.</summary>
