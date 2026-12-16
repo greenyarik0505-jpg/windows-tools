@@ -25,6 +25,7 @@ internal sealed class AgentsExpandedView : Grid
 
     private string _signature = string.Empty;
     private bool _isLoaded;
+    private bool _isDetailOpen;
 
     public AgentsExpandedView(IslandViewModel viewModel)
     {
@@ -56,10 +57,20 @@ internal sealed class AgentsExpandedView : Grid
     public event EventHandler? DetailViewChanged;
 
     /// <summary>Gets whether a session detail card is open.</summary>
-    public bool IsDetailOpen => false;
+    public bool IsDetailOpen => _isDetailOpen;
 
     /// <summary>Closes an open detail card if present.</summary>
-    public bool CloseDetail() => false;
+    public bool CloseDetail()
+    {
+        if (!_isDetailOpen)
+        {
+            return false;
+        }
+
+        _isDetailOpen = false;
+        DetailViewChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
 
     /// <summary>Applies light/dark styling from the Island theme provider.</summary>
     public void RefreshTheme(bool? isLight = null) => Refresh(isLight);

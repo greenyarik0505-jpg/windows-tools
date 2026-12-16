@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
@@ -8,7 +9,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
-using System.Runtime.InteropServices;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Hooks;
 using WindowsTools.Core.Localization;
