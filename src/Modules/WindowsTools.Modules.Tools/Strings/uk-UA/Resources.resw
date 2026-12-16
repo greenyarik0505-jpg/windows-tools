@@ -102,4 +102,10 @@
   <data name="CommandBar_Empty" xml:space="preserve">
     <value>Команд не знайдено</value>
   </data>
+  <data name="QuickPanel_Title" xml:space="preserve">
+    <value>Швидка панель</value>
+  </data>
+  <data name="QuickPanel_Empty" xml:space="preserve">
+    <value>Швидких перемикачів немає</value>
+  </data>
 </root>

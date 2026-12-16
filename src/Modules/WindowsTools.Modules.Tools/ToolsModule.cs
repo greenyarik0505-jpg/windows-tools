@@ -10,6 +10,7 @@ using WindowsTools.Interop;
 using WindowsTools.Modules.Tools.CleaningMode;
 using WindowsTools.Modules.Tools.CommandBar;
 using WindowsTools.Modules.Tools.KeepAwake;
+using WindowsTools.Modules.Tools.QuickPanel;
 using WindowsTools.Modules.Tools.Scratchpad;
 
 namespace WindowsTools.Modules.Tools;
@@ -55,6 +56,7 @@ public sealed class ToolsModule : IModule
         services.TryAddSingleton<ScratchpadController>();
         services.TryAddSingleton<ScratchpadWindowService>();
         services.TryAddSingleton<CommandBarController>();
+        services.TryAddSingleton<QuickPanelController>();
     }
 
     /// <inheritdoc />
@@ -104,8 +106,28 @@ public sealed class ToolsModule : IModule
                 return Task.CompletedTask;
             }));
 
+        var quickPanel = _services.GetRequiredService<QuickPanelController>();
+        quickPanel.RegisterToggle(new QuickToggleItem(
+            "keep-awake",
+            localization.GetString(ModuleId, "KeepAwake_Title"),
+            () => controller.IsActive,
+            async enable =>
+            {
+                settings.IsEnabled = enable;
+                if (enable)
+                {
+                    controller.Enable(settings.KeepDisplayOn, settings.Duration);
+                }
+                else
+                {
+                    controller.Disable();
+                }
+
+                await settingsStore.SaveAsync(_keepAwakeSettingsSection, settings);
+            }));
+
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterSections(trayHost, controller, cleaningMode, scratchpad, scratchpadWindows, commandBar, settingsStore, localization, settings);
+        RegisterSections(trayHost, controller, cleaningMode, scratchpad, scratchpadWindows, commandBar, quickPanel, settingsStore, localization, settings);
 
         _cleaningModeStateHandler = (_, active) => SetCleaningOverlay(active, localization);
         cleaningMode.StateChanged += _cleaningModeStateHandler;
@@ -115,7 +137,7 @@ public sealed class ToolsModule : IModule
         }
 
         _languageChangedHandler = (_, _) =>
-            RegisterSections(trayHost, controller, cleaningMode, scratchpad, scratchpadWindows, commandBar, settingsStore, localization, settings);
+            RegisterSections(trayHost, controller, cleaningMode, scratchpad, scratchpadWindows, commandBar, quickPanel, settingsStore, localization, settings);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -163,6 +185,7 @@ public sealed class ToolsModule : IModule
         ScratchpadController scratchpad,
         ScratchpadWindowService scratchpadWindows,
         CommandBarController commandBar,
+        QuickPanelController quickPanel,
         ISettingsStore settingsStore,
         ILocalizationService localization,
         KeepAwakeSettings settings)
@@ -194,6 +217,12 @@ public sealed class ToolsModule : IModule
                 localization.GetString(ModuleId, "CommandBar_Title"),
                 Order: 13,
                 () => CommandBarFlyoutBuilder.Build(commandBar, localization))));
+
+            _traySectionRegistrations.Add(trayHost.RegisterSection(new TraySectionDescriptor(
+                $"{ModuleId}.quick-panel",
+                localization.GetString(ModuleId, "QuickPanel_Title"),
+                Order: 14,
+                () => QuickPanelFlyoutBuilder.Build(quickPanel, localization))));
         }
     }
 
