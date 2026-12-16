@@ -102,6 +102,12 @@
   <data name="Thermal_HelperMissing" xml:space="preserve">
     <value>Thermal helper executable is not installed in the app folder.</value>
   </data>
+  <data name="Thermal_HelperDenied" xml:space="preserve">
+    <value>Elevated permission request was canceled or could not start.</value>
+  </data>
+  <data name="Thermal_NoSensors" xml:space="preserve">
+    <value>Helper is active, but this motherboard did not expose ACPI or drive temperature sensors.</value>
+  </data>
   <data name="Thermal_TrayBadgeHeader" xml:space="preserve">
     <value>Tray icon numeric badge</value>
   </data>

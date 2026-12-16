@@ -28,6 +28,7 @@
   <ItemGroup>
     <ProjectReference Include="..\WindowsTools.Core\WindowsTools.Core.csproj" />
     <ProjectReference Include="..\WindowsTools.Interop\WindowsTools.Interop.csproj" />
+    <ProjectReference Include="..\WindowsTools.ThermalHelper\WindowsTools.ThermalHelper.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Agents\WindowsTools.Modules.Agents.csproj" />
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Display\WindowsTools.Modules.Display.csproj" />
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Input\WindowsTools.Modules.Input.csproj" />
@@ -35,4 +36,32 @@
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Monitor\WindowsTools.Modules.Monitor.csproj" />
     <ProjectReference Include="..\Modules\WindowsTools.Modules.Tools\WindowsTools.Modules.Tools.csproj" />
   </ItemGroup>
+  <Target Name="CopyThermalHelperToOutput" AfterTargets="Build">
+    <PropertyGroup>
+      <_HelperPlat Condition="'$(Platform)' == '' OR '$(Platform)' == 'AnyCPU'">x64</_HelperPlat>
+      <_HelperPlat Condition="'$(Platform)' != '' AND '$(Platform)' != 'AnyCPU'">$(Platform)</_HelperPlat>
+      <_HelperOutDir>..\WindowsTools.ThermalHelper\bin\$(_HelperPlat)\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\</_HelperOutDir>
+      <_HelperOutDir Condition="!Exists('$(_HelperOutDir)WindowsTools.ThermalHelper.exe')">..\WindowsTools.ThermalHelper\bin\$(_HelperPlat)\$(Configuration)\$(TargetFramework)\</_HelperOutDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_HelperBinaries Include="$(_HelperOutDir)WindowsTools.ThermalHelper.exe;$(_HelperOutDir)WindowsTools.ThermalHelper.dll;$(_HelperOutDir)WindowsTools.ThermalHelper.deps.json;$(_HelperOutDir)WindowsTools.ThermalHelper.runtimeconfig.json;$(_HelperOutDir)System.CodeDom.dll;$(_HelperOutDir)System.Management.dll" Condition="Exists('%(Identity)')" />
+      <_HelperRuntimes Include="$(_HelperOutDir)runtimes\win\lib\net10.0\System.Management.dll" Condition="Exists('%(Identity)')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_HelperBinaries)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_HelperRuntimes)" DestinationFolder="$(TargetDir)runtimes\win\lib\net10.0\" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyThermalHelperToPublish" AfterTargets="Publish">
+    <PropertyGroup>
+      <_HelperPlat Condition="'$(Platform)' == '' OR '$(Platform)' == 'AnyCPU'">x64</_HelperPlat>
+      <_HelperPlat Condition="'$(Platform)' != '' AND '$(Platform)' != 'AnyCPU'">$(Platform)</_HelperPlat>
+      <_HelperOutDir>..\WindowsTools.ThermalHelper\bin\$(_HelperPlat)\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\</_HelperOutDir>
+      <_HelperOutDir Condition="!Exists('$(_HelperOutDir)WindowsTools.ThermalHelper.exe')">..\WindowsTools.ThermalHelper\bin\$(_HelperPlat)\$(Configuration)\$(TargetFramework)\</_HelperOutDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_HelperPubBinaries Include="$(_HelperOutDir)WindowsTools.ThermalHelper.exe;$(_HelperOutDir)WindowsTools.ThermalHelper.dll;$(_HelperOutDir)WindowsTools.ThermalHelper.deps.json;$(_HelperOutDir)WindowsTools.ThermalHelper.runtimeconfig.json;$(_HelperOutDir)System.CodeDom.dll;$(_HelperOutDir)System.Management.dll" Condition="Exists('%(Identity)')" />
+      <_HelperPubRuntimes Include="$(_HelperOutDir)runtimes\win\lib\net10.0\System.Management.dll" Condition="Exists('%(Identity)')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_HelperPubBinaries)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_HelperPubRuntimes)" DestinationFolder="$(PublishDir)runtimes\win\lib\net10.0\" SkipUnchangedFiles="true" />
+  </Target>
 </Project>
