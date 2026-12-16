@@ -9,14 +9,14 @@ using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Tools.CleaningMode;
+using WindowsTools.Modules.Tools.ColorPicker;
 using WindowsTools.Modules.Tools.CommandBar;
 using WindowsTools.Modules.Tools.KeepAwake;
 using WindowsTools.Modules.Tools.KillProcess;
 using WindowsTools.Modules.Tools.PortManager;
 using WindowsTools.Modules.Tools.QuickPanel;
-using WindowsTools.Modules.Tools.Scratchpad;
-using WindowsTools.Modules.Tools.ColorPicker;
 using WindowsTools.Modules.Tools.RadialMenu;
+using WindowsTools.Modules.Tools.Scratchpad;
 using WindowsTools.Modules.Tools.Wallpaper;
 
 namespace WindowsTools.Modules.Tools;

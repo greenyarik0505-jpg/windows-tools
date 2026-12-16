@@ -17,7 +17,7 @@ public interface IScreenColorSamplerInterop
 /// <inheritdoc />
 public sealed class ScreenColorSamplerInterop : IScreenColorSamplerInterop
 {
-    private const uint ClrInvalid = 0xFFFFFFFF;
+    private const uint _clrInvalid = 0xFFFFFFFF;
 
     /// <inheritdoc />
     public bool TryGetRgbAt(int x, int y, out byte r, out byte g, out byte b)
@@ -35,7 +35,7 @@ public sealed class ScreenColorSamplerInterop : IScreenColorSamplerInterop
         try
         {
             var colorRef = (uint)PInvoke.GetPixel(hdc, x, y);
-            if (colorRef == ClrInvalid)
+            if (colorRef == _clrInvalid)
             {
                 return false;
             }
