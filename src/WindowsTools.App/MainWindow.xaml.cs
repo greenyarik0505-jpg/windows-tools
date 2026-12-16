@@ -63,6 +63,11 @@ public sealed partial class MainWindow : Window
         if (AppWindow is not null)
         {
             AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+            var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "WindowsTools.ico");
+            if (File.Exists(iconPath))
+            {
+                AppWindow.SetIcon(iconPath);
+            }
         }
 
         themeService.RegisterWindow(this, useAcrylicBackdrop: false);

@@ -39,6 +39,7 @@ ArchitecturesAllowed={#InnoArch}
 ArchitecturesInstallIn64BitMode={#InnoArch}
 OutputDir={#OutputDir}
 OutputBaseFilename=WindowsTools-v{#AppVersion}-{#Arch}-setup
+SetupIconFile=..\src\WindowsTools.App\Assets\WindowsTools.ico
 Compression=lzma2/normal
 SolidCompression=yes
 WizardStyle=modern
