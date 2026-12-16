@@ -16,7 +16,7 @@ public sealed class PortManagerControllerTests
     }
 
     [Fact]
-    public async Task SearchAsync_FiltersByPortProtocolOrProcess()
+    public async Task SearchAsyncFiltersByPortProtocolOrProcess()
     {
         var controller = new PortManagerController(new FakePortService());
 

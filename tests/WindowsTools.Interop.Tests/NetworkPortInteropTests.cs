@@ -9,7 +9,7 @@ public sealed class NetworkPortInteropTests
 {
     /// <summary>Ensures the IP helper query returns without throwing on Windows.</summary>
     [Fact]
-    public void QueryOwnedEndpoints_ReturnsSnapshot()
+    public void QueryOwnedEndpointsReturnsSnapshot()
     {
         var interop = new NetworkPortInterop();
         var endpoints = interop.QueryOwnedEndpoints();
