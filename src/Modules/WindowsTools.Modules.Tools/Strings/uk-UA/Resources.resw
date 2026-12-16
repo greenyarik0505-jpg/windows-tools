@@ -63,4 +63,7 @@
   <data name="CleaningMode_Stop" xml:space="preserve">
     <value>Розблокувати</value>
   </data>
+  <data name="CleaningMode_UnlockHint" xml:space="preserve">
+    <value>Утримуйте Ctrl + Alt + Shift протягом 2 секунд, щоб розблокувати. Режим завершиться автоматично після вибраного часу.</value>
+  </data>
 </root>

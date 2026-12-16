@@ -13,12 +13,6 @@ internal static class CleaningModeFlyoutBuilder
     {
         var container = new StackPanel { Spacing = 8 };
 
-        var header = new TextBlock
-        {
-            Text = localization.GetString(ToolsModule.ModuleId, "CleaningMode_Title"),
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
-        };
-
         var durationCombo = new ComboBox
         {
             Header = localization.GetString(ToolsModule.ModuleId, "CleaningMode_Duration"),
@@ -28,6 +22,13 @@ internal static class CleaningModeFlyoutBuilder
         durationCombo.Items.Add(localization.GetString(ToolsModule.ModuleId, "CleaningMode_1Min"));
         durationCombo.Items.Add(localization.GetString(ToolsModule.ModuleId, "CleaningMode_2Min"));
         durationCombo.SelectedIndex = 0;
+
+        var hint = new TextBlock
+        {
+            Text = localization.GetString(ToolsModule.ModuleId, "CleaningMode_UnlockHint"),
+            TextWrapping = TextWrapping.Wrap,
+            Opacity = 0.75
+        };
 
         var toggleButton = new Button
         {
@@ -39,7 +40,10 @@ internal static class CleaningModeFlyoutBuilder
             toggleButton.Content = localization.GetString(
                 ToolsModule.ModuleId,
                 controller.IsActive ? "CleaningMode_Stop" : "CleaningMode_Start");
+            durationCombo.IsEnabled = !controller.IsActive;
         }
+
+        void OnStateChanged(object? sender, bool active) => RefreshButton();
 
         toggleButton.Click += (_, _) =>
         {
@@ -61,10 +65,13 @@ internal static class CleaningModeFlyoutBuilder
             RefreshButton();
         };
 
+        controller.StateChanged += OnStateChanged;
+        container.Unloaded += (_, _) => controller.StateChanged -= OnStateChanged;
+
         RefreshButton();
-        container.Children.Add(header);
         container.Children.Add(durationCombo);
         container.Children.Add(toggleButton);
+        container.Children.Add(hint);
         return container;
     }
 }
