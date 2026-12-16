@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Input_FocusFollowsMouse" xml:space="preserve">
+    <value>Focus the window under the mouse</value>
+  </data>
+  <data name="Input_DisablePointerAcceleration" xml:space="preserve">
+    <value>Disable pointer acceleration</value>
+  </data>
+  <data name="Input_CloseProtection" xml:space="preserve">
+    <value>Require a second press for Alt+F4, Ctrl+W or Ctrl+Q</value>
+  </data>
+  <data name="Input_Debounce" xml:space="preserve">
+    <value>Filter double presses from worn keys and buttons</value>
+  </data>
+  <data name="Input_MouseBack" xml:space="preserve">
+    <value>Back button chord (empty = Back)</value>
+  </data>
+  <data name="Input_MouseForward" xml:space="preserve">
+    <value>Forward button chord (empty = Forward)</value>
+  </data>
+  <data name="Input_MouseHint" xml:space="preserve">
+    <value>Example: Ctrl+Alt+Left. Invalid text is ignored and the button keeps its native action.</value>
+  </data>
+</root>

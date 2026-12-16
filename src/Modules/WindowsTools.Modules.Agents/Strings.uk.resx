@@ -24,4 +24,142 @@
   <data name="Metric_Tokens" xml:space="preserve">
     <value>{0} токенів</value>
   </data>
+  <data name="Metric_Cost" xml:space="preserve">
+    <value>≈ {0} $ за цінами API</value>
+    <comment>Estimated cost of the session's tokens at pay-as-you-go API prices, in US dollars. {0} is the number.</comment>
+  </data>
+  <data name="Metric_CostUnknown" xml:space="preserve">
+    <value>ціна невідома</value>
+    <comment>Shown instead of a cost when the session's model is not in the price table.</comment>
+  </data>
+  <data name="Limit_Title" xml:space="preserve">
+    <value>Ліміти плану {0}</value>
+    <comment>Title of the plan-limits activity. {0} is the agent name.</comment>
+  </data>
+  <data name="Limit_Window" xml:space="preserve">
+    <value>{0}: використано {1}, лишилось {2}, скидання {3}</value>
+    <comment>{0} window name, {1} used share, {2} remaining share, {3} reset time.</comment>
+  </data>
+  <data name="Limit_WindowNoReset" xml:space="preserve">
+    <value>{0}: використано {1}, лишилось {2}</value>
+    <comment>Same as Limit_Window when the reset time is unknown.</comment>
+  </data>
+  <data name="Limit_Percent" xml:space="preserve">
+    <value>{0}%</value>
+    <comment>Exact usage share reported by the agent.</comment>
+  </data>
+  <data name="Limit_PercentEstimate" xml:space="preserve">
+    <value>≈{0}%</value>
+    <comment>Estimated usage share (old reading or after a reset); must look different from Limit_Percent.</comment>
+  </data>
+  <data name="Limit_Week" xml:space="preserve">
+    <value>Тиждень</value>
+    <comment>Name of a 7-day limit window.</comment>
+  </data>
+  <data name="Limit_Days" xml:space="preserve">
+    <value>{0} дн</value>
+    <comment>Name of a limit window of {0} days.</comment>
+  </data>
+  <data name="Limit_Hours" xml:space="preserve">
+    <value>{0} год</value>
+    <comment>Name of a limit window of {0} hours.</comment>
+  </data>
+  <data name="Limit_Minutes" xml:space="preserve">
+    <value>{0} хв</value>
+    <comment>Name of a limit window of {0} minutes.</comment>
+  </data>
+  <data name="Limit_Unknown" xml:space="preserve">
+    <value>Ліміт</value>
+    <comment>Name of a limit window of unknown length.</comment>
+  </data>
+  <data name="Hooks_StatusOff" xml:space="preserve">
+    <value>Миттєвий статус вимкнено. «Чекає на тебе» визначається з журналів Claude Code, а це може тривати довше.</value>
+  </data>
+  <data name="Hooks_StatusOn" xml:space="preserve">
+    <value>Миттєвий статус увімкнено: Claude Code одразу повідомляє WindowsTools, коли чекає на тебе або завершує хід.</value>
+  </data>
+  <data name="Hooks_SetUp" xml:space="preserve">
+    <value>Увімкнути миттєвий статус…</value>
+  </data>
+  <data name="Hooks_Explain" xml:space="preserve">
+    <value>WindowsTools додасть ці хуки в налаштування Claude Code. Решта файлу не зміниться, а поруч збережеться резервна копія. Хуки передають лише id сесії, назву події та інструмента, ніколи не твої запити чи код.</value>
+  </data>
+  <data name="Hooks_File" xml:space="preserve">
+    <value>Файл: {0}</value>
+  </data>
+  <data name="Hooks_Install" xml:space="preserve">
+    <value>Додати хуки</value>
+  </data>
+  <data name="Hooks_Cancel" xml:space="preserve">
+    <value>Скасувати</value>
+  </data>
+  <data name="Hooks_Remove" xml:space="preserve">
+    <value>Прибрати хуки</value>
+  </data>
+  <data name="Hooks_Error" xml:space="preserve">
+    <value>Не вдалося змінити налаштування Claude Code: {0}</value>
+  </data>
+  <data name="Hooks_InvalidSettings" xml:space="preserve">
+    <value>Файл settings.json від Claude Code — некоректний JSON, тому його не чіпали.</value>
+  </data>
+  <data name="Notify_NeedsYou" xml:space="preserve">
+    <value>{0} чекає на тебе</value>
+  </data>
+  <data name="Notify_Finished" xml:space="preserve">
+    <value>{0} завершив за {1}</value>
+  </data>
+  <data name="Notify_Limit" xml:space="preserve">
+    <value>Ліміт «{0}» використано на {1}</value>
+  </data>
+  <data name="Notify_Seconds" xml:space="preserve">
+    <value>{0} с</value>
+  </data>
+  <data name="Notify_Header" xml:space="preserve">
+    <value>Сповіщення</value>
+  </data>
+  <data name="Notify_Explain" xml:space="preserve">
+    <value>У сповіщеннях лише назва сесії, агент і його стан — ніколи твої запити чи код.</value>
+  </data>
+  <data name="Notify_NeedsYouToggle" xml:space="preserve">
+    <value>Коли сесія чекає на тебе</value>
+  </data>
+  <data name="Notify_FinishedToggle" xml:space="preserve">
+    <value>Коли завершився довгий хід</value>
+  </data>
+  <data name="Notify_FinishedAfter" xml:space="preserve">
+    <value>Лише ходи, довші за (секунд)</value>
+  </data>
+  <data name="Notify_LimitsToggle" xml:space="preserve">
+    <value>Коли ліміт плану досяг 80 % або 95 %</value>
+  </data>
+  <data name="Flyout_Title" xml:space="preserve">
+    <value>ШІ-агенти</value>
+  </data>
+  <data name="Flyout_Cost" xml:space="preserve">
+    <value>≈ ${0}</value>
+  </data>
+  <data name="Flyout_LimitValue" xml:space="preserve">
+    <value>{0} · скидання {1}</value>
+  </data>
+  <data name="Flyout_Today" xml:space="preserve">
+    <value>Сьогодні: сесій {0} · ≈ ${1}</value>
+  </data>
+  <data name="Flyout_TodayNoCost" xml:space="preserve">
+    <value>Сьогодні: сесій {0} · токенів {1}</value>
+  </data>
+  <data name="Providers_Header" xml:space="preserve">
+    <value>Які агенти відстежувати</value>
+  </data>
+  <data name="Providers_Explain" xml:space="preserve">
+    <value>Файли вимкненого агента взагалі не читаються.</value>
+  </data>
+  <data name="Hooks_Header" xml:space="preserve">
+    <value>Миттєвий статус Claude Code</value>
+  </data>
+  <data name="Privacy_Header" xml:space="preserve">
+    <value>Приватність</value>
+  </data>
+  <data name="Privacy_Explain" xml:space="preserve">
+    <value>WindowsTools читає з файлів агентів на цьому ПК лише метадані: назву сесії, теку проєкту, стан, назву інструмента, модель і кількість токенів. Твої запити, відповіді чи код не читаються, і нічого не надсилається в мережу.</value>
+  </data>
 </root>

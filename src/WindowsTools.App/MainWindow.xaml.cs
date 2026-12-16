@@ -1,8 +1,12 @@
+using System.Reflection;
 using Microsoft.Extensions.Logging;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Graphics;
 using WindowsTools.App.Services;
+using WindowsTools.App.Styles;
+using WindowsTools.Core.Installing;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Startup;
@@ -18,6 +22,8 @@ public sealed partial class MainWindow : Window
 {
     private const int _defaultWidth = 960;
     private const int _defaultHeight = 680;
+    private const double _pageEntranceOffset = 28;
+    private const double _cardEntranceOffset = 16;
 
     private readonly ILocalizationService _localizationService;
 
@@ -30,13 +36,17 @@ public sealed partial class MainWindow : Window
     /// <param name="moduleManager">Manager that starts and stops modules.</param>
     /// <param name="updateCoordinator">Coordinator handling app update checks and installation.</param>
     /// <param name="logger">Logger for settings window failures.</param>
+    /// <param name="installerService">Optional per-user installer and uninstaller service.</param>
+    /// <param name="shutdownAppAsync">Optional shutdown callback invoked after interactive uninstallation.</param>
     public MainWindow(
         ILocalizationService localizationService,
         ThemeService themeService,
         IAutostartService autostartService,
         IModuleManager moduleManager,
         AppUpdateCoordinator updateCoordinator,
-        ILogger<MainWindow> logger)
+        ILogger<MainWindow> logger,
+        AppInstallerService? installerService = null,
+        Func<Task>? shutdownAppAsync = null)
     {
         ArgumentNullException.ThrowIfNull(localizationService);
         ArgumentNullException.ThrowIfNull(themeService);
@@ -47,12 +57,28 @@ public sealed partial class MainWindow : Window
         _localizationService = localizationService;
 
         InitializeComponent();
+
+        // Must happen before RegisterWindow: the theme service keeps caption buttons transparent for extended title bars.
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+        if (AppWindow is not null)
+        {
+            AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+            var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "WindowsTools.ico");
+            if (File.Exists(iconPath))
+            {
+                AppWindow.SetIcon(iconPath);
+            }
+        }
+
         themeService.RegisterWindow(this, useAcrylicBackdrop: false);
         ResizeForCurrentDpi();
+        _ = WindowPlacementInterop.SetRoundedCorners(WindowNative.GetWindowHandle(this));
 
         GeneralView.Initialize(localizationService, themeService, autostartService);
         ModulesView.Initialize(moduleManager, logger);
-        AboutView.Initialize(logger, updateCoordinator);
+        AboutView.Initialize(logger, updateCoordinator, installerService, shutdownAppAsync);
+        AppVersionBadge.Text = FormatBadgeVersion();
         ApplyLocalizedStrings();
         Navigation.SelectedItem = GeneralNavItem;
 
@@ -66,10 +92,24 @@ public sealed partial class MainWindow : Window
     /// </summary>
     public void ShowModulesPage() => Navigation.SelectedItem = ModulesNavItem;
 
+    private static string FormatBadgeVersion()
+    {
+        var info = typeof(MainWindow).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        var clean = info?.Split('+')[0];
+        if (string.IsNullOrWhiteSpace(clean))
+        {
+            clean = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.3.0";
+        }
+
+        return $"v{clean}";
+    }
+
     private void ApplyLocalizedStrings()
     {
         var title = AppStrings.Get("SettingsPlaceholder_Title", "WindowsTools Settings");
         Title = title;
+        AppTitleText.Text = title;
         if (AppWindow is not null)
         {
             AppWindow.Title = title;
@@ -104,9 +144,18 @@ public sealed partial class MainWindow : Window
         AboutView.Visibility = tag == "About" ? Visibility.Visible : Visibility.Collapsed;
         PageScroller.ChangeView(null, 0, null, disableAnimation: true);
 
+        UIElement page = tag switch
+        {
+            "Modules" => ModulesView,
+            "About" => AboutView,
+            _ => GeneralView,
+        };
+        Motion.PlayEntrance(page, _pageEntranceOffset);
+
         if (tag == "Modules")
         {
             ModulesView.Rebuild();
+            Motion.PlayStaggeredEntrance(ModulesView.Cards, _cardEntranceOffset);
         }
     }
 

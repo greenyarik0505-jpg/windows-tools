@@ -29,6 +29,7 @@ public sealed unsafe class TrayIconHost : IDisposable
 
     private HWND _hwnd;
     private DestroyIconSafeHandle? _currentIcon;
+    private string? _badgeText;
     private bool _iconAdded;
     private bool _disposed;
 
@@ -94,6 +95,24 @@ public sealed unsafe class TrayIconHost : IDisposable
         _settingsLabel = settingsLabel;
         _exitLabel = exitLabel;
 
+        if (_iconAdded && !_hwnd.IsNull)
+        {
+            UpdateTrayIcon(add: false);
+        }
+    }
+
+    /// <summary>
+    /// Renders or clears a compact status badge over the system tray icon.
+    /// </summary>
+    public void SetBadgeText(string? badgeText)
+    {
+        var normalized = string.IsNullOrWhiteSpace(badgeText) ? null : badgeText.Trim();
+        if (_disposed || string.Equals(_badgeText, normalized, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _badgeText = normalized;
         if (_iconAdded && !_hwnd.IsNull)
         {
             UpdateTrayIcon(add: false);
@@ -202,7 +221,7 @@ public sealed unsafe class TrayIconHost : IDisposable
         var dpi = WindowPlacementInterop.GetWindowDpi(_hwnd);
         var size = Math.Max(16, PInvoke.GetSystemMetricsForDpi(SYSTEM_METRICS_INDEX.SM_CXSMICON, dpi));
         var isLightTaskbar = IsSystemUsingLightTheme();
-        var newIcon = CreateAdaptiveTrayIcon(size, isLightTaskbar);
+        var newIcon = CreateAdaptiveTrayIcon(size, isLightTaskbar, _badgeText);
 
         var previousIcon = _currentIcon;
         _currentIcon = newIcon;
@@ -317,7 +336,7 @@ public sealed unsafe class TrayIconHost : IDisposable
         return value is int intValue && intValue != 0;
     }
 
-    private static DestroyIconSafeHandle CreateAdaptiveTrayIcon(int size, bool isLightTaskbar)
+    private static DestroyIconSafeHandle CreateAdaptiveTrayIcon(int size, bool isLightTaskbar, string? badgeText = null)
     {
         var bmi = new BITMAPINFO
         {
@@ -354,7 +373,11 @@ public sealed unsafe class TrayIconHost : IDisposable
             var maskBitmap = PInvoke.CreateBitmap(size, size, 1, 1, null);
             try
             {
-                RenderSwissGridGlyph((uint*)bitsPtr, size, isLightTaskbar);
+                RenderCommandSparkleGlyph((uint*)bitsPtr, size, isLightTaskbar);
+                if (!string.IsNullOrEmpty(badgeText))
+                {
+                    RenderNumericBadge((uint*)bitsPtr, size, badgeText);
+                }
 
                 var iconInfo = new ICONINFO
                 {
@@ -382,40 +405,152 @@ public sealed unsafe class TrayIconHost : IDisposable
         }
     }
 
-    private static void RenderSwissGridGlyph(uint* pixels, int size, bool isLightTaskbar)
+    private static void RenderCommandSparkleGlyph(uint* pixels, int size, bool isLightTaskbar)
     {
-        // High-contrast foreground (dark slate on light taskbar, crisp white on dark taskbar) + accent tile.
-        uint primaryRgb = isLightTaskbar ? 0x001E293Bu : 0x00F8FAFCu;
-        uint accentRgb = isLightTaskbar ? 0x000F6CBDu : 0x0060CDFFu;
+        const uint fillArgb = 0xFF12131Au;
+        uint rimArgb = isLightTaskbar ? 0xFF3F3F46u : 0xFF52525Bu;
+        const uint chevronArgb = 0xFFF8FAFCu;
+        const uint barArgb = 0xFF38BDF8u;
+        const uint sparkleArgb = 0xFFF59E0Bu;
 
-        var margin = Math.Max(1, size / 8);
-        var gap = Math.Max(1, size / 8);
-        var tileSize = Math.Max(2, (size - (margin * 2) - gap) / 2);
-
-        var start1 = margin;
-        var start2 = margin + tileSize + gap;
+        var rimWidth = Math.Max(1.0 / size, 0.07);
+        var chevronRadius = Math.Max(1.1 / size, 0.055);
+        var barRadius = Math.Max(1.0 / size, 0.045);
 
         for (var y = 0; y < size; y++)
         {
+            var ny = (y + 0.5) / size;
             for (var x = 0; x < size; x++)
             {
-                var inLeft = x >= start1 && x < start1 + tileSize;
-                var inRight = x >= start2 && x < start2 + tileSize;
-                var inTop = y >= start1 && y < start1 + tileSize;
-                var inBottom = y >= start2 && y < start2 + tileSize;
-
-                uint argb = 0;
-                if ((inLeft && inTop) || (inRight && inBottom) || (inLeft && inBottom))
+                var nx = (x + 0.5) / size;
+                var boxSdf = SignedDistRoundedBox(nx - 0.5, ny - 0.5, 0.44, 0.44, 0.14);
+                if (boxSdf > 0)
                 {
-                    argb = 0xFF000000u | primaryRgb;
+                    pixels[(y * size) + x] = 0;
+                    continue;
                 }
-                else if (inRight && inTop)
+
+                var argb = boxSdf >= -rimWidth ? rimArgb : fillArgb;
+
+                var distChevron = Math.Min(
+                    DistanceToSegment(nx, ny, 0.24, 0.41, 0.44, 0.54),
+                    DistanceToSegment(nx, ny, 0.44, 0.54, 0.24, 0.67));
+                var distBar = DistanceToSegment(nx, ny, 0.50, 0.66, 0.76, 0.66);
+
+                var sdx = Math.Abs(nx - 0.72);
+                var sdy = Math.Abs(ny - 0.29);
+                var inSparkle = (sdx + sdy <= 0.105) ||
+                    (sdx <= 0.032 && sdy <= 0.13) ||
+                    (sdy <= 0.032 && sdx <= 0.13);
+
+                if (distChevron <= chevronRadius)
                 {
-                    argb = 0xFF000000u | accentRgb;
+                    argb = chevronArgb;
+                }
+                else if (distBar <= barRadius)
+                {
+                    argb = barArgb;
+                }
+                else if (inSparkle)
+                {
+                    argb = sparkleArgb;
                 }
 
                 pixels[(y * size) + x] = argb;
             }
         }
     }
+
+    private static double SignedDistRoundedBox(double px, double py, double bx, double by, double radius)
+    {
+        var dx = Math.Abs(px) - (bx - radius);
+        var dy = Math.Abs(py) - (by - radius);
+        var ox = Math.Max(dx, 0.0);
+        var oy = Math.Max(dy, 0.0);
+        return Math.Sqrt((ox * ox) + (oy * oy)) + Math.Min(Math.Max(dx, dy), 0.0) - radius;
+    }
+
+    private static double DistanceToSegment(double px, double py, double ax, double ay, double bx, double by)
+    {
+        var abx = bx - ax;
+        var aby = by - ay;
+        var lenSq = (abx * abx) + (aby * aby);
+        var t = lenSq > 0 ? Math.Clamp((((px - ax) * abx) + ((py - ay) * aby)) / lenSq, 0.0, 1.0) : 0.0;
+        var cx = ax + (t * abx);
+        var cy = ay + (t * aby);
+        var dx = px - cx;
+        var dy = py - cy;
+        return Math.Sqrt((dx * dx) + (dy * dy));
+    }
+
+    private static void RenderNumericBadge(uint* pixels, int size, string text)
+    {
+        var chars = text.Length > 3 ? text[..3] : text;
+        var scale = Math.Max(1, size / 16);
+        var glyphW = 3 * scale;
+        var glyphH = 5 * scale;
+        var pad = Math.Max(1, scale);
+        var textW = (chars.Length * glyphW) + (Math.Max(0, chars.Length - 1) * scale);
+        var pillW = Math.Min(size, textW + (pad * 2));
+        var pillH = Math.Min(size, glyphH + (pad * 2));
+        var ox = size - pillW;
+        var oy = size - pillH;
+
+        for (var y = oy; y < size; y++)
+        {
+            for (var x = ox; x < size; x++)
+            {
+                pixels[(y * size) + x] = 0xFF0F6CBDu;
+            }
+        }
+
+        var cursorX = ox + pad;
+        foreach (var ch in chars)
+        {
+            var mask = GetGlyph3x5(ch);
+            for (var row = 0; row < 5; row++)
+            {
+                for (var col = 0; col < 3; col++)
+                {
+                    if ((mask & (1 << (14 - ((row * 3) + col)))) == 0)
+                    {
+                        continue;
+                    }
+
+                    for (var sy = 0; sy < scale; sy++)
+                    {
+                        for (var sx = 0; sx < scale; sx++)
+                        {
+                            var px = cursorX + (col * scale) + sx;
+                            var py = oy + pad + (row * scale) + sy;
+                            if (px < size && py < size)
+                            {
+                                pixels[(py * size) + px] = 0xFFFFFFFFu;
+                            }
+                        }
+                    }
+                }
+            }
+
+            cursorX += glyphW + scale;
+        }
+    }
+
+    private static int GetGlyph3x5(char ch) => ch switch
+    {
+        '0' => 0b111_101_101_101_111,
+        '1' => 0b010_110_010_010_111,
+        '2' => 0b111_001_111_100_111,
+        '3' => 0b111_001_111_001_111,
+        '4' => 0b101_101_111_001_001,
+        '5' => 0b111_100_111_001_111,
+        '6' => 0b111_100_111_101_111,
+        '7' => 0b111_001_001_010_010,
+        '8' => 0b111_101_111_101_111,
+        '9' => 0b111_101_111_001_111,
+        '%' => 0b101_001_010_100_101,
+        '.' => 0b000_000_000_000_010,
+        '-' => 0b000_000_111_000_000,
+        _ => 0b000_000_000_000_000
+    };
 }

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
@@ -16,6 +17,10 @@ namespace WindowsTools.Modules.Island.Media;
 internal sealed class MediaExpandedView : Grid
 {
     private readonly MediaActivityPublisher _publisher;
+    private readonly MusicBarsPreferences _barsPreferences;
+    private readonly MusicBarsView _bars;
+    private readonly Button _barsButton;
+    private readonly MediaLyricsService? _lyricsService;
     private readonly Image _artworkImage;
     private readonly FontIcon _artworkFallbackIcon;
     private readonly Button _previousButton;
@@ -28,23 +33,35 @@ internal sealed class MediaExpandedView : Grid
     private readonly TextBlock _elapsedText;
     private readonly Slider _seekSlider;
     private readonly TextBlock _durationText;
+    private readonly TextBlock _lyricLineText;
+    private readonly StackPanel _upNextPanel;
+    private readonly TextBlock _upNextListText;
     private readonly DispatcherTimer _tickTimer;
 
     private byte[]? _lastThumbnailBytes;
     private bool _isUpdatingSlider;
     private CancellationTokenSource? _seekDebounceCts;
 
-    public MediaExpandedView(MediaActivityPublisher publisher)
+    public MediaExpandedView(
+        MediaActivityPublisher publisher,
+        MusicBarsPreferences barsPreferences,
+        IAudioLevelSource? barsLevelSource = null,
+        MediaLyricsService? lyricsService = null)
     {
         _publisher = publisher;
+        _barsPreferences = barsPreferences;
+        _lyricsService = lyricsService;
 
         RowSpacing = 4;
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var controlsRow = new Grid { ColumnSpacing = 8 };
         controlsRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         controlsRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        controlsRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         controlsRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         _artworkImage = new Image
@@ -149,8 +166,21 @@ internal sealed class MediaExpandedView : Grid
             _sourceSwitchButton,
             IslandStrings.Get("Island_Media_SwitchSourceTooltip", "Switch media source"));
         _sourceSwitchButton.Click += OnSwitchSourceClicked;
-        SetColumn(_sourceSwitchButton, 2);
+        SetColumn(_sourceSwitchButton, 3);
         controlsRow.Children.Add(_sourceSwitchButton);
+
+        // The bars double as the on/off switch, so the setting lives right where its effect is visible.
+        _bars = new MusicBarsView { LevelSource = barsLevelSource };
+        _barsButton = new Button
+        {
+            Style = subtleStyle,
+            Padding = new Thickness(8, 6, 8, 6),
+            VerticalAlignment = VerticalAlignment.Center,
+            Content = _bars
+        };
+        _barsButton.Click += OnBarsClicked;
+        SetColumn(_barsButton, 2);
+        controlsRow.Children.Add(_barsButton);
 
         SetRow(controlsRow, 0);
         Children.Add(controlsRow);
@@ -197,6 +227,46 @@ internal sealed class MediaExpandedView : Grid
         SetRow(_timelineRow, 1);
         Children.Add(_timelineRow);
 
+        _lyricLineText = new TextBlock
+        {
+            FontSize = 11.5,
+            FontStyle = Windows.UI.Text.FontStyle.Italic,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Opacity = 0.85,
+            Visibility = Visibility.Collapsed
+        };
+        SetRow(_lyricLineText, 2);
+        Children.Add(_lyricLineText);
+
+        _upNextListText = new TextBlock
+        {
+            FontSize = 11,
+            Opacity = 0.85,
+            MaxLines = 3,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+
+        _upNextPanel = new StackPanel
+        {
+            Spacing = 2,
+            Visibility = Visibility.Collapsed,
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = IslandStrings.Get("Island_Media_UpNextHeader", "Up next"),
+                    FontSize = 11,
+                    FontWeight = FontWeights.SemiBold,
+                    Opacity = 0.7
+                },
+                _upNextListText
+            }
+        };
+
+        SetRow(_upNextPanel, 3);
+        Children.Add(_upNextPanel);
+
         _tickTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _tickTimer.Tick += OnTickTimerTick;
 
@@ -209,12 +279,16 @@ internal sealed class MediaExpandedView : Grid
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         _publisher.StateChanged += OnPublisherStateChanged;
+        _barsPreferences.Changed += OnPublisherStateChanged;
+        if (_lyricsService is not null) { _lyricsService.LyricsChanged += OnPublisherStateChanged; }
         UpdateFromPublisher();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         _publisher.StateChanged -= OnPublisherStateChanged;
+        _barsPreferences.Changed -= OnPublisherStateChanged;
+        if (_lyricsService is not null) { _lyricsService.LyricsChanged -= OnPublisherStateChanged; }
         _tickTimer.Stop();
         _seekDebounceCts?.Cancel();
         _seekDebounceCts?.Dispose();
@@ -234,6 +308,7 @@ internal sealed class MediaExpandedView : Grid
     private void UpdateFromPublisher()
     {
         var track = _publisher.CurrentTrack;
+        UpdateBars(track);
         if (track is null)
         {
             _tickTimer.Stop();
@@ -261,6 +336,17 @@ internal sealed class MediaExpandedView : Grid
         UpdateThumbnail(track.ThumbnailBytes);
         UpdateTimeline(track);
 
+        if (MediaTrackInfo.ShouldShowUpNext(track))
+        {
+            _upNextListText.Text = string.Join(Environment.NewLine, track.UpNextTracks!.Take(3));
+            _upNextPanel.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _upNextListText.Text = string.Empty;
+            _upNextPanel.Visibility = Visibility.Collapsed;
+        }
+
         if (IsLoaded && track.PlaybackState == MediaPlaybackState.Playing && track.Duration > TimeSpan.Zero)
         {
             if (!_tickTimer.IsEnabled)
@@ -272,6 +358,20 @@ internal sealed class MediaExpandedView : Grid
         {
             _tickTimer.Stop();
         }
+    }
+
+    private void UpdateBars(MediaTrackInfo? track)
+    {
+        var enabled = _barsPreferences.IsEnabled;
+        _bars.State = MusicBarsMotion.ResolveCard(track?.PlaybackState, enabled, MusicBarsView.AnimationsEnabled);
+        _barsButton.Visibility = _bars.Visibility;
+        _barsButton.Opacity = enabled ? 1.0 : 0.45;
+
+        var label = enabled
+            ? IslandStrings.Get("Island_Media_BarsOnTooltip", "Music bars: on. Click to turn off")
+            : IslandStrings.Get("Island_Media_BarsOffTooltip", "Music bars: off. Click to turn on");
+        ToolTipService.SetToolTip(_barsButton, label);
+        AutomationProperties.SetName(_barsButton, label);
     }
 
     private void UpdateTimeline(MediaTrackInfo? track)
@@ -302,6 +402,18 @@ internal sealed class MediaExpandedView : Grid
             {
                 _isUpdatingSlider = false;
             }
+        }
+
+        var lyricLine = _lyricsService?.CurrentLyrics?.GetActiveLine(position);
+        if (!string.IsNullOrWhiteSpace(lyricLine))
+        {
+            _lyricLineText.Text = lyricLine;
+            _lyricLineText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _lyricLineText.Text = string.Empty;
+            _lyricLineText.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -374,6 +486,23 @@ internal sealed class MediaExpandedView : Grid
     private void OnNextClicked(object sender, RoutedEventArgs e)
     {
         _ = _publisher.NextAsync();
+    }
+
+    private void OnBarsClicked(object sender, RoutedEventArgs e)
+    {
+        _ = ToggleBarsAsync();
+    }
+
+    private async Task ToggleBarsAsync()
+    {
+        try
+        {
+            await _barsPreferences.SetEnabledAsync(!_barsPreferences.IsEnabled);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            // The switch still applies for this session; only saving it failed.
+        }
     }
 
     private void OnSwitchSourceClicked(object sender, RoutedEventArgs e)
