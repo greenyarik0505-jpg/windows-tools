@@ -53,7 +53,9 @@ internal sealed class AgentsExpandedView : Grid
     }
 
     /// <summary>Occurs when a session detail card opens or closes (reserved for overlay sizing).</summary>
+#pragma warning disable CS0067 // Raised when detail cards are wired back into the expanded agents view.
     public event EventHandler? DetailViewChanged;
+#pragma warning restore CS0067
 
     /// <summary>Gets whether a session detail card is open.</summary>
     public bool IsDetailOpen => false;
