@@ -11,6 +11,7 @@ using WindowsTools.Modules.Tools.CleaningMode;
 using WindowsTools.Modules.Tools.CommandBar;
 using WindowsTools.Modules.Tools.KeepAwake;
 using WindowsTools.Modules.Tools.KillProcess;
+using WindowsTools.Modules.Tools.PortManager;
 using WindowsTools.Modules.Tools.QuickPanel;
 using WindowsTools.Modules.Tools.Scratchpad;
 
@@ -60,6 +61,8 @@ public sealed class ToolsModule : IModule
         services.TryAddSingleton<QuickPanelController>();
         services.TryAddSingleton<IProcessService, SystemProcessService>();
         services.TryAddSingleton<KillProcessController>();
+        services.TryAddSingleton<IPortService, SystemPortService>();
+        services.TryAddSingleton<PortManagerController>();
     }
 
     /// <inheritdoc />
@@ -89,7 +92,6 @@ public sealed class ToolsModule : IModule
         var scratchpad = _services.GetRequiredService<ScratchpadController>();
         await scratchpad.LoadAsync(ct).ConfigureAwait(false);
 
-        var scratchpadWindows = _services.GetRequiredService<ScratchpadWindowService>();
         var commandBar = _services.GetRequiredService<CommandBarController>();
         commandBar.RegisterCommand(new CommandEntry(
             "keep-awake-toggle",
@@ -129,9 +131,8 @@ public sealed class ToolsModule : IModule
                 await settingsStore.SaveAsync(_keepAwakeSettingsSection, settings);
             }));
 
-        var killProcess = _services.GetRequiredService<KillProcessController>();
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterSections(trayHost, controller, cleaningMode, scratchpad, scratchpadWindows, commandBar, quickPanel, killProcess, settingsStore, localization, settings);
+        RegisterSections(trayHost, controller, settingsStore, localization, settings);
 
         _cleaningModeStateHandler = (_, active) => SetCleaningOverlay(active, localization);
         cleaningMode.StateChanged += _cleaningModeStateHandler;
@@ -141,7 +142,7 @@ public sealed class ToolsModule : IModule
         }
 
         _languageChangedHandler = (_, _) =>
-            RegisterSections(trayHost, controller, cleaningMode, scratchpad, scratchpadWindows, commandBar, quickPanel, killProcess, settingsStore, localization, settings);
+            RegisterSections(trayHost, controller, settingsStore, localization, settings);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -185,16 +186,24 @@ public sealed class ToolsModule : IModule
     private void RegisterSections(
         ITrayHost trayHost,
         KeepAwakeController controller,
-        CleaningModeController cleaningMode,
-        ScratchpadController scratchpad,
-        ScratchpadWindowService scratchpadWindows,
-        CommandBarController commandBar,
-        QuickPanelController quickPanel,
-        KillProcessController killProcess,
         ISettingsStore settingsStore,
         ILocalizationService localization,
         KeepAwakeSettings settings)
     {
+        var services = _services;
+        if (services is null)
+        {
+            return;
+        }
+
+        var cleaningMode = services.GetRequiredService<CleaningModeController>();
+        var scratchpad = services.GetRequiredService<ScratchpadController>();
+        var scratchpadWindows = services.GetRequiredService<ScratchpadWindowService>();
+        var commandBar = services.GetRequiredService<CommandBarController>();
+        var quickPanel = services.GetRequiredService<QuickPanelController>();
+        var killProcess = services.GetRequiredService<KillProcessController>();
+        var portManager = services.GetRequiredService<PortManagerController>();
+
         lock (_trayGate)
         {
             DisposeSectionsLocked();
@@ -234,6 +243,12 @@ public sealed class ToolsModule : IModule
                 localization.GetString(ModuleId, "KillProcess_Title"),
                 Order: 15,
                 () => KillProcessFlyoutBuilder.Build(killProcess, localization))));
+
+            _traySectionRegistrations.Add(trayHost.RegisterSection(new TraySectionDescriptor(
+                $"{ModuleId}.port-manager",
+                localization.GetString(ModuleId, "PortManager_Title"),
+                Order: 16,
+                () => PortManagerFlyoutBuilder.Build(portManager, localization))));
         }
     }
 
