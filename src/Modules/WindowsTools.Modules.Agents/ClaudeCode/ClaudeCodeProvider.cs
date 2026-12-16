@@ -104,7 +104,10 @@ public sealed partial class ClaudeCodeProvider : IAgentProvider
             transcript?.Model,
             transcript?.Tokens ?? default,
             entry.StartedAt,
-            LastActivity(entry, transcript));
+            LastActivity(entry, transcript))
+        {
+            EstimatedCostUsd = transcript?.EstimatedCostUsd,
+        };
     }
 
     // The registry only changes on busy/idle; a new transcript line (for example a tool result after the user
