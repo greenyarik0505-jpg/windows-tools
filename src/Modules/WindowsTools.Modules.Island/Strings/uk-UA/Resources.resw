@@ -339,6 +339,12 @@
   <data name="Island_Agents_ListName" xml:space="preserve">
     <value>Сесії агентів</value>
   </data>
+  <data name="Island_Placement_DragHint" xml:space="preserve">
+    <value>Перетягуйте Island у будь-яке місце екрана; подвійний клік повертає його вгору по центру.</value>
+  </data>
+  <data name="Island_Placement_ResetButton" xml:space="preserve">
+    <value>Скинути позицію вгору по центру</value>
+  </data>
   <data name="Island_Media_UpNextHeader" xml:space="preserve">
     <value>Далі в черзі</value>
   </data>

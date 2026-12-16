@@ -1,11 +1,13 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Windows.Graphics;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Theming;
@@ -22,15 +24,16 @@ namespace WindowsTools.Modules.Island;
 /// </summary>
 public sealed partial class IslandOverlayWindow : Window
 {
-    private const int _collapsedWidth = 220;
-    private const int _collapsedWaitingWidth = 260;
-    private const int _collapsedHeight = 38;
-    private const int _expandedWidth = 380;
-    private const int _expandedHeight = 164;
-    private const int _agentsExpandedWidth = 400;
-    private const int _collapsedCornerRadius = 19;
-    private const int _expandedCornerRadius = 14;
+    private const int _collapsedWidth = 272;
+    private const int _collapsedWaitingWidth = 320;
+    private const int _collapsedHeight = 42;
+    private const int _expandedWidth = 420;
+    private const int _expandedHeight = 184;
+    private const int _agentsExpandedWidth = 440;
+    private const int _collapsedCornerRadius = 21;
+    private const int _expandedCornerRadius = 22;
     private const int _topOffset = 8;
+    private const int _dragThresholdPx = 5;
 
     private static readonly TimeSpan _expandFadeDelay = TimeSpan.FromMilliseconds(60);
     private static readonly TimeSpan _collapseFadeDelay = TimeSpan.FromMilliseconds(40);
@@ -41,6 +44,7 @@ public sealed partial class IslandOverlayWindow : Window
     private readonly IslandGestureEvaluator? _gestureEvaluator;
     private readonly Func<IslandGestureAction, Task>? _gestureHandler;
     private readonly IAppThemeProvider? _themeProvider;
+    private readonly Action<IslandPlacementSettings>? _onPlacementChanged;
     private readonly nint _hwnd;
     private readonly DisplayAreaWatcher _displayWatcher;
     private readonly DispatcherQueueTimer _fullscreenTimer;
@@ -65,6 +69,11 @@ public sealed partial class IslandOverlayWindow : Window
     private Func<double, double> _animationEasing = IslandMotion.Decelerate;
     private PixelRect _animationBounds;
     private int _animationTopOffsetPx;
+    private IslandPlacementSettings _placementSettings;
+    private bool _isPotentialDrag;
+    private bool _isDragging;
+    private (int X, int Y) _dragStartCursorPx;
+    private PointInt32 _dragStartWindowPos;
     private bool _disposed;
 
     /// <summary>
@@ -75,6 +84,8 @@ public sealed partial class IslandOverlayWindow : Window
     /// <param name="localization">Optional localization service for live language updates.</param>
     /// <param name="gestureEvaluator">Optional evaluator handling wheel and swipe gestures inside Island.</param>
     /// <param name="gestureHandler">Optional callback handling track-switch gesture actions.</param>
+    /// <param name="placement">Optional persisted custom placement.</param>
+    /// <param name="onPlacementChanged">Optional callback persisted whenever the user moves or resets the overlay.</param>
     /// <param name="themeProvider">Optional theme provider for live light/dark switching.</param>
     public IslandOverlayWindow(
         IslandViewModel viewModel,
@@ -82,6 +93,8 @@ public sealed partial class IslandOverlayWindow : Window
         ILocalizationService? localization = null,
         IslandGestureEvaluator? gestureEvaluator = null,
         Func<IslandGestureAction, Task>? gestureHandler = null,
+        IslandPlacementSettings? placement = null,
+        Action<IslandPlacementSettings>? onPlacementChanged = null,
         IAppThemeProvider? themeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
@@ -90,6 +103,8 @@ public sealed partial class IslandOverlayWindow : Window
         _localization = localization;
         _gestureEvaluator = gestureEvaluator;
         _gestureHandler = gestureHandler;
+        _placementSettings = placement ?? new IslandPlacementSettings();
+        _onPlacementChanged = onPlacementChanged;
         _themeProvider = themeProvider;
 
         InitializeComponent();
@@ -123,9 +138,9 @@ public sealed partial class IslandOverlayWindow : Window
         _collapseDelayTimer.IsRepeating = false;
         _collapseDelayTimer.Tick += OnCollapseDelayTick;
 
-        // Polls every second while the Island module is active so fullscreen apps suppress the overlay cleanly.
+        // Polls every 2 seconds while the Island module is active so fullscreen apps suppress the overlay cleanly.
         _fullscreenTimer = DispatcherQueue.CreateTimer();
-        _fullscreenTimer.Interval = TimeSpan.FromSeconds(1);
+        _fullscreenTimer.Interval = TimeSpan.FromSeconds(2);
         _fullscreenTimer.IsRepeating = true;
         _fullscreenTimer.Tick += OnFullscreenCheckTick;
         _fullscreenTimer.Start();
@@ -400,17 +415,96 @@ public sealed partial class IslandOverlayWindow : Window
     private void OnPointerEntered(object sender, PointerRoutedEventArgs e)
     {
         _collapseDelayTimer.Stop();
-        _viewModel.Expand();
+        if (!_isDragging)
+        {
+            _viewModel.Expand();
+        }
     }
 
     private void OnPointerExited(object sender, PointerRoutedEventArgs e)
     {
+        if (_isDragging)
+        {
+            return;
+        }
+
         _collapseDelayTimer.Start();
     }
 
     private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
     {
         _collapseDelayTimer.Stop();
+
+        var point = e.GetCurrentPoint(RootGrid);
+        if (!point.Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        _isPotentialDrag = true;
+        _isDragging = false;
+        _dragStartCursorPx = WindowPlacementInterop.GetCursorPosition();
+        _dragStartWindowPos = AppWindow.Position;
+
+        // Touch/pen continues using horizontal TranslateX swipe; mouse uses PointerMoved for 2D dragging.
+        RootGrid.ManipulationMode = e.Pointer.PointerDeviceType == PointerDeviceType.Mouse
+            ? ManipulationModes.None
+            : ManipulationModes.TranslateX;
+    }
+
+    private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_isPotentialDrag)
+        {
+            return;
+        }
+
+        var cursor = WindowPlacementInterop.GetCursorPosition();
+        var dx = cursor.X - _dragStartCursorPx.X;
+        var dy = cursor.Y - _dragStartCursorPx.Y;
+
+        if (!_isDragging)
+        {
+            if (Math.Abs(dx) < _dragThresholdPx && Math.Abs(dy) < _dragThresholdPx)
+            {
+                return;
+            }
+
+            _isDragging = true;
+            StopSizeAnimation();
+            RootGrid.CapturePointer(e.Pointer);
+        }
+
+        var size = _currentSizePx ?? (AppWindow.Size.Width, AppWindow.Size.Height);
+        var monitorBounds = ResolveDisplayBoundsForPoint(cursor.X, cursor.Y);
+        var clamped = IslandPlacementCalculator.ClampToBounds(
+            monitorBounds,
+            _dragStartWindowPos.X + dx,
+            _dragStartWindowPos.Y + dy,
+            size.Width,
+            size.Height);
+
+        _ = OverlayWindowInterop.SetTopMostBoundsNoActivate(_hwnd, clamped.X, clamped.Y, size.Width, size.Height);
+        e.Handled = true;
+    }
+
+    private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_isPotentialDrag)
+        {
+            return;
+        }
+
+        var wasDragging = _isDragging;
+        FinishDrag(e.Pointer);
+
+        if (wasDragging)
+        {
+            SaveCurrentDraggedPlacement();
+            e.Handled = true;
+            return;
+        }
+
         if (!_viewModel.IsExpanded)
         {
             _viewModel.Expand();
@@ -418,6 +512,69 @@ public sealed partial class IslandOverlayWindow : Window
         }
 
         _viewModel.FeaturedActivity?.OnPrimaryAction?.Invoke();
+    }
+
+    private void OnPointerCaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        if (_isDragging)
+        {
+            FinishDrag(null);
+            SaveCurrentDraggedPlacement();
+        }
+        else
+        {
+            _isPotentialDrag = false;
+            RootGrid.ManipulationMode = ManipulationModes.TranslateX;
+        }
+    }
+
+    private void OnDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (!_placementSettings.HasCustomPosition)
+        {
+            return;
+        }
+
+        ResetPlacement();
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// Resets custom dragged placement back to the default top-center anchor.
+    /// </summary>
+    public void ResetPlacement()
+    {
+        _placementSettings = new IslandPlacementSettings();
+        _onPlacementChanged?.Invoke(_placementSettings);
+        RepositionAndSyncVisibility(animate: true);
+    }
+
+    private void FinishDrag(Pointer? pointer)
+    {
+        _isPotentialDrag = false;
+        _isDragging = false;
+        RootGrid.ManipulationMode = ManipulationModes.TranslateX;
+        if (pointer is not null)
+        {
+            RootGrid.ReleasePointerCapture(pointer);
+        }
+    }
+
+    private void SaveCurrentDraggedPlacement()
+    {
+        var pos = AppWindow.Position;
+        var size = _currentSizePx ?? (AppWindow.Size.Width, AppWindow.Size.Height);
+        var centerX = pos.X + (size.Width / 2);
+        var centerY = pos.Y + (size.Height / 2);
+        var monitorBounds = ResolveDisplayBoundsForPoint(centerX, centerY);
+        var dpi = WindowPlacementInterop.GetWindowDpi(_hwnd);
+        var scale = dpi == 0 ? 1.0 : dpi / 96.0;
+
+        var anchor = IslandPlacementCalculator.ComputeCustomAnchor(monitorBounds, pos.X, pos.Y, size.Width, scale);
+        anchor.MonitorLeft = monitorBounds.Left;
+        anchor.MonitorTop = monitorBounds.Top;
+        _placementSettings = anchor;
+        _onPlacementChanged?.Invoke(anchor);
     }
 
     private void OnCollapseClicked(object sender, RoutedEventArgs e)
@@ -714,20 +871,18 @@ public sealed partial class IslandOverlayWindow : Window
             return;
         }
 
-        var primary = DisplayArea.Primary;
-        var bounds = primary is not null
-            ? new PixelRect(
-                primary.OuterBounds.X,
-                primary.OuterBounds.Y,
-                primary.OuterBounds.X + primary.OuterBounds.Width,
-                primary.OuterBounds.Y + primary.OuterBounds.Height)
-            : ToPixelRect(OverlayWindowInterop.GetMonitorBounds(_hwnd));
+        var bounds = ResolveTargetDisplayBounds();
 
         var dpi = WindowPlacementInterop.GetWindowDpi(_hwnd);
         var scale = dpi / 96.0;
 
         (int Width, int Height) target = ((int)Math.Round(_targetWidth * scale), (int)Math.Round(_targetHeight * scale));
         var topOffsetPx = (int)Math.Round(_topOffset * scale);
+
+        if (_isDragging)
+        {
+            return;
+        }
 
         if (_sizeAnimationTimer.IsRunning && _animationTo == target)
         {
@@ -751,7 +906,13 @@ public sealed partial class IslandOverlayWindow : Window
 
         var widthPx = target.Width;
         var heightPx = target.Height;
-        var pos = IslandPlacementCalculator.ComputeTopCenterPosition(bounds, widthPx, heightPx, topOffsetPx);
+        var pos = IslandPlacementCalculator.ComputePosition(
+            bounds,
+            widthPx,
+            heightPx,
+            topOffsetPx,
+            _placementSettings,
+            scale);
 
         AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(pos.X, pos.Y, widthPx, heightPx));
         AppWindow.Show(activateWindow: false);
@@ -779,7 +940,13 @@ public sealed partial class IslandOverlayWindow : Window
             widthPx = (int)Math.Round(_targetWidth * updatedScale);
             heightPx = (int)Math.Round(_targetHeight * updatedScale);
             topOffsetPx = (int)Math.Round(_topOffset * updatedScale);
-            pos = IslandPlacementCalculator.ComputeTopCenterPosition(bounds, widthPx, heightPx, topOffsetPx);
+            pos = IslandPlacementCalculator.ComputePosition(
+                bounds,
+                widthPx,
+                heightPx,
+                topOffsetPx,
+                _placementSettings,
+                updatedScale);
             _ = OverlayWindowInterop.SetTopMostBoundsNoActivate(_hwnd, pos.X, pos.Y, widthPx, heightPx);
             ApplyWindowCornerShape(_viewModel.IsExpanded, widthPx, heightPx, updatedScale);
         }
@@ -840,10 +1007,16 @@ public sealed partial class IslandOverlayWindow : Window
         var eased = _animationEasing(progress);
         var width = IslandMotion.Lerp(_animationFrom.Width, _animationTo.Width, eased);
         var height = IslandMotion.Lerp(_animationFrom.Height, _animationTo.Height, eased);
-        var pos = IslandPlacementCalculator.ComputeTopCenterPosition(_animationBounds, width, height, _animationTopOffsetPx);
+        var animScale = WindowPlacementInterop.GetWindowDpi(_hwnd) / 96.0;
+        var pos = IslandPlacementCalculator.ComputePosition(
+            _animationBounds,
+            width,
+            height,
+            _animationTopOffsetPx,
+            _placementSettings,
+            animScale);
 
         _ = OverlayWindowInterop.SetTopMostBoundsNoActivate(_hwnd, pos.X, pos.Y, width, height);
-        var animScale = WindowPlacementInterop.GetWindowDpi(_hwnd) / 96.0;
         ApplyWindowCornerShape(_lastExpanded, width, height, animScale);
         _currentSizePx = (width, height);
 
@@ -851,6 +1024,31 @@ public sealed partial class IslandOverlayWindow : Window
         {
             StopSizeAnimation();
         }
+    }
+
+    private PixelRect ResolveTargetDisplayBounds()
+    {
+        if (_placementSettings.HasCustomPosition)
+        {
+            return ResolveDisplayBoundsForPoint(
+                _placementSettings.MonitorLeft + 16,
+                _placementSettings.MonitorTop + 16);
+        }
+
+        var primary = DisplayArea.Primary;
+        return primary is not null
+            ? new PixelRect(
+                primary.OuterBounds.X,
+                primary.OuterBounds.Y,
+                primary.OuterBounds.X + primary.OuterBounds.Width,
+                primary.OuterBounds.Y + primary.OuterBounds.Height)
+            : ToPixelRect(OverlayWindowInterop.GetMonitorBounds(_hwnd));
+    }
+
+    private static PixelRect ResolveDisplayBoundsForPoint(int x, int y)
+    {
+        var work = WindowPlacementInterop.GetMonitorWorkArea(x, y);
+        return new PixelRect(work.Left, work.Top, work.Right, work.Bottom);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to keep Island overlay window topmost.")]

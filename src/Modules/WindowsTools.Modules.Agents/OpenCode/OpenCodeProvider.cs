@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
+using WindowsTools.Modules.Agents.Pricing;
 using WindowsTools.Modules.Agents.Sqlite;
 
 namespace WindowsTools.Modules.Agents.OpenCode;
@@ -354,6 +355,7 @@ public sealed partial class OpenCodeProvider : IAgentProvider
             var cacheCreate = SqliteReadOnlyDatabase.ReadInt64(reader, ordinals, "tokens_cache_write") ?? 0;
             var cacheRead = SqliteReadOnlyDatabase.ReadInt64(reader, ordinals, "tokens_cache_read") ?? 0;
 
+            var tokens = new TokenUsage(input, output, cacheCreate, cacheRead);
             results.Add(new AgentSession(
                 AgentKind.OpenCode,
                 id,
@@ -362,9 +364,12 @@ public sealed partial class OpenCodeProvider : IAgentProvider
                 state,
                 runningTool,
                 model,
-                new TokenUsage(input, output, cacheCreate, cacheRead),
+                tokens,
                 created,
-                updated));
+                updated)
+            {
+                EstimatedCostUsd = ModelPrices.Estimate(model, tokens),
+            });
         }
 
         return results;

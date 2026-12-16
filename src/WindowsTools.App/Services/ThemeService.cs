@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Microsoft.UI;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
@@ -229,13 +230,16 @@ public sealed class ThemeService : IAppThemeProvider, IDisposable
         {
             window.SystemBackdrop = useAcrylicBackdrop
                 ? new DesktopAcrylicBackdrop()
-                : new MicaBackdrop();
+                : new MicaBackdrop
+                {
+                    Kind = elementTheme == ElementTheme.Dark ? MicaKind.BaseAlt : MicaKind.Base
+                };
         }
 
         if (AppWindowTitleBar.IsCustomizationSupported() && window.AppWindow?.TitleBar is { } titleBar)
         {
             var isDark = elementTheme == ElementTheme.Dark;
-            var barBg = isDark ? Color.FromArgb(255, 32, 32, 32) : Color.FromArgb(255, 243, 243, 243);
+            var barBg = isDark ? Color.FromArgb(255, 7, 10, 16) : Color.FromArgb(255, 244, 242, 237);
             var fg = isDark ? Colors.White : Colors.Black;
             var inactiveFg = isDark ? Color.FromArgb(255, 160, 160, 160) : Color.FromArgb(255, 110, 110, 110);
 

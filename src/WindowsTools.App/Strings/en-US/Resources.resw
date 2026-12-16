@@ -99,6 +99,24 @@
   <data name="Settings_Modules_StartFailed" xml:space="preserve">
     <value>Couldn't turn the module on. Details are in the log.</value>
   </data>
+  <data name="Settings_Modules_SearchPlaceholder" xml:space="preserve">
+    <value>Search modules...</value>
+  </data>
+  <data name="Settings_Modules_FilterAll" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="Settings_Modules_FilterEnabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="Settings_Modules_FilterDisabled" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="Settings_Modules_ActiveCountFormat" xml:space="preserve">
+    <value>{0} of {1} enabled</value>
+  </data>
+  <data name="Settings_Modules_NoMatches" xml:space="preserve">
+    <value>No modules match your search.</value>
+  </data>
   <data name="Settings_About_Title" xml:space="preserve">
     <value>About</value>
   </data>

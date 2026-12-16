@@ -160,7 +160,11 @@ internal sealed class AgentsExpandedView : Grid
         var now = _viewModel.TimeProvider.GetUtcNow();
         foreach (var row in _rows)
         {
-            row.ElapsedText.Text = AgentElapsedFormatter.Format(now - row.Session.StatusSince);
+            var next = AgentElapsedFormatter.Format(now - row.Session.StatusSince);
+            if (!string.Equals(row.ElapsedText.Text, next, StringComparison.Ordinal))
+            {
+                row.ElapsedText.Text = next;
+            }
         }
     }
 
