@@ -153,6 +153,48 @@
   <data name="PortManager_Empty" xml:space="preserve">
     <value>Активних портів не знайдено</value>
   </data>
+  <data name="PortManager_State_UdpListen" xml:space="preserve">
+    <value>Прослуховування (UDP)</value>
+  </data>
+  <data name="PortManager_State_Unknown" xml:space="preserve">
+    <value>Невідомо</value>
+  </data>
+  <data name="PortManager_State_Closed" xml:space="preserve">
+    <value>Закрито</value>
+  </data>
+  <data name="PortManager_State_Listen" xml:space="preserve">
+    <value>Прослуховування</value>
+  </data>
+  <data name="PortManager_State_SynSent" xml:space="preserve">
+    <value>SYN надіслано</value>
+  </data>
+  <data name="PortManager_State_SynReceived" xml:space="preserve">
+    <value>SYN отримано</value>
+  </data>
+  <data name="PortManager_State_Established" xml:space="preserve">
+    <value>Встановлено</value>
+  </data>
+  <data name="PortManager_State_FinWait1" xml:space="preserve">
+    <value>FIN wait 1</value>
+  </data>
+  <data name="PortManager_State_FinWait2" xml:space="preserve">
+    <value>FIN wait 2</value>
+  </data>
+  <data name="PortManager_State_CloseWait" xml:space="preserve">
+    <value>Close wait</value>
+  </data>
+  <data name="PortManager_State_Closing" xml:space="preserve">
+    <value>Закриття</value>
+  </data>
+  <data name="PortManager_State_LastAck" xml:space="preserve">
+    <value>Останній ACK</value>
+  </data>
+  <data name="PortManager_State_TimeWait" xml:space="preserve">
+    <value>Time wait</value>
+  </data>
+  <data name="PortManager_State_DeleteTcb" xml:space="preserve">
+    <value>Delete TCB</value>
+  </data>
   <data name="Wallpaper_Title" xml:space="preserve">
     <value>Шпалери</value>
   </data>
