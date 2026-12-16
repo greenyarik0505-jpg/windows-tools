@@ -8,6 +8,7 @@ using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Tools.CleaningMode;
+using WindowsTools.Modules.Tools.CommandBar;
 using WindowsTools.Modules.Tools.KeepAwake;
 using WindowsTools.Modules.Tools.Scratchpad;
 
@@ -53,6 +54,7 @@ public sealed class ToolsModule : IModule
         services.TryAddSingleton<CleaningModeController>();
         services.TryAddSingleton<ScratchpadController>();
         services.TryAddSingleton<ScratchpadWindowService>();
+        services.TryAddSingleton<CommandBarController>();
     }
 
     /// <inheritdoc />
@@ -83,8 +85,27 @@ public sealed class ToolsModule : IModule
         await scratchpad.LoadAsync(ct).ConfigureAwait(false);
 
         var scratchpadWindows = _services.GetRequiredService<ScratchpadWindowService>();
+        var commandBar = _services.GetRequiredService<CommandBarController>();
+        commandBar.RegisterCommand(new CommandEntry(
+            "keep-awake-toggle",
+            localization.GetString(ModuleId, "KeepAwake_Toggle"),
+            localization.GetString(ModuleId, "Module_Name"),
+            () =>
+            {
+                if (controller.IsActive)
+                {
+                    controller.Disable();
+                }
+                else
+                {
+                    controller.Enable(settings.KeepDisplayOn, settings.Duration);
+                }
+
+                return Task.CompletedTask;
+            }));
+
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterSections(trayHost, controller, cleaningMode, scratchpad, scratchpadWindows, settingsStore, localization, settings);
+        RegisterSections(trayHost, controller, cleaningMode, scratchpad, scratchpadWindows, commandBar, settingsStore, localization, settings);
 
         _cleaningModeStateHandler = (_, active) => SetCleaningOverlay(active, localization);
         cleaningMode.StateChanged += _cleaningModeStateHandler;
@@ -94,7 +115,7 @@ public sealed class ToolsModule : IModule
         }
 
         _languageChangedHandler = (_, _) =>
-            RegisterSections(trayHost, controller, cleaningMode, scratchpad, scratchpadWindows, settingsStore, localization, settings);
+            RegisterSections(trayHost, controller, cleaningMode, scratchpad, scratchpadWindows, commandBar, settingsStore, localization, settings);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -141,6 +162,7 @@ public sealed class ToolsModule : IModule
         CleaningModeController cleaningMode,
         ScratchpadController scratchpad,
         ScratchpadWindowService scratchpadWindows,
+        CommandBarController commandBar,
         ISettingsStore settingsStore,
         ILocalizationService localization,
         KeepAwakeSettings settings)
@@ -166,6 +188,12 @@ public sealed class ToolsModule : IModule
                 localization.GetString(ModuleId, "Scratchpad_Title"),
                 Order: 12,
                 () => ScratchpadFlyoutBuilder.Build(scratchpad, scratchpadWindows, localization))));
+
+            _traySectionRegistrations.Add(trayHost.RegisterSection(new TraySectionDescriptor(
+                $"{ModuleId}.command-bar",
+                localization.GetString(ModuleId, "CommandBar_Title"),
+                Order: 13,
+                () => CommandBarFlyoutBuilder.Build(commandBar, localization))));
         }
     }
 
