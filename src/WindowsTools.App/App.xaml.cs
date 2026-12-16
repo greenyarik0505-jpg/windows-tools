@@ -12,6 +12,7 @@ using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Startup;
+using WindowsTools.Core.Theming;
 using WindowsTools.Core.Tray;
 using WindowsTools.Core.Updates;
 using WindowsTools.Interop;
@@ -55,6 +56,7 @@ public partial class App : Application, IDisposable
         collection.AddSingleton<IHotkeyBackend, GlobalHotkeyBackend>();
         collection.AddWindowsToolsCore(modules);
         collection.AddSingleton<ThemeService>();
+        collection.AddSingleton<IAppThemeProvider>(sp => sp.GetRequiredService<ThemeService>());
         collection.AddSingleton<IInstallRegistrationStore, WindowsInstallStore>();
         collection.AddSingleton<AppInstallerService>();
         collection.AddSingleton<IAutostartStore, RegistryAutostartStore>();
@@ -97,7 +99,8 @@ public partial class App : Application, IDisposable
                 sp.GetService<ILogger<IslandOverlayWindow>>(),
                 sp.GetService<ISettingsStore>(),
                 sp.GetService<ITrayHost>(),
-                sp.GetService<ILocalizationService>()));
+                sp.GetService<ILocalizationService>(),
+                themeProvider: sp.GetService<IAppThemeProvider>()));
         collection.AddSingleton<IModule>(sp =>
             new AgentsModule(
                 sp.GetRequiredService<IActivityHub>(),
@@ -108,6 +111,7 @@ public partial class App : Application, IDisposable
             new DisplayModule(
                 sp.GetRequiredService<ILocalizationService>(),
                 sp.GetRequiredService<ITrayHost>(),
+                sp.GetRequiredService<ISettingsStore>(),
                 sp.GetRequiredService<ILogger<DisplayModule>>()));
         _services = collection.BuildServiceProvider();
 
@@ -286,7 +290,8 @@ public partial class App : Application, IDisposable
             var installedExe = await installer.InstallAsync(
                 AppContext.BaseDirectory,
                 "WindowsTools.App.exe",
-                version);
+                version,
+                createDesktopShortcut: true);
 
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {

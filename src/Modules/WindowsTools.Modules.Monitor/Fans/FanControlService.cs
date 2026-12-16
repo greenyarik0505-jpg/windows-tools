@@ -263,9 +263,48 @@ internal sealed class FanControlPanel : StackPanel
                 : string.Create(CultureInfo.CurrentCulture, $"{cmd.TargetDutyPercent}%");
         }
 
-        void OnUpdated(object? sender, EventArgs e) => DispatcherQueue?.TryEnqueue(Render);
-        Loaded += async (_, _) => { service.Updated += OnUpdated; Render(); await service.RefreshAsync(); };
-        Unloaded += (_, _) => service.Updated -= OnUpdated;
+        void OnUpdated(object? sender, EventArgs e) => DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (XamlRoot?.IsHostVisible == true)
+            {
+                Render();
+            }
+        });
+
+        XamlRoot? trackedRoot = null;
+        async void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
+        {
+            if (sender.IsHostVisible)
+            {
+                Render();
+                await service.RefreshAsync();
+            }
+        }
+
+        Loaded += async (_, _) =>
+        {
+            service.Updated += OnUpdated;
+            if (XamlRoot is not null)
+            {
+                trackedRoot = XamlRoot;
+                trackedRoot.Changed += OnRootChanged;
+            }
+
+            Render();
+            if (XamlRoot?.IsHostVisible ?? true)
+            {
+                await service.RefreshAsync();
+            }
+        };
+        Unloaded += (_, _) =>
+        {
+            service.Updated -= OnUpdated;
+            if (trackedRoot is not null)
+            {
+                trackedRoot.Changed -= OnRootChanged;
+                trackedRoot = null;
+            }
+        };
         Render();
     }
 }

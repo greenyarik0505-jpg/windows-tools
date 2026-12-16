@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Security.Principal;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Telemetry;
 using WindowsTools.Core.Tray;
@@ -142,6 +143,22 @@ public sealed class ThermalMonitorService : IAsyncDisposable
         Updated?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Builds command-line arguments binding the helper lifetime and pipe ACL to the caller process.</summary>
+    public static string BuildHelperLaunchArguments(int parentPid, string? clientSid)
+    {
+        var args = string.Create(CultureInfo.InvariantCulture, $"--parent-pid {parentPid}");
+        if (!string.IsNullOrWhiteSpace(clientSid))
+        {
+            args += $" --client-sid \"{clientSid.Trim()}\"";
+        }
+
+        return args;
+    }
+
+    /// <summary>Returns whether the thermal helper executable is installed next to the app.</summary>
+    public static bool IsHelperInstalled() =>
+        File.Exists(Path.Combine(AppContext.BaseDirectory, "WindowsTools.ThermalHelper.exe"));
+
     /// <summary>Prompts UAC only when the user explicitly requests launching the elevated sensor helper.</summary>
     public static bool TryLaunchElevatedHelper()
     {
@@ -153,9 +170,11 @@ public sealed class ThermalMonitorService : IAsyncDisposable
 
         try
         {
+            var currentSid = WindowsIdentity.GetCurrent().User?.Value;
             Process.Start(new ProcessStartInfo
             {
                 FileName = helperPath,
+                Arguments = BuildHelperLaunchArguments(Environment.ProcessId, currentSid),
                 UseShellExecute = true,
                 Verb = "runas"
             });

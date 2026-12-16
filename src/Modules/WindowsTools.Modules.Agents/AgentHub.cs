@@ -48,7 +48,7 @@ public sealed partial class AgentHub : IAsyncDisposable
     /// <param name="providers">Agent providers to poll.</param>
     /// <param name="activityHub">Hub the sessions are published to.</param>
     /// <param name="logger">Logger; never receives message content.</param>
-    /// <param name="interval">Polling interval; 2 seconds by default.</param>
+    /// <param name="interval">Polling interval; 5 seconds by default.</param>
     /// <param name="time">Clock; tests pass a fake one.</param>
     /// <param name="activateSession">Called with the session key (<c>Agent:SessionId</c>) when the user clicks a session.</param>
     public AgentHub(
@@ -66,7 +66,7 @@ public sealed partial class AgentHub : IAsyncDisposable
         _providers = providers.ToList();
         _activityHub = activityHub;
         _logger = logger;
-        _interval = interval ?? TimeSpan.FromSeconds(2);
+        _interval = interval ?? TimeSpan.FromSeconds(5);
         _time = time ?? TimeProvider.System;
         _activateSession = activateSession;
     }
