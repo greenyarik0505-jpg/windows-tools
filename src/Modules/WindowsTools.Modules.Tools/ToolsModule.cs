@@ -13,6 +13,7 @@ using WindowsTools.Modules.Tools.KeepAwake;
 using WindowsTools.Modules.Tools.KillProcess;
 using WindowsTools.Modules.Tools.QuickPanel;
 using WindowsTools.Modules.Tools.Scratchpad;
+using WindowsTools.Modules.Tools.Wallpaper;
 
 namespace WindowsTools.Modules.Tools;
 
@@ -60,6 +61,9 @@ public sealed class ToolsModule : IModule
         services.TryAddSingleton<QuickPanelController>();
         services.TryAddSingleton<IProcessService, SystemProcessService>();
         services.TryAddSingleton<KillProcessController>();
+        services.TryAddSingleton<IDesktopWallpaperInterop, DesktopWallpaperInterop>();
+        services.TryAddSingleton<IWallpaperService, SystemWallpaperService>();
+        services.TryAddSingleton<WallpaperController>();
     }
 
     /// <inheritdoc />
@@ -130,8 +134,26 @@ public sealed class ToolsModule : IModule
             }));
 
         var killProcess = _services.GetRequiredService<KillProcessController>();
+        var wallpaper = _services.GetRequiredService<WallpaperController>();
+        var wallpaperSettings = await settingsStore
+            .LoadAsync(WallpaperModuleSections.Wallpaper, new WallpaperSettings(), ct)
+            .ConfigureAwait(false);
+
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterSections(trayHost, controller, cleaningMode, scratchpad, scratchpadWindows, commandBar, quickPanel, killProcess, settingsStore, localization, settings);
+        RegisterSections(
+            trayHost,
+            controller,
+            cleaningMode,
+            scratchpad,
+            scratchpadWindows,
+            commandBar,
+            quickPanel,
+            killProcess,
+            wallpaper,
+            wallpaperSettings,
+            settingsStore,
+            localization,
+            settings);
 
         _cleaningModeStateHandler = (_, active) => SetCleaningOverlay(active, localization);
         cleaningMode.StateChanged += _cleaningModeStateHandler;
@@ -141,7 +163,20 @@ public sealed class ToolsModule : IModule
         }
 
         _languageChangedHandler = (_, _) =>
-            RegisterSections(trayHost, controller, cleaningMode, scratchpad, scratchpadWindows, commandBar, quickPanel, killProcess, settingsStore, localization, settings);
+            RegisterSections(
+                trayHost,
+                controller,
+                cleaningMode,
+                scratchpad,
+                scratchpadWindows,
+                commandBar,
+                quickPanel,
+                killProcess,
+                wallpaper,
+                wallpaperSettings,
+                settingsStore,
+                localization,
+                settings);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -191,6 +226,8 @@ public sealed class ToolsModule : IModule
         CommandBarController commandBar,
         QuickPanelController quickPanel,
         KillProcessController killProcess,
+        WallpaperController wallpaper,
+        WallpaperSettings wallpaperSettings,
         ISettingsStore settingsStore,
         ILocalizationService localization,
         KeepAwakeSettings settings)
@@ -234,6 +271,12 @@ public sealed class ToolsModule : IModule
                 localization.GetString(ModuleId, "KillProcess_Title"),
                 Order: 15,
                 () => KillProcessFlyoutBuilder.Build(killProcess, localization))));
+
+            _traySectionRegistrations.Add(trayHost.RegisterSection(new TraySectionDescriptor(
+                $"{ModuleId}.wallpaper",
+                localization.GetString(ModuleId, "Wallpaper_Title"),
+                Order: 16,
+                () => WallpaperFlyoutBuilder.Build(wallpaper, settingsStore, wallpaperSettings, localization))));
         }
     }
 

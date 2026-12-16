@@ -141,4 +141,25 @@
   <data name="KillProcess_Empty" xml:space="preserve">
     <value>No matching processes</value>
   </data>
+  <data name="Wallpaper_Title" xml:space="preserve">
+    <value>Wallpapers</value>
+  </data>
+  <data name="Wallpaper_SearchPlaceholder" xml:space="preserve">
+    <value>Search wallpapers...</value>
+  </data>
+  <data name="Wallpaper_Empty" xml:space="preserve">
+    <value>No wallpapers found</value>
+  </data>
+  <data name="Wallpaper_ChooseFolder" xml:space="preserve">
+    <value>Choose folder...</value>
+  </data>
+  <data name="Wallpaper_NoFolder" xml:space="preserve">
+    <value>No folder selected</value>
+  </data>
+  <data name="Wallpaper_PickFolderHint" xml:space="preserve">
+    <value>Choose a folder to scan for wallpaper images.</value>
+  </data>
+  <data name="Wallpaper_Loading" xml:space="preserve">
+    <value>Scanning folder...</value>
+  </data>
 </root>
