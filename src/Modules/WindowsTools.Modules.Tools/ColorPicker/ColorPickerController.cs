@@ -7,7 +7,7 @@ namespace WindowsTools.Modules.Tools.ColorPicker;
 /// </summary>
 public sealed class ColorPickerController
 {
-    private const int MaxHistory = 12;
+    private const int _maxHistory = 12;
 
     private readonly IScreenColorSamplerInterop _screenSampler;
     private readonly List<ColorSample> _history = [];
@@ -50,9 +50,9 @@ public sealed class ColorPickerController
         ArgumentNullException.ThrowIfNull(sample);
         _history.RemoveAll(c => c == sample);
         _history.Insert(0, sample);
-        if (_history.Count > MaxHistory)
+        if (_history.Count > _maxHistory)
         {
-            _history.RemoveRange(MaxHistory, _history.Count - MaxHistory);
+            _history.RemoveRange(_maxHistory, _history.Count - _maxHistory);
         }
     }
 }
