@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.UI.Xaml.Controls;
 using WindowsTools.Core.Hooks;
 using WindowsTools.Core.Hotkeys;
 using WindowsTools.Core.Localization;
@@ -54,7 +55,7 @@ public sealed partial class SnapModule(
     ISnapWindowBackend windowBackend,
     ILogger<SnapModule> logger,
     ILocalizationService? localization = null,
-    ISettingsStore? settingsStore = null) : IModule
+    ISettingsStore? settingsStore = null) : IModule, IModuleSettingsProvider
 {
     /// <summary>
     /// Stable module identifier, also used as the localization scope.
@@ -187,6 +188,30 @@ public sealed partial class SnapModule(
     }
 
     /// <summary>
+    /// Builds the persistence key for a monitor configuration.
+    /// </summary>
+    /// <param name="monitorBounds">Full monitor bounds in pixels.</param>
+    /// <param name="workArea">Work area in pixels.</param>
+    /// <param name="dpi">Effective DPI.</param>
+    public static MonitorLayoutKey CreateMonitorKey(SnapRect monitorBounds, SnapRect workArea, int dpi) =>
+        new(
+            $"{monitorBounds.Left},{monitorBounds.Top},{monitorBounds.Width},{monitorBounds.Height}",
+            workArea.Width,
+            workArea.Height,
+            dpi);
+
+    /// <inheritdoc />
+    public object CreateSettingsContent()
+    {
+        if (localization is null || _zoneStore is null)
+        {
+            return new TextBlock { Text = "Custom zones are unavailable." };
+        }
+
+        return new SnapSettingsView(_zoneStore, windowBackend, localization).Create();
+    }
+
+    /// <summary>
     /// Cycles the foreground window through the custom zones of the monitor under the cursor.
     /// </summary>
     public void SnapToNextCustomZone()
@@ -204,11 +229,7 @@ public sealed partial class SnapModule(
             return;
         }
 
-        var key = new MonitorLayoutKey(
-            $"{monitorBounds.Left},{monitorBounds.Top},{monitorBounds.Width},{monitorBounds.Height}",
-            workArea.Width,
-            workArea.Height,
-            dpi);
+        var key = CreateMonitorKey(monitorBounds, workArea, dpi);
         var zones = _zoneStore.GetZones(key);
         if (zones.Count == 0)
         {

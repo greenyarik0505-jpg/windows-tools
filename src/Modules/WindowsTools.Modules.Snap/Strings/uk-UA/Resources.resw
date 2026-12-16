@@ -13,9 +13,45 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="Module_Name" xml:space="preserve">
-    <value>Прилипання вікон</value>
+    <value>Розкладка вікон</value>
   </data>
   <data name="Module_Description" xml:space="preserve">
-    <value>Розміщуйте вікна на половину, третину чи чверть екрана, по центру або на іншому моніторі.</value>
+    <value>Прилипання вікон до половин, третин, чвертей, центру та на інші монітори.</value>
+  </data>
+  <data name="Zones_Title" xml:space="preserve">
+    <value>Власні зони</value>
+  </data>
+  <data name="Zones_Explain" xml:space="preserve">
+    <value>Зони зберігаються окремо для кожної конфігурації моніторів. Win+Alt+Z перемикає активне вікно між ними.</value>
+  </data>
+  <data name="Zones_Monitor" xml:space="preserve">
+    <value>Монітор</value>
+  </data>
+  <data name="Zones_NoMonitor" xml:space="preserve">
+    <value>Курсор не на жодному моніторі.</value>
+  </data>
+  <data name="Zones_Add" xml:space="preserve">
+    <value>Додати зону</value>
+  </data>
+  <data name="Zones_Save" xml:space="preserve">
+    <value>Зберегти зони</value>
+  </data>
+  <data name="Zones_Saved" xml:space="preserve">
+    <value>Збережено.</value>
+  </data>
+  <data name="Zones_X" xml:space="preserve">
+    <value>X %</value>
+  </data>
+  <data name="Zones_Y" xml:space="preserve">
+    <value>Y %</value>
+  </data>
+  <data name="Zones_Width" xml:space="preserve">
+    <value>Ш %</value>
+  </data>
+  <data name="Zones_Height" xml:space="preserve">
+    <value>В %</value>
+  </data>
+  <data name="Zones_Remove" xml:space="preserve">
+    <value>Прибрати</value>
   </data>
 </root>
