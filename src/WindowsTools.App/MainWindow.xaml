@@ -98,17 +98,22 @@
         </NavigationViewItem>
       </NavigationView.MenuItems>
 
-      <ScrollViewer x:Name="PageScroller" Padding="{StaticResource PageContentPadding}">
-        <!-- One star column capped at 760 px: pages fill narrow windows and stay left-aligned on wide ones. -->
-        <Grid>
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" MaxWidth="760" />
-          </Grid.ColumnDefinitions>
-          <settings:GeneralSettingsView x:Name="GeneralView" />
-          <settings:ModulesSettingsView x:Name="ModulesView" Visibility="Collapsed" />
-          <settings:AboutSettingsView x:Name="AboutView" Visibility="Collapsed" />
-        </Grid>
-      </ScrollViewer>
+      <Border
+        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+        BorderThickness="1,1,0,0"
+        CornerRadius="12,0,0,0">
+        <ScrollViewer x:Name="PageScroller" Padding="{StaticResource PageContentPadding}">
+          <!-- One star column capped at 760 px: pages fill narrow windows and stay left-aligned on wide ones. -->
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" MaxWidth="760" />
+            </Grid.ColumnDefinitions>
+            <settings:GeneralSettingsView x:Name="GeneralView" />
+            <settings:ModulesSettingsView x:Name="ModulesView" Visibility="Collapsed" />
+            <settings:AboutSettingsView x:Name="AboutView" Visibility="Collapsed" />
+          </Grid>
+        </ScrollViewer>
+      </Border>
     </NavigationView>
   </Grid>
 </Window>

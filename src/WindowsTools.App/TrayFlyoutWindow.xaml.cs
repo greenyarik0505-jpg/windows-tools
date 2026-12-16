@@ -36,6 +36,7 @@ public sealed partial class TrayFlyoutWindow : Window
     private int _visibilityVersion;
     private bool _isHiding;
     private bool _sectionsDirty = true;
+    private bool _prewarmed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TrayFlyoutWindow"/> class.
@@ -64,6 +65,7 @@ public sealed partial class TrayFlyoutWindow : Window
         Closed += OnWindowClosed;
 
         RebuildSections();
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, Prewarm);
     }
 
     /// <summary>
@@ -94,7 +96,7 @@ public sealed partial class TrayFlyoutWindow : Window
         _isHiding = false;
         SectionsScroller.ChangeView(null, 0, null, disableAnimation: true);
 
-        // Reset any previous exit opacity/translation so the flyout appears instantaneously on click.
+        // Reset any previous exit opacity/translation so the flyout responds instantaneously to tray clicks.
         RootPanel.Opacity = 1;
         if (RootPanel.RenderTransform is TranslateTransform translate)
         {
@@ -102,10 +104,12 @@ public sealed partial class TrayFlyoutWindow : Window
         }
 
         PlaceNear(anchorX, anchorY);
+        WindowPlacementInterop.SetRoundedCorners(_hwnd);
         AppWindow.Show();
         Activate();
         WindowPlacementInterop.BringToForeground(_hwnd);
 
+        // If module Loaded handlers adjusted height on the first show, re-anchor without double resizing when unchanged.
         var version = _visibilityVersion;
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Normal, () =>
         {
@@ -116,6 +120,30 @@ public sealed partial class TrayFlyoutWindow : Window
 
             PlaceNear(anchorX, anchorY);
         });
+    }
+
+    private void Prewarm()
+    {
+        if (_prewarmed || _hwnd == 0 || AppWindow is null || AppWindow.IsVisible)
+        {
+            return;
+        }
+
+        _prewarmed = true;
+        if (_sectionsDirty)
+        {
+            RebuildSections();
+        }
+
+        // Realize the WinUI XAML tree and DesktopAcrylicBackdrop off-screen once after startup
+        // so the user's first tray click opens without cold XAML composition latency.
+        var previousOpacity = RootPanel.Opacity;
+        RootPanel.Opacity = 0;
+        AppWindow.MoveAndResize(new RectInt32(-32000, -32000, _logicalWidth, _minLogicalHeight));
+        AppWindow.Show(activateWindow: false);
+        RootPanel.UpdateLayout();
+        AppWindow.Hide();
+        RootPanel.Opacity = previousOpacity;
     }
 
     private void PlaceNear(int anchorX, int anchorY)
@@ -197,6 +225,7 @@ public sealed partial class TrayFlyoutWindow : Window
         }
 
         WindowPlacementInterop.ConfigureToolWindow(_hwnd);
+        _ = WindowPlacementInterop.SetRoundedCorners(_hwnd);
         AppWindow.Hide();
     }
 
