@@ -2,7 +2,8 @@
 <UserControl
   x:Class="WindowsTools.App.Settings.GeneralSettingsView"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:WindowsTools.App.Controls">
   <StackPanel Spacing="{StaticResource SectionSpacing}">
     <TextBlock x:Name="HeaderText" Style="{StaticResource TitleTextBlockStyle}" />
 
@@ -74,6 +75,33 @@
           Style="{StaticResource CaptionTextBlockStyle}"
           TextWrapping="Wrap"
           Visibility="Collapsed" />
+      </StackPanel>
+    </Border>
+
+    <Border
+      Padding="{StaticResource CardContentPadding}"
+      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+      BorderThickness="1"
+      CornerRadius="{StaticResource CardCornerRadius}">
+      <StackPanel Spacing="8">
+        <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock x:Name="HotkeyLabel" VerticalAlignment="Center" />
+          <controls:HotkeyBox
+            x:Name="HotkeyInput"
+            Grid.Column="1"
+            MinWidth="280"
+            GestureChanged="OnHotkeyGestureChanged" />
+        </Grid>
+        <TextBlock
+          x:Name="HotkeyStatus"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          Style="{StaticResource CaptionTextBlockStyle}"
+          TextWrapping="Wrap" />
       </StackPanel>
     </Border>
   </StackPanel>
