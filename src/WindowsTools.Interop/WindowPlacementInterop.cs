@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Dwm;
 using Windows.Win32.Graphics.Gdi;
 using Windows.Win32.UI.WindowsAndMessaging;
 
@@ -110,5 +111,26 @@ public static class WindowPlacementInterop
         var currentStyle = PInvoke.GetWindowLongPtr(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
         var updatedStyle = currentStyle | (nint)WINDOW_EX_STYLE.WS_EX_TOOLWINDOW;
         _ = PInvoke.SetWindowLongPtr(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, updatedStyle);
+    }
+
+    /// <summary>
+    /// Requests Windows 11 DWM rounded window corners (<c>DWMWCP_ROUND</c>) on the target handle,
+    /// including tool windows and custom-chrome windows that DWM would otherwise leave square.
+    /// </summary>
+    /// <param name="hwnd">Target top-level window handle.</param>
+    /// <returns><see langword="true"/> when DWM accepted the corner preference.</returns>
+    public static unsafe bool SetRoundedCorners(nint hwnd)
+    {
+        if (hwnd == 0)
+        {
+            return false;
+        }
+
+        var preference = (uint)DWM_WINDOW_CORNER_PREFERENCE.DWMWCP_ROUND;
+        return PInvoke.DwmSetWindowAttribute(
+            (HWND)hwnd,
+            DWMWINDOWATTRIBUTE.DWMWA_WINDOW_CORNER_PREFERENCE,
+            &preference,
+            sizeof(uint)).Succeeded;
     }
 }
