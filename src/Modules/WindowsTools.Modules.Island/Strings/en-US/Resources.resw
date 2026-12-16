@@ -339,6 +339,90 @@
   <data name="Island_Agents_ListName" xml:space="preserve">
     <value>Agent sessions</value>
   </data>
+  <data name="Island_Agents_GroupCountFormat" xml:space="preserve">
+    <value>×{0}</value>
+  </data>
+  <data name="Island_Agents_GroupExpandTooltip" xml:space="preserve">
+    <value>Show sessions in group</value>
+  </data>
+  <data name="Island_Agents_GroupCollapseTooltip" xml:space="preserve">
+    <value>Collapse group</value>
+  </data>
+  <data name="Island_Agents_BackButton" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Island_Agents_DetailEscHint" xml:space="preserve">
+    <value>Esc to close</value>
+  </data>
+  <data name="Island_Agents_OpenTerminal" xml:space="preserve">
+    <value>Open terminal</value>
+  </data>
+  <data name="Island_Agents_ModelLabel" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="Island_Agents_ModelUnknown" xml:space="preserve">
+    <value>Not reported</value>
+  </data>
+  <data name="Island_Agents_TokensLabel" xml:space="preserve">
+    <value>Tokens</value>
+  </data>
+  <data name="Island_Agents_TokensBreakdownFormat" xml:space="preserve">
+    <value>In: {0} · Out: {1} · Cache: {2}</value>
+  </data>
+  <data name="Island_Agents_TokensCacheSplitFormat" xml:space="preserve">
+    <value>Cache read: {0} · write: {1}</value>
+  </data>
+  <data name="Island_Agents_TokensUnavailable" xml:space="preserve">
+    <value>Not reported yet</value>
+  </data>
+  <data name="Island_Agents_CostLabel" xml:space="preserve">
+    <value>Cost</value>
+  </data>
+  <data name="Island_Agents_CostEstimateFormat" xml:space="preserve">
+    <value>~${0} (est.)</value>
+  </data>
+  <data name="Island_Agents_CostExactFormat" xml:space="preserve">
+    <value>${0}</value>
+  </data>
+  <data name="Island_Agents_StepsHeader" xml:space="preserve">
+    <value>Recent steps</value>
+  </data>
+  <data name="Island_Agents_StepNoDetail" xml:space="preserve">
+    <value>Status updated</value>
+  </data>
+  <data name="Island_Agents_StatusWaiting" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="Island_Agents_StatusWorking" xml:space="preserve">
+    <value>Working</value>
+  </data>
+  <data name="Island_Agents_StatusError" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Island_Agents_StatusIdle" xml:space="preserve">
+    <value>Idle</value>
+  </data>
+  <data name="Island_Agents_TodayHeader" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="Island_Agents_TodayLiveEstimateHeader" xml:space="preserve">
+    <value>Today (est.)</value>
+  </data>
+  <data name="Island_Agents_TodaySessionsFormat" xml:space="preserve">
+    <value>{0} sess.</value>
+  </data>
+  <data name="Island_Agents_TodayTokensFormat" xml:space="preserve">
+    <value>{0} tok.</value>
+  </data>
+  <data name="Island_Agents_ViewDetailsTooltip" xml:space="preserve">
+    <value>View session details</value>
+  </data>
+  <data name="Island_Placement_DragHint" xml:space="preserve">
+    <value>Drag Island anywhere on screen; double-click to reset to top-center.</value>
+  </data>
+  <data name="Island_Placement_ResetButton" xml:space="preserve">
+    <value>Reset position to top-center</value>
+  </data>
   <data name="Island_Media_UpNextHeader" xml:space="preserve">
     <value>Up next</value>
   </data>

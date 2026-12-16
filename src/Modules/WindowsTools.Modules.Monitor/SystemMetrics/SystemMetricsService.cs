@@ -117,7 +117,7 @@ public sealed class SystemMetricsService : IDisposable
     public SystemMetricsSnapshot LatestSnapshot { get { lock (_sync) { return _latest; } } }
 
     /// <summary>Notifies the service whether a visible UI surface is currently observing metrics.</summary>
-    public void SetViewerActive(bool isVisible)
+    public void SetViewerActive(bool isVisible, bool sampleSynchronously = true)
     {
         var shouldSample = false;
         lock (_sync)
@@ -126,8 +126,9 @@ public sealed class SystemMetricsService : IDisposable
             _activeViewers = isVisible ? _activeViewers + 1 : Math.Max(0, _activeViewers - 1);
             if (_activeViewers > 0 && _pollTimer is null)
             {
-                _pollTimer = _timeProvider.CreateTimer(static s => ((SystemMetricsService)s!).OnTimerTick(), this, _pollInterval, _pollInterval);
-                shouldSample = true;
+                var dueTime = sampleSynchronously ? _pollInterval : TimeSpan.FromMilliseconds(1);
+                _pollTimer = _timeProvider.CreateTimer(static s => ((SystemMetricsService)s!).OnTimerTick(), this, dueTime, _pollInterval);
+                shouldSample = sampleSynchronously;
             }
             else if (_activeViewers == 0 && _pollTimer is not null)
             {

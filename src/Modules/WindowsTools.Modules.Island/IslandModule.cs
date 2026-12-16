@@ -6,9 +6,11 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Storage.Pickers;
 using WindowsTools.Core.Activities;
+using WindowsTools.Core.Hooks;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
+using WindowsTools.Core.Theming;
 using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Island.Accessories;
@@ -32,6 +34,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     internal const string ModuleId = "island";
     private const string _downloadsSettingsKey = "island.downloads";
     private const string _gestureSettingsKey = "island.gestures";
+    private const string _placementSettingsKey = "island.placement";
 
     private readonly IActivityHub _activityHub;
     private readonly DispatcherQueue? _dispatcherQueue;
@@ -39,10 +42,12 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     private readonly ISettingsStore? _settingsStore;
     private readonly ITrayHost? _trayHost;
     private readonly ILocalizationService? _localization;
+    private readonly IAppThemeProvider? _themeProvider;
     private readonly ITimerAlertPlayer? _injectedAlertPlayer;
     private readonly TimeProvider? _timeProvider;
     private readonly IMediaSessionSource? _injectedMediaSource;
     private readonly ISystemNotificationSource? _injectedNotificationSource;
+    private readonly IHookService? _hookService;
     private readonly Lock _trayGate = new();
 
     private IslandViewModel? _viewModel;
@@ -74,6 +79,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     private DownloadMonitorSettings _downloadSettings = new();
     private IslandGestureEvaluator? _gestureEvaluator;
     private IslandGestureSettings _gestureSettings = new();
+    private IslandPlacementSettings _placementSettings = new();
     private CancellationTokenSource? _mediaCts;
     private Task? _mediaStartTask;
     private EventHandler? _languageChangedHandler;
@@ -89,6 +95,8 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     /// <param name="localization">Optional localization service for live language updates.</param>
     /// <param name="alertPlayer">Optional timer alert player; a Windows player is created when omitted and a UI dispatcher is available.</param>
     /// <param name="timeProvider">Optional time provider; defaults to the system clock.</param>
+    /// <param name="hookService">Optional global hook service used for closing an open detail card via Esc.</param>
+    /// <param name="themeProvider">Optional theme provider for live light/dark switching.</param>
     [ActivatorUtilitiesConstructor]
     public IslandModule(
         IActivityHub activityHub,
@@ -98,7 +106,9 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         ITrayHost? trayHost = null,
         ILocalizationService? localization = null,
         ITimerAlertPlayer? alertPlayer = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        IHookService? hookService = null,
+        IAppThemeProvider? themeProvider = null)
         : this(
             activityHub,
             mediaSessionSource: null,
@@ -108,7 +118,10 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
             trayHost,
             localization,
             alertPlayer,
-            timeProvider)
+            timeProvider,
+            notificationSource: null,
+            hookService,
+            themeProvider)
     {
     }
 
@@ -124,7 +137,9 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     /// <param name="localization">Optional localization service for live language updates.</param>
     /// <param name="alertPlayer">Optional timer alert player; a Windows player is created when omitted and a UI dispatcher is available.</param>
     /// <param name="timeProvider">Optional time provider; defaults to the system clock.</param>
-    /// <param name="notificationSource"></param>
+    /// <param name="notificationSource">Optional notification source; used by tests.</param>
+    /// <param name="hookService">Optional global hook service used for closing an open detail card via Esc.</param>
+    /// <param name="themeProvider">Optional theme provider for live light/dark switching.</param>
     public IslandModule(
         IActivityHub activityHub,
         IMediaSessionSource? mediaSessionSource,
@@ -135,7 +150,9 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         ILocalizationService? localization = null,
         ITimerAlertPlayer? alertPlayer = null,
         TimeProvider? timeProvider = null,
-        ISystemNotificationSource? notificationSource = null)
+        ISystemNotificationSource? notificationSource = null,
+        IHookService? hookService = null,
+        IAppThemeProvider? themeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(activityHub);
         _activityHub = activityHub;
@@ -148,6 +165,8 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         _localization = localization;
         _injectedAlertPlayer = alertPlayer;
         _timeProvider = timeProvider;
+        _hookService = hookService;
+        _themeProvider = themeProvider;
     }
 
     /// <inheritdoc />
@@ -221,6 +240,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         IslandStrings.Configure(_localization);
         _viewModel ??= new IslandViewModel(_activityHub, _timeProvider);
         await LoadGestureSettingsAsync(ct).ConfigureAwait(false);
+        await LoadPlacementSettingsAsync(ct).ConfigureAwait(false);
         _gestureEvaluator = new IslandGestureEvaluator(_gestureSettings, _timeProvider);
         StartMediaMonitoring();
 
@@ -339,7 +359,11 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
                         _logger,
                         _localization,
                         _gestureEvaluator,
-                        HandleGestureActionAsync);
+                        HandleGestureActionAsync,
+                        _placementSettings,
+                        SavePlacementSettings,
+                        _themeProvider,
+                        _hookService);
                     if (_collapsedMusicBars is null && _mediaPublisher is not null && _musicBarsPreferences is not null)
                     {
                         _collapsedMusicBars = new CollapsedMusicBarsPresenter(
@@ -596,7 +620,72 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
 
         panel.Children.Add(scrollToggle);
         panel.Children.Add(swipeToggle);
+        panel.Children.Add(new TextBlock
+        {
+            Text = GetLocalized("Island_Placement_DragHint", "Drag Island anywhere on screen; double-click to reset to top-center."),
+            Opacity = 0.7,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        var resetPlacementButton = new Button
+        {
+            Content = GetLocalized("Island_Placement_ResetButton", "Reset position to top-center"),
+            IsEnabled = _overlayWindow is not null,
+        };
+        resetPlacementButton.Click += (_, _) => _overlayWindow?.ResetPlacement();
+        panel.Children.Add(resetPlacementButton);
         return panel;
+    }
+
+    private async Task LoadPlacementSettingsAsync(CancellationToken ct)
+    {
+        if (_settingsStore is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _placementSettings = await _settingsStore
+                .LoadAsync(_placementSettingsKey, new IslandPlacementSettings(), ct)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            _placementSettings = new IslandPlacementSettings();
+        }
+    }
+
+    private void SavePlacementSettings(IslandPlacementSettings settings)
+    {
+        _placementSettings = settings;
+        if (_settingsStore is null)
+        {
+            return;
+        }
+
+        _ = SavePlacementAsync(settings);
+    }
+
+    private async Task SavePlacementAsync(IslandPlacementSettings settings)
+    {
+        try
+        {
+            if (_settingsStore is not null)
+            {
+                await _settingsStore.SaveAsync(_placementSettingsKey, settings).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (_logger is not null)
+            {
+                LogMediaStartFailed(_logger, ex);
+            }
+        }
     }
 
     private async Task LoadGestureSettingsAsync(CancellationToken ct)

@@ -15,6 +15,7 @@ public sealed class OverlayWindowInteropTests
         Assert.False(OverlayWindowInterop.SetTopMostBoundsNoActivate(0, 0, 0, 100, 40));
         Assert.False(OverlayWindowInterop.SetRoundedRegion(0, 100, 40, 20));
         Assert.False(OverlayWindowInterop.SetRoundedRegion(1, 0, 40, 20));
+        Assert.False(OverlayWindowInterop.ClearRoundedRegion(0));
         Assert.False(OverlayWindowInterop.IsTopMost(0));
         OverlayWindowInterop.RemoveTopMostGuard(0);
     }
@@ -50,6 +51,7 @@ public sealed class OverlayWindowInteropTests
 
             Assert.True(OverlayWindowInterop.SetTopMostBoundsNoActivate(hwnd, 10, 10, 220, 38));
             Assert.True(OverlayWindowInterop.SetRoundedRegion(hwnd, 220, 38, 19));
+            Assert.True(OverlayWindowInterop.ClearRoundedRegion(hwnd));
             Assert.True(OverlayWindowInterop.IsTopMost(hwnd));
 
             // Guard must block attempts (e.g. from OverlappedPresenter) to demote the overlay out of topmost.

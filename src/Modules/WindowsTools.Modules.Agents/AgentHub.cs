@@ -47,7 +47,7 @@ public sealed partial class AgentHub : IAsyncDisposable
         _providers = providers.ToList();
         _activityHub = activityHub;
         _logger = logger;
-        _interval = interval ?? TimeSpan.FromSeconds(2);
+        _interval = interval ?? TimeSpan.FromSeconds(5);
         _time = time ?? TimeProvider.System;
     }
 

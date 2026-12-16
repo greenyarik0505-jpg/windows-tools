@@ -1,3 +1,4 @@
+using System.Globalization;
 using WindowsTools.Core.Activities;
 using WindowsTools.Modules.Island.Agents;
 using Xunit;
@@ -236,6 +237,228 @@ public sealed class IslandAgentsTests
         Assert.Equal(1, summary.Waiting);
         Assert.Equal(2, summary.Working);
         Assert.Equal("agents:ZCode:z1", vm.AgentSessions[0].Id);
+    }
+
+    /// <summary>
+    /// Verifies duplicate sessions from the same project and provider collapse into one group with worst status.
+    /// </summary>
+    [Fact]
+    public void GrouperCollapsesRepeatedProjectSessionsAndPreservesDistinctOnes()
+    {
+        var now = new DateTimeOffset(2026, 12, 14, 16, 0, 0, TimeSpan.Zero);
+        AgentSessionView[] sessions =
+        [
+            new("a1", "zoom_bridge_agy_cwd", "Antigravity · Working", null, AgentIslandStatus.Working, now, null),
+            new("a2", "zoom_bridge_agy_cwd", "Antigravity · Waiting", null, AgentIslandStatus.Waiting, now.AddSeconds(5), null),
+            new("a3", "zoom_bridge_agy_cwd", "Antigravity · Idle", null, AgentIslandStatus.Idle, now.AddSeconds(10), null),
+            new("c1", "zoom_bridge_agy_cwd", "Claude Code · Working", null, AgentIslandStatus.Working, now, null),
+            new("o1", "MyApp", "OpenCode · Working", null, AgentIslandStatus.Working, now, null),
+        ];
+
+        var groups = AgentSessionGrouper.Group(sessions);
+
+        Assert.Equal(3, groups.Count);
+        Assert.True(groups[0].IsGroup);
+        Assert.Equal(3, groups[0].Sessions.Count);
+        Assert.Equal("Antigravity", groups[0].Provider);
+        Assert.Equal(AgentIslandStatus.Waiting, groups[0].PrimaryStatus);
+
+        Assert.False(groups[1].IsGroup);
+        Assert.Equal("Claude Code", groups[1].Provider);
+        Assert.False(groups[2].IsGroup);
+        Assert.Equal("OpenCode", groups[2].Provider);
+    }
+
+    /// <summary>
+    /// Verifies session metadata (model, tokens, estimated cost) and step transitions are tracked,
+    /// while <see cref="ActivityKinds.DailySummary"/> is separated from live sessions and does not hijack the pill.
+    /// </summary>
+    [Fact]
+    public void TrackerReadsMetadataStepHistoryAndSeparatesDailySummary()
+    {
+        var clock = new ManualTimeProvider();
+        var hub = new ActivityHub();
+        using var vm = new IslandViewModel(hub, clock);
+
+        hub.Update(new ActivityDescriptor(
+            "agents:daily-summary",
+            "agents",
+            "Today",
+            Priority: ActivityPriority.Low,
+            State: ActivityState.Completed,
+            Metadata: new Dictionary<string, string>
+            {
+                [ActivityMetadataKeys.Kind] = ActivityKinds.DailySummary,
+                [ActivityMetadataKeys.SessionCount] = "4",
+                [ActivityMetadataKeys.InputTokens] = "12000",
+                [ActivityMetadataKeys.OutputTokens] = "3400",
+                [ActivityMetadataKeys.CacheReadTokens] = "50000",
+                [ActivityMetadataKeys.CacheWriteTokens] = "1000",
+                [ActivityMetadataKeys.CostUsd] = "1.85",
+                [ActivityMetadataKeys.CostIsEstimate] = "true",
+                [ActivityMetadataKeys.SummaryDate] = "2026-12-09",
+            }));
+
+        // Daily summary alone must not populate FeaturedActivity or AgentSessions.
+        Assert.Null(vm.FeaturedActivity);
+        Assert.Empty(vm.SecondaryActivities);
+        Assert.Empty(vm.AgentSessions);
+        Assert.NotNull(vm.AgentDailySummary);
+        Assert.True(vm.AgentDailySummary!.IsFromAgentsModule);
+        Assert.Equal(4, vm.AgentDailySummary.SessionCount);
+        Assert.Equal(51000, vm.AgentDailySummary.Tokens.CacheTotal);
+        Assert.Equal(1.85m, vm.AgentDailySummary.CostUsd);
+        Assert.True(vm.AgentDailySummary.CostIsEstimate);
+        Assert.Equal("2026-12-09", vm.AgentDailySummary.SummaryDate);
+
+        hub.Update(new ActivityDescriptor(
+            "agents:claude:1",
+            "agents",
+            "WindowsTools",
+            "Claude Code · Read",
+            "\uE99A",
+            ActivityPriority.High,
+            ActivityState.Active,
+            Metadata: new Dictionary<string, string>
+            {
+                [ActivityMetadataKeys.Kind] = ActivityKinds.AgentSession,
+                [ActivityMetadataKeys.AgentKind] = "ClaudeCode",
+                [ActivityMetadataKeys.Model] = "claude-opus-4",
+                [ActivityMetadataKeys.InputTokens] = "1500",
+                [ActivityMetadataKeys.OutputTokens] = "420",
+                [ActivityMetadataKeys.CacheReadTokens] = "8000",
+                [ActivityMetadataKeys.CacheWriteTokens] = "200",
+                [ActivityMetadataKeys.CostUsd] = "0.24",
+                [ActivityMetadataKeys.CostIsEstimate] = "true",
+            }));
+
+        clock.Advance(TimeSpan.FromSeconds(15));
+
+        hub.Update(new ActivityDescriptor(
+            "agents:claude:1",
+            "agents",
+            "WindowsTools",
+            "Claude Code · Bash",
+            "\uE99A",
+            ActivityPriority.Critical,
+            ActivityState.WaitingForUser,
+            Metadata: new Dictionary<string, string>
+            {
+                [ActivityMetadataKeys.Kind] = ActivityKinds.AgentSession,
+                [ActivityMetadataKeys.AgentKind] = "ClaudeCode",
+                [ActivityMetadataKeys.Model] = "claude-opus-4",
+                [ActivityMetadataKeys.InputTokens] = "1800",
+                [ActivityMetadataKeys.OutputTokens] = "500",
+            }));
+
+        Assert.Single(vm.AgentSessions);
+        var session = vm.AgentSessions[0];
+        Assert.Equal("ClaudeCode", session.AgentKind);
+        Assert.Equal("claude-opus-4", session.Model);
+        Assert.Equal(1800, session.Tokens!.Value.Input);
+        Assert.Equal(500, session.Tokens!.Value.Output);
+        Assert.NotNull(session.RecentSteps);
+        Assert.Equal(2, session.RecentSteps!.Count);
+        Assert.Equal(AgentIslandStatus.Waiting, session.RecentSteps[0].Status);
+        Assert.Equal("Claude Code · Bash", session.RecentSteps[0].Detail);
+        Assert.Equal(AgentIslandStatus.Working, session.RecentSteps[1].Status);
+        Assert.Equal("Claude Code · Read", session.RecentSteps[1].Detail);
+        Assert.Empty(vm.SecondaryActivities);
+    }
+
+    /// <summary>
+    /// Verifies step history deduplicates repeated states, caps old entries, and builds/clears a fallback daily summary.
+    /// </summary>
+    [Fact]
+    public void TrackerCapsRecentStepsAndAggregatesFallbackDailySummary()
+    {
+        var clock = new ManualTimeProvider();
+        var tracker = new AgentSessionTracker(clock);
+
+        IReadOnlyList<AgentSessionView> latest = [];
+        for (var i = 0; i < 12; i++)
+        {
+            var step = $"Step {i}";
+            // Repeating the same state and detail twice must not record a duplicate entry.
+            tracker.Update([Agent("a", ActivityState.Active, subtitle: step)]);
+            latest = tracker.Update([Agent("a", ActivityState.Active, subtitle: step)]);
+            clock.Advance(TimeSpan.FromSeconds(5));
+        }
+
+        Assert.Single(latest);
+        Assert.NotNull(latest[0].RecentSteps);
+        Assert.Equal(8, latest[0].RecentSteps!.Count);
+        Assert.Equal("Step 11", latest[0].RecentSteps![0].Detail);
+        Assert.Equal("Step 4", latest[0].RecentSteps![7].Detail);
+
+        // Without an explicit DailySummary activity, fallback aggregates live sessions and marks IsFromAgentsModule false.
+        Assert.NotNull(tracker.DailySummary);
+        Assert.False(tracker.DailySummary!.IsFromAgentsModule);
+        Assert.Equal(1, tracker.DailySummary.SessionCount);
+
+        // Removing all sessions without a published DailySummary clears the summary.
+        Assert.Empty(tracker.Update([]));
+        Assert.Null(tracker.DailySummary);
+    }
+
+    /// <summary>
+    /// Verifies compact counters, token breakdowns, cost estimate markers, and daily summary text formatting.
+    /// </summary>
+    [Fact]
+    public void DetailFormatterFormatsTokensCostEstimateAndDailySummary()
+    {
+        var originalCulture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        try
+        {
+            Assert.Equal("950", AgentDetailFormatter.FormatCompactCount(950));
+            Assert.Equal("1.5K", AgentDetailFormatter.FormatCompactCount(1_500));
+            Assert.Equal("120K", AgentDetailFormatter.FormatCompactCount(120_000));
+            Assert.Equal("2.5M", AgentDetailFormatter.FormatCompactCount(2_500_000));
+
+            var tokens = new AgentTokenBreakdown(Input: 1_500, Output: 400, CacheRead: 8_000, CacheWrite: 200);
+            Assert.Equal("In: 1.5K · Out: 400 · Cache: 8.2K", AgentDetailFormatter.FormatTokenBreakdown(tokens));
+            Assert.Equal("Cache read: 8K · write: 200", AgentDetailFormatter.FormatCacheSplit(tokens));
+            Assert.Null(AgentDetailFormatter.FormatCacheSplit(new AgentTokenBreakdown(100, 50, 0, 0)));
+
+            Assert.Equal("~$0.24 (est.)", AgentDetailFormatter.FormatCost(0.24m, isEstimate: true));
+            Assert.Equal("$0.24", AgentDetailFormatter.FormatCost(0.24m, isEstimate: false));
+            Assert.Equal("$0.004", AgentDetailFormatter.FormatCost(0.004m, isEstimate: false));
+
+            var exactSummary = new AgentDailySummary(
+                "Today",
+                SessionCount: 3,
+                Tokens: tokens,
+                CostUsd: 1.50m,
+                CostIsEstimate: true,
+                SummaryDate: "2026-12-09",
+                IsFromAgentsModule: true);
+            Assert.Equal("Today: 3 sess. · 10K tok. · ~$1.50 (est.)", AgentDetailFormatter.FormatDailySummaryText(exactSummary));
+
+            var liveFallback = exactSummary with { Title = string.Empty, CostIsEstimate = false, IsFromAgentsModule = false };
+            Assert.StartsWith("Today (est.): 3 sess.", AgentDetailFormatter.FormatDailySummaryText(liveFallback), StringComparison.Ordinal);
+            Assert.Contains("(est.)", AgentDetailFormatter.FormatDailySummaryText(liveFallback), StringComparison.Ordinal);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+        }
+    }
+
+    /// <summary>
+    /// Verifies card height reserves space for the daily summary strip and expands for the detail card.
+    /// </summary>
+    [Fact]
+    public void AgentCardHeightAccountsForDailySummaryAndDetailCard()
+    {
+        var baseHeight = IslandMotion.AgentCardHeight(2, hasIndicators: false);
+        var withSummary = IslandMotion.AgentCardHeight(2, hasIndicators: false, hasDailySummary: true);
+        var detail = IslandMotion.AgentCardHeight(2, hasIndicators: false, isDetailOpen: true);
+        var detailWithIndicators = IslandMotion.AgentCardHeight(2, hasIndicators: true, isDetailOpen: true);
+
+        Assert.True(withSummary > baseHeight);
+        Assert.True(detail > baseHeight);
+        Assert.True(detailWithIndicators > detail);
     }
 
     private sealed class ManualTimeProvider : TimeProvider

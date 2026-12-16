@@ -28,13 +28,21 @@ public sealed class AppInstallerTests
         var installedExe = await service.InstallAsync(src, "WindowsTools.App.exe", "1.2.3", paths);
         Assert.True(File.Exists(installedExe));
         Assert.True(service.IsInstalled(paths));
+        Assert.Contains(paths.StartMenuShortcutPath, store.Shortcuts);
+        Assert.Contains(paths.DesktopShortcutPath, store.Shortcuts);
         Assert.NotNull(store.Entry);
         Assert.Contains("--uninstall", store.Entry.UninstallCommand, StringComparison.Ordinal);
 
         await service.UninstallAsync(paths, keepSettings: true);
         Assert.False(service.IsInstalled(paths));
+        Assert.Empty(store.Shortcuts);
         Assert.Null(store.Entry);
         Assert.True(File.Exists(Path.Combine(data, "settings.json")));
+
+        var noDesktopExe = await service.InstallAsync(src, "WindowsTools.App.exe", "1.2.3", paths, createDesktopShortcut: false);
+        Assert.True(File.Exists(noDesktopExe));
+        Assert.Contains(paths.StartMenuShortcutPath, store.Shortcuts);
+        Assert.DoesNotContain(paths.DesktopShortcutPath, store.Shortcuts);
 
         Directory.Delete(root, recursive: true);
     }
