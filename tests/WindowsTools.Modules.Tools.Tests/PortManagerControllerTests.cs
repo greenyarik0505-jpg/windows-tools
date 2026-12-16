@@ -10,13 +10,13 @@ public sealed class PortManagerControllerTests
         public Task<IReadOnlyList<PortEntry>> GetActivePortsAsync(CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<PortEntry>>(
             [
-                new PortEntry("TCP", "127.0.0.1", 5000, "Listen", 1234, "dotnet"),
-                new PortEntry("UDP", "0.0.0.0", 5353, "Listen", 456, "mDNS")
+                new PortEntry("TCP", "127.0.0.1", 5000, "PortManager_State_Listen", 1234, "dotnet"),
+                new PortEntry("UDP", "0.0.0.0", 5353, "PortManager_State_UdpListen", 456, "mDNS")
             ]);
     }
 
     [Fact]
-    public async Task SearchAsyncFiltersByPortProtocolOrProcess()
+    public async Task SearchAsync_FiltersByPortProtocolOrProcess()
     {
         var controller = new PortManagerController(new FakePortService());
 

@@ -39,13 +39,21 @@ internal static class PortManagerFlyoutBuilder
         var listPanel = new StackPanel { Spacing = 4 };
         var scrollViewer = new ScrollViewer
         {
-            MaxHeight = 200,
+            MaxHeight = 220,
             Content = listPanel
         };
 
+        var reloadGeneration = 0;
+
         async Task ReloadAsync()
         {
+            var generation = ++reloadGeneration;
             var items = await controller.SearchAsync(searchBox.Text);
+            if (generation != reloadGeneration)
+            {
+                return;
+            }
+
             listPanel.Children.Clear();
 
             if (items.Count == 0)
@@ -60,12 +68,13 @@ internal static class PortManagerFlyoutBuilder
 
             foreach (var port in items.Take(30))
             {
+                var stateLabel = localization.GetString(ToolsModule.ModuleId, port.StateResourceKey);
                 var procSuffix = string.IsNullOrWhiteSpace(port.ProcessName)
                     ? string.Empty
-                    : $" — {port.ProcessName}";
+                    : $" — {port.ProcessName} ({port.ProcessId})";
                 listPanel.Children.Add(new TextBlock
                 {
-                    Text = $"{port.Protocol} :{port.Port} ({port.State}){procSuffix}",
+                    Text = $"{port.Protocol} {port.LocalAddress}:{port.Port} ({stateLabel}){procSuffix}",
                     TextTrimming = TextTrimming.CharacterEllipsis
                 });
             }
