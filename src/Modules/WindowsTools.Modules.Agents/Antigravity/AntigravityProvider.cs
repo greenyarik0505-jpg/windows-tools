@@ -17,7 +17,7 @@ public sealed partial class AntigravityProvider : IAgentProvider
     private static readonly string[] _summaryColumns =
     [
         "conversation_id", "title", "status", "not_fully_idle", "killed",
-        "last_modified_time", "workspace_uris", "parent_conversation_id",
+        "last_modified_time", "workspace_uris", "parent_conversation_id", "app_data_dir",
     ];
 
     private readonly Func<IReadOnlyList<string>> _resolveRoots;
@@ -25,6 +25,8 @@ public sealed partial class AntigravityProvider : IAgentProvider
     private readonly Func<bool> _hasAnyProcessAlive;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
+    private readonly Dictionary<string, AntigravityTranscriptReader> _readers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string Root, string? AppDataDir)> _sessionLocations = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly SqliteReadOnlyDatabase.SessionDatabaseCache _dbCache = new();
     private IReadOnlyList<AgentSession> _lastKnown = [];
@@ -114,14 +116,40 @@ public sealed partial class AntigravityProvider : IAgentProvider
             .Where(File.Exists)
             .ToList();
 
-        _lastKnown = _dbCache.ReadOrReuse(
+        var cached = _dbCache.ReadOrReuse(
             dbPaths,
             now,
             cutoff,
-            dbPath => ReadDatabase(dbPath, cutoff, now, ct),
+            dbPath => ReadDatabase(Path.GetDirectoryName(dbPath) ?? string.Empty, dbPath, cutoff, now, ct),
             ex => LogDatabaseReadFailed(_logger, ex.SqliteErrorCode, ex),
             ct);
 
+        var activeTranscriptPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var enriched = new List<AgentSession>(cached.Count);
+        foreach (var session in cached)
+        {
+            if (!_sessionLocations.TryGetValue(session.SessionId, out var loc))
+            {
+                enriched.Add(session);
+                continue;
+            }
+
+            var (model, tokens, pendingTool) = ReadTranscriptMetadata(loc.Root, loc.AppDataDir, session.SessionId, activeTranscriptPaths);
+            var currentAction = session.State == AgentSessionState.Idle ? null : pendingTool;
+            enriched.Add(session with
+            {
+                Model = model ?? session.Model,
+                Tokens = tokens,
+                CurrentAction = currentAction ?? session.CurrentAction
+            });
+        }
+
+        foreach (var stale in _readers.Keys.Where(p => !activeTranscriptPaths.Contains(p)).ToList())
+        {
+            _readers.Remove(stale);
+        }
+
+        _lastKnown = enriched;
         return Task.FromResult(_lastKnown);
     }
 
@@ -288,7 +316,8 @@ public sealed partial class AntigravityProvider : IAgentProvider
         return false;
     }
 
-    private static List<AgentSession> ReadDatabase(
+    private List<AgentSession> ReadDatabase(
+        string root,
         string dbPath,
         DateTimeOffset cutoff,
         DateTimeOffset now,
@@ -354,6 +383,9 @@ public sealed partial class AntigravityProvider : IAgentProvider
                 ? rawTitle.Trim()
                 : SqliteReadOnlyDatabase.FolderName(projectPath, "Antigravity");
 
+            var appDataDir = SqliteReadOnlyDatabase.ReadString(reader, ordinals, "app_data_dir");
+            _sessionLocations[id] = (root, appDataDir);
+
             results.Add(new AgentSession(
                 AgentKind.Antigravity,
                 id,
@@ -368,6 +400,66 @@ public sealed partial class AntigravityProvider : IAgentProvider
         }
 
         return results;
+    }
+
+    private (string? Model, TokenUsage Tokens, string? PendingTool) ReadTranscriptMetadata(
+        string root,
+        string? appDataDir,
+        string conversationId,
+        HashSet<string> activeTranscriptPaths)
+    {
+        var transcriptPath = ResolveTranscriptPath(root, appDataDir, conversationId);
+        if (transcriptPath is null)
+        {
+            return (null, default, null);
+        }
+
+        activeTranscriptPaths.Add(transcriptPath);
+        if (!_readers.TryGetValue(transcriptPath, out var reader))
+        {
+            reader = new AntigravityTranscriptReader(transcriptPath);
+            _readers[transcriptPath] = reader;
+        }
+
+        try
+        {
+            reader.ReadNewLines();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Keep last parsed metadata when a file is momentarily locked.
+        }
+
+        return (reader.Model, reader.Tokens, reader.PendingTool);
+    }
+
+    private static string? ResolveTranscriptPath(string root, string? appDataDir, string conversationId)
+    {
+        var safeId = Path.GetFileName(conversationId);
+        if (string.IsNullOrWhiteSpace(safeId) || !string.Equals(safeId, conversationId, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var direct = Path.Combine(root, "brain", safeId, ".system_generated", "logs", "transcript.jsonl");
+        if (File.Exists(direct))
+        {
+            return direct;
+        }
+
+        var safeAppDir = string.IsNullOrWhiteSpace(appDataDir) ? null : Path.GetFileName(appDataDir);
+        if (!string.IsNullOrWhiteSpace(safeAppDir) &&
+            string.Equals(safeAppDir, appDataDir, StringComparison.Ordinal) &&
+            Directory.GetParent(root) is { } parent)
+        {
+            var sibling = Path.Combine(parent.FullName, safeAppDir, "brain", safeId, ".system_generated", "logs", "transcript.jsonl");
+            if (File.Exists(sibling))
+            {
+                return sibling;
+            }
+        }
+
+        return null;
     }
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Could not read Antigravity database (SQLite error {ErrorCode}).")]

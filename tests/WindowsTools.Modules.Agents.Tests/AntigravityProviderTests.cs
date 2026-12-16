@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
+using WindowsTools.Core.Activities;
 using WindowsTools.Modules.Agents.Antigravity;
 using WindowsTools.Modules.Agents.Sqlite;
 using Xunit;
@@ -244,6 +245,79 @@ public sealed class AntigravityProviderTests : IDisposable
         Assert.True(SqliteReadOnlyDatabase.IsPidAlive(Environment.ProcessId));
         Assert.False(SqliteReadOnlyDatabase.IsPidAlive(-1));
         Assert.True(SqliteReadOnlyDatabase.IsPidAlive(4));
+    }
+
+    /// <summary>AntigravityProvider reads model, incremental tokens, and active tool name from transcript metadata.</summary>
+    [Fact]
+    public async Task ReadsModelTokensAndToolNameIncrementallyFromTranscriptAsync()
+    {
+        var dbPath = Path.Combine(_root, "conversation_summaries.db");
+        var recentIso = (_now - TimeSpan.FromMinutes(1)).ToString("O");
+        ExecuteSql(
+            dbPath,
+            """
+            CREATE TABLE conversation_summaries (
+                conversation_id TEXT PRIMARY KEY,
+                title TEXT,
+                status TEXT,
+                not_fully_idle INTEGER,
+                killed INTEGER,
+                last_modified_time TEXT,
+                workspace_uris TEXT,
+                parent_conversation_id TEXT,
+                app_data_dir TEXT
+            );
+            """);
+        ExecuteSql(
+            dbPath,
+            $"""
+            INSERT INTO conversation_summaries VALUES
+                ('conv-meta', 'Metadata Session', 'CASCADE_RUN_STATUS_RUNNING', 1, 0, '{recentIso}', '["file:///d%3A/Windows_tools"]', NULL, 'antigravity');
+            """);
+
+        var logDir = Path.Combine(_root, "brain", "conv-meta", ".system_generated", "logs");
+        Directory.CreateDirectory(logDir);
+        var transcriptPath = Path.Combine(logDir, "transcript.jsonl");
+        await File.WriteAllTextAsync(
+            transcriptPath,
+            """
+            {"step_index":1,"type":"PLANNER_RESPONSE","model":"gemini-4-hydrogen-high","input_tokens":1500,"output_tokens":300,"cache_read_tokens":4000,"status":"RUNNING","tool_calls":[{"name":"run_command"}]}
+            {"step_index":1,"type":"PLANNER_RESPONSE","model":"gemini-4-hydrogen-high","input_tokens":1500,"output_tokens":300,"cache_read_tokens":4000,"status":"RUNNING"}
+            """ + Environment.NewLine);
+
+        var provider = new AntigravityProvider(
+            NullLogger.Instance,
+            [_root],
+            isPidAlive: _ => true,
+            hasAnyProcessAlive: () => true,
+            timeProvider: new FixedTimeProvider(_now));
+
+        var first = await provider.GetSessionsAsync(CancellationToken.None);
+        var session = Assert.Single(first);
+        Assert.Equal("gemini-4-hydrogen-high", session.Model);
+        Assert.Equal("run_command", session.CurrentAction);
+        Assert.Equal(new TokenUsage(1500, 300, 0, 4000), session.Tokens);
+
+        await File.AppendAllTextAsync(
+            transcriptPath,
+            """
+            {"step_index":2,"type":"PLANNER_RESPONSE","model":"gemini-4-hydrogen-high","input_tokens":500,"output_tokens":100,"cache_read_tokens":1000,"status":"DONE"}
+            """ + Environment.NewLine);
+
+        var second = await provider.GetSessionsAsync(CancellationToken.None);
+        var updated = Assert.Single(second);
+        Assert.Equal(new TokenUsage(2000, 400, 0, 5000), updated.Tokens);
+        Assert.Null(updated.CurrentAction);
+
+        var activity = AgentHub.ToActivity(updated);
+        Assert.True(activity.TryGetString(ActivityMetadataKeys.Model, out var model));
+        Assert.Equal("gemini-4-hydrogen-high", model);
+        Assert.True(activity.TryGetInt64(ActivityMetadataKeys.InputTokens, out var inputTokens));
+        Assert.Equal(2000, inputTokens);
+        Assert.True(activity.TryGetInt64(ActivityMetadataKeys.OutputTokens, out var outputTokens));
+        Assert.Equal(400, outputTokens);
+        Assert.True(activity.TryGetInt64(ActivityMetadataKeys.CacheReadTokens, out var cacheReadTokens));
+        Assert.Equal(5000, cacheReadTokens);
     }
 
     /// <inheritdoc />
