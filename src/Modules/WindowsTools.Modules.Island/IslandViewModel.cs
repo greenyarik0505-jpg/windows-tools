@@ -13,6 +13,7 @@ public sealed class IslandViewModel : IDisposable
     private readonly TimeProvider _timeProvider;
     private readonly AgentSessionTracker _agentTracker;
     private IReadOnlyList<AgentSessionView> _agentSessions = [];
+    private AgentDailySummary? _agentDailySummary;
     private string? _selectedActivityId;
     private bool _isExpanded;
     private bool _isHiddenForFullscreen;
@@ -30,6 +31,7 @@ public sealed class IslandViewModel : IDisposable
         _timeProvider = timeProvider ?? TimeProvider.System;
         _agentTracker = new AgentSessionTracker(_timeProvider);
         _agentSessions = _agentTracker.Update(_activityHub.Activities);
+        _agentDailySummary = _agentTracker.DailySummary;
         _activityHub.ActivitiesChanged += OnActivitiesChanged;
     }
 
@@ -50,7 +52,9 @@ public sealed class IslandViewModel : IDisposable
     {
         get
         {
-            var list = _activityHub.Activities;
+            var list = _activityHub.Activities
+                .Where(static a => !a.IsKind(ActivityKinds.DailySummary))
+                .ToList();
             if (list.Count == 0)
             {
                 return null;
@@ -91,8 +95,9 @@ public sealed class IslandViewModel : IDisposable
             }
 
             return _activityHub.Activities
-                .Where(a => !string.Equals(a.Id, featured.Id, StringComparison.OrdinalIgnoreCase) ||
-                            !string.Equals(a.ModuleId, featured.ModuleId, StringComparison.OrdinalIgnoreCase))
+                .Where(a => !a.IsKind(ActivityKinds.DailySummary) &&
+                            (!string.Equals(a.Id, featured.Id, StringComparison.OrdinalIgnoreCase) ||
+                             !string.Equals(a.ModuleId, featured.ModuleId, StringComparison.OrdinalIgnoreCase)))
                 .ToList();
         }
     }
@@ -107,6 +112,20 @@ public sealed class IslandViewModel : IDisposable
             lock (_gate)
             {
                 return _agentSessions;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets today's aggregated summary across coding agents, or <c>null</c> when nothing is available.
+    /// </summary>
+    public AgentDailySummary? AgentDailySummary
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _agentDailySummary;
             }
         }
     }
@@ -248,6 +267,7 @@ public sealed class IslandViewModel : IDisposable
         lock (_gate)
         {
             _agentSessions = _agentTracker.Update(activities);
+            _agentDailySummary = _agentTracker.DailySummary;
 
             if (_selectedActivityId is not null &&
                 !activities.Any(a => string.Equals(a.Id, _selectedActivityId, StringComparison.OrdinalIgnoreCase)))

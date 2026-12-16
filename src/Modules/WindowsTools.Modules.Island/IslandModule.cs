@@ -32,6 +32,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     internal const string ModuleId = "island";
     private const string _downloadsSettingsKey = "island.downloads";
     private const string _gestureSettingsKey = "island.gestures";
+    private const string _placementSettingsKey = "island.placement";
 
     private readonly IActivityHub _activityHub;
     private readonly DispatcherQueue? _dispatcherQueue;
@@ -74,6 +75,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
     private DownloadMonitorSettings _downloadSettings = new();
     private IslandGestureEvaluator? _gestureEvaluator;
     private IslandGestureSettings _gestureSettings = new();
+    private IslandPlacementSettings _placementSettings = new();
     private CancellationTokenSource? _mediaCts;
     private Task? _mediaStartTask;
     private EventHandler? _languageChangedHandler;
@@ -221,6 +223,7 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
         IslandStrings.Configure(_localization);
         _viewModel ??= new IslandViewModel(_activityHub, _timeProvider);
         await LoadGestureSettingsAsync(ct).ConfigureAwait(false);
+        await LoadPlacementSettingsAsync(ct).ConfigureAwait(false);
         _gestureEvaluator = new IslandGestureEvaluator(_gestureSettings, _timeProvider);
         StartMediaMonitoring();
 
@@ -339,7 +342,9 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
                         _logger,
                         _localization,
                         _gestureEvaluator,
-                        HandleGestureActionAsync);
+                        HandleGestureActionAsync,
+                        _placementSettings,
+                        SavePlacementSettings);
                     if (_collapsedMusicBars is null && _mediaPublisher is not null && _musicBarsPreferences is not null)
                     {
                         _collapsedMusicBars = new CollapsedMusicBarsPresenter(
@@ -596,7 +601,72 @@ public sealed partial class IslandModule : IModule, IModuleSettingsProvider, IAs
 
         panel.Children.Add(scrollToggle);
         panel.Children.Add(swipeToggle);
+        panel.Children.Add(new TextBlock
+        {
+            Text = GetLocalized("Island_Placement_DragHint", "Drag Island anywhere on screen; double-click to reset to top-center."),
+            Opacity = 0.7,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        var resetPlacementButton = new Button
+        {
+            Content = GetLocalized("Island_Placement_ResetButton", "Reset position to top-center"),
+            IsEnabled = _overlayWindow is not null,
+        };
+        resetPlacementButton.Click += (_, _) => _overlayWindow?.ResetPlacement();
+        panel.Children.Add(resetPlacementButton);
         return panel;
+    }
+
+    private async Task LoadPlacementSettingsAsync(CancellationToken ct)
+    {
+        if (_settingsStore is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _placementSettings = await _settingsStore
+                .LoadAsync(_placementSettingsKey, new IslandPlacementSettings(), ct)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            _placementSettings = new IslandPlacementSettings();
+        }
+    }
+
+    private void SavePlacementSettings(IslandPlacementSettings settings)
+    {
+        _placementSettings = settings;
+        if (_settingsStore is null)
+        {
+            return;
+        }
+
+        _ = SavePlacementAsync(settings);
+    }
+
+    private async Task SavePlacementAsync(IslandPlacementSettings settings)
+    {
+        try
+        {
+            if (_settingsStore is not null)
+            {
+                await _settingsStore.SaveAsync(_placementSettingsKey, settings).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (_logger is not null)
+            {
+                LogMediaStartFailed(_logger, ex);
+            }
+        }
     }
 
     private async Task LoadGestureSettingsAsync(CancellationToken ct)
