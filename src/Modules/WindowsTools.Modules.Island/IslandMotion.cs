@@ -1,6 +1,33 @@
 namespace WindowsTools.Modules.Island;
 
 /// <summary>
+/// Motion intensity presets for Island animations.
+/// </summary>
+public enum IslandAnimationStyle
+{
+    /// <summary>Disables Island animations regardless of Windows settings.</summary>
+    Off = 0,
+
+    /// <summary>Uses smooth Fluent curves without spring overshoot or ambient loops.</summary>
+    Gentle = 1,
+
+    /// <summary>Uses full Dynamic Island spring curves, bounces, staggers, and breathing status glow.</summary>
+    Dynamic = 2
+}
+
+/// <summary>
+/// Persisted Island animation intensity preference.
+/// </summary>
+public sealed class IslandAnimationSettings
+{
+    /// <summary>Settings schema version.</summary>
+    public int SchemaVersion { get; set; } = 1;
+
+    /// <summary>Selected animation preset for Island transitions and ambient effects.</summary>
+    public IslandAnimationStyle Style { get; set; } = IslandAnimationStyle.Dynamic;
+}
+
+/// <summary>
 /// Pure timing and layout math for Island animations, kept free of WinUI so it can be unit tested.
 /// </summary>
 public static class IslandMotion
@@ -8,11 +35,20 @@ public static class IslandMotion
     /// <summary>Duration of the pill growing into the expanded card.</summary>
     public static readonly TimeSpan ExpandDuration = TimeSpan.FromMilliseconds(260);
 
+    /// <summary>Duration of a spring-driven expansion including its gentle overshoot and settle.</summary>
+    public static readonly TimeSpan SpringExpandDuration = TimeSpan.FromMilliseconds(360);
+
     /// <summary>Duration of the card shrinking back into the pill.</summary>
     public static readonly TimeSpan CollapseDuration = TimeSpan.FromMilliseconds(200);
 
     /// <summary>Duration of a size change while the Island stays in the same mode.</summary>
     public static readonly TimeSpan ResizeDuration = TimeSpan.FromMilliseconds(180);
+
+    /// <summary>Delay increment between consecutive staggered cards or chips.</summary>
+    public static readonly TimeSpan StaggerStep = TimeSpan.FromMilliseconds(36);
+
+    /// <summary>Maximum number of stagger steps so long lists do not delay their tail elements.</summary>
+    public const int MaxStaggeredItems = 6;
 
     /// <summary>Height of one agent row in the expanded list, including spacing, in DIPs.</summary>
     public const double AgentRowHeight = 50;
@@ -36,6 +72,84 @@ public static class IslandMotion
     /// </summary>
     /// <param name="t">Normalized time in [0, 1].</param>
     public static double EasyEase(double t) => CubicBezier(0.33, 0.0, 0.67, 1.0, t);
+
+    /// <summary>
+    /// Spring-like overshoot curve, cubic-bezier(0.18, 1.38, 0.32, 1.04): expands briskly with a noticeable soft bounce and settles cleanly.
+    /// </summary>
+    /// <param name="t">Normalized time in [0, 1].</param>
+    public static double SpringOut(double t) => CubicBezier(0.18, 1.38, 0.32, 1.04, t);
+
+    /// <summary>
+    /// Gentler spring curve, cubic-bezier(0.22, 1.24, 0.36, 1.02), suited for content-driven resizes.
+    /// </summary>
+    /// <param name="t">Normalized time in [0, 1].</param>
+    public static double SpringReturn(double t) => CubicBezier(0.22, 1.24, 0.36, 1.02, t);
+
+    /// <summary>
+    /// Clamps a pixel dimension or corner radius to safe positive bounds during spring overshoot.
+    /// </summary>
+    /// <param name="value">Computed pixel value.</param>
+    /// <param name="min">Minimum allowed pixels.</param>
+    /// <param name="max">Maximum allowed pixels.</param>
+    public static int ClampPixel(int value, int min, int max) => Math.Clamp(value, min, max);
+
+    /// <summary>
+    /// Computes the staggered entrance delay for an item at <paramref name="index"/>, capped at <paramref name="maxSteps"/>.
+    /// </summary>
+    /// <param name="index">Zero-based item index.</param>
+    /// <param name="baseDelay">Optional initial offset before the first item.</param>
+    /// <param name="step">Optional per-item delay step.</param>
+    /// <param name="maxSteps">Maximum step count before capping.</param>
+    public static TimeSpan StaggerDelay(
+        int index,
+        TimeSpan? baseDelay = null,
+        TimeSpan? step = null,
+        int maxSteps = MaxStaggeredItems)
+    {
+        var clampedIndex = Math.Clamp(index, 0, Math.Max(0, maxSteps));
+        var perStep = step ?? StaggerStep;
+        return (baseDelay ?? TimeSpan.Zero) + TimeSpan.FromTicks(perStep.Ticks * clampedIndex);
+    }
+
+    /// <summary>
+    /// Chooses the window-resize easing curve for the active animation style.
+    /// </summary>
+    public static Func<double, double> ResolveEasing(IslandAnimationStyle style, bool growing, bool fullModeTransition)
+    {
+        if (!growing)
+        {
+            return EasyEase;
+        }
+
+        return style switch
+        {
+            IslandAnimationStyle.Dynamic => fullModeTransition ? SpringOut : SpringReturn,
+            _ => Decelerate
+        };
+    }
+
+    /// <summary>
+    /// Chooses the window-resize duration for the active animation style.
+    /// </summary>
+    public static TimeSpan ResolveDuration(IslandAnimationStyle style, bool growing, bool fullModeTransition)
+    {
+        if (style == IslandAnimationStyle.Off)
+        {
+            return TimeSpan.Zero;
+        }
+
+        if (!fullModeTransition)
+        {
+            return ResizeDuration;
+        }
+
+        if (!growing)
+        {
+            return CollapseDuration;
+        }
+
+        return style == IslandAnimationStyle.Dynamic ? SpringExpandDuration : ExpandDuration;
+    }
 
     /// <summary>
     /// Evaluates a CSS-style cubic Bézier easing curve with endpoints (0, 0) and (1, 1).

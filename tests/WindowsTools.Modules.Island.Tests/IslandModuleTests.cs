@@ -238,6 +238,21 @@ public sealed class IslandModuleTests
         Assert.True(vm.IsVisible);
     }
 
+    /// <summary>
+    /// Verifies that IslandModule loads the persisted animation preset on StartAsync.
+    /// </summary>
+    [Fact]
+    public async Task StartAsyncLoadsSavedAnimationStylePreferenceAsync()
+    {
+        var hub = new ActivityHub();
+        var store = new InMemorySettingsStore();
+        await store.SaveAsync("island.animations", new IslandAnimationSettings { SchemaVersion = 1, Style = IslandAnimationStyle.Gentle });
+
+        await using var module = new IslandModule(hub, settingsStore: store);
+        await module.StartAsync(CancellationToken.None);
+        Assert.Equal(IslandAnimationStyle.Gentle, module.CurrentAnimationStyle);
+    }
+
     private sealed class InMemorySettingsStore : ISettingsStore
     {
         private readonly Dictionary<string, object> _sections = new(StringComparer.Ordinal);
