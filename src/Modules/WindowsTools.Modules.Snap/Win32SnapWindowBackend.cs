@@ -5,7 +5,7 @@ namespace WindowsTools.Modules.Snap;
 /// <summary>
 /// Adapts <see cref="SnapWindowInterop"/> to <see cref="ISnapWindowBackend"/>.
 /// </summary>
-internal sealed class Win32SnapWindowBackend : ISnapWindowBackend
+public sealed class Win32SnapWindowBackend : ISnapWindowBackend
 {
     /// <inheritdoc />
     public nint GetForegroundWindow() => SnapWindowInterop.GetForegroundWindow();

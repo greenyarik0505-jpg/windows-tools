@@ -5,6 +5,8 @@ using Microsoft.UI.Xaml;
 using WindowsTools.App.Services;
 using WindowsTools.Core;
 using WindowsTools.Core.Activities;
+using WindowsTools.Core.Hooks;
+using WindowsTools.Core.Hotkeys;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Modules;
 using WindowsTools.Core.Settings;
@@ -15,6 +17,7 @@ using WindowsTools.Interop;
 using WindowsTools.Modules.Agents;
 using WindowsTools.Modules.Island;
 using WindowsTools.Modules.Monitor;
+using WindowsTools.Modules.Snap;
 using WindowsTools.Modules.Tools;
 using WinRT.Interop;
 
@@ -43,6 +46,12 @@ public partial class App : Application, IDisposable
         var uiDispatcher = DispatcherQueue.GetForCurrentThread();
         var collection = new ServiceCollection();
         var modules = CreateModules();
+
+        // Backends first: the container disposes services in reverse order, so hooks and hotkeys
+        // are released before the Win32 backends that own their threads.
+        collection.AddSingleton<IHookBackend, GlobalHookBackend>();
+        collection.AddSingleton<IHotkeyBackend, GlobalHotkeyBackend>();
+        collection.AddSingleton<ISnapWindowBackend, Win32SnapWindowBackend>();
         collection.AddWindowsToolsCore(modules);
         collection.AddSingleton<ThemeService>();
         collection.AddSingleton<IAutostartStore, RegistryAutostartStore>();
@@ -90,6 +99,14 @@ public partial class App : Application, IDisposable
             new AgentsModule(
                 sp.GetRequiredService<IActivityHub>(),
                 sp.GetRequiredService<ILoggerFactory>()));
+        collection.AddSingleton<IModule>(sp =>
+            new SnapModule(
+                sp.GetRequiredService<IHotkeyService>(),
+                sp.GetRequiredService<IHookService>(),
+                sp.GetRequiredService<ISnapWindowBackend>(),
+                sp.GetRequiredService<ILogger<SnapModule>>(),
+                sp.GetService<ILocalizationService>(),
+                sp.GetRequiredService<ISettingsStore>()));
         _services = collection.BuildServiceProvider();
 
         foreach (var module in modules)
