@@ -575,17 +575,62 @@ public sealed class MonitorModule : IModule, IDisposable
             }
         }
 
-        void OnUpdated(object? sender, EventArgs e) => box.DispatcherQueue?.TryEnqueue(Render);
+        void OnUpdated(object? sender, EventArgs e) => box.DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (box.XamlRoot?.IsHostVisible == true)
+            {
+                Render();
+            }
+        });
+
+        XamlRoot? trackedRoot = null;
+        var thermalVisible = false;
+        async Task UpdateThermalVisibilityAsync(bool isVisible)
+        {
+            if (isVisible == thermalVisible)
+            {
+                return;
+            }
+
+            thermalVisible = isVisible;
+            await thermalService.SetFlyoutVisibleAsync(isVisible);
+        }
+
+        async void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
+        {
+            await UpdateThermalVisibilityAsync(sender.IsHostVisible);
+            if (sender.IsHostVisible)
+            {
+                Render();
+            }
+        }
+
         box.Loaded += async (_, _) =>
         {
             thermalService.Updated += OnUpdated;
+            if (box.XamlRoot is not null)
+            {
+                trackedRoot = box.XamlRoot;
+                trackedRoot.Changed += OnRootChanged;
+                await UpdateThermalVisibilityAsync(trackedRoot.IsHostVisible);
+            }
+            else
+            {
+                await UpdateThermalVisibilityAsync(true);
+            }
+
             Render();
-            await thermalService.SetFlyoutVisibleAsync(true);
         };
         box.Unloaded += async (_, _) =>
         {
             thermalService.Updated -= OnUpdated;
-            await thermalService.SetFlyoutVisibleAsync(false);
+            if (trackedRoot is not null)
+            {
+                trackedRoot.Changed -= OnRootChanged;
+                trackedRoot = null;
+            }
+
+            await UpdateThermalVisibilityAsync(false);
         };
 
         box.Children.Add(new TextBlock { Text = localization.GetString(ModuleId, "Thermal_Header"), FontWeight = FontWeights.SemiBold, Opacity = 0.8 });
@@ -757,7 +802,7 @@ public sealed class MonitorModule : IModule, IDisposable
             }
 
             viewerRegistered = isVisible;
-            service.SetViewerActive(isVisible);
+            service.SetViewerActive(isVisible, sampleSynchronously: false);
         }
 
         void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
@@ -769,7 +814,7 @@ public sealed class MonitorModule : IModule, IDisposable
             }
         }
 
-        refreshBtn.Click += (_, _) => service.SampleNow();
+        refreshBtn.Click += (_, _) => _ = Task.Run(service.SampleNow);
 
         panel.Loaded += (_, _) =>
         {
@@ -949,7 +994,7 @@ public sealed class MonitorModule : IModule, IDisposable
             }
 
             viewerRegistered = isVisible;
-            service.SetViewerActive(isVisible);
+            service.SetViewerActive(isVisible, sampleSynchronously: false);
         }
 
         void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
@@ -961,7 +1006,7 @@ public sealed class MonitorModule : IModule, IDisposable
             }
         }
 
-        refreshBtn.Click += (_, _) => service.SampleNow();
+        refreshBtn.Click += (_, _) => _ = Task.Run(service.SampleNow);
 
         panel.Loaded += (_, _) =>
         {
@@ -1155,7 +1200,7 @@ public sealed class MonitorModule : IModule, IDisposable
         {
             if (visible == viewerRegistered) { return; }
             viewerRegistered = visible;
-            gpuService.SetViewerActive(visible);
+            gpuService.SetViewerActive(visible, sampleSynchronously: false);
         }
 
         void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
@@ -1164,7 +1209,7 @@ public sealed class MonitorModule : IModule, IDisposable
             if (sender.IsHostVisible) { ApplyGpu(gpuService.LatestSnapshot); }
         }
 
-        refreshBtn.Click += (_, _) => gpuService.SampleNow();
+        refreshBtn.Click += (_, _) => _ = Task.Run(gpuService.SampleNow);
         panel.Loaded += (_, _) =>
         {
             gpuService.SnapshotChanged += OnGpuChanged;
