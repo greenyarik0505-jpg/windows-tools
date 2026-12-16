@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using WindowsTools.Core.Hooks;
+using WindowsTools.Core.Hotkeys;
 using WindowsTools.Core.Localization;
 using WindowsTools.Core.Settings;
 using WindowsTools.Core.Tray;
@@ -24,6 +25,7 @@ public sealed class ToolsModuleLocalizationTests
         services.AddSingleton<ISettingsStore>(new InMemorySettingsStore());
         services.AddSingleton<IPowerExecutionInterop>(new NoOpPowerExecutionInterop());
         services.AddSingleton<IHookService>(new NoOpHookService());
+        services.AddSingleton<IHotkeyService>(new NoOpHotkeyService());
 
         var module = new ToolsModule();
         module.ConfigureServices(services);
@@ -105,6 +107,21 @@ public sealed class ToolsModuleLocalizationTests
         public bool PreventSleep(bool keepDisplayOn) => true;
 
         public bool RestoreDefault() => true;
+    }
+
+    private sealed class NoOpHotkeyService : IHotkeyService
+    {
+        public HotkeyRegistrationResult CheckConflict(string moduleId, string actionId, HotkeyGesture gesture) =>
+            HotkeyRegistrationResult.Ok();
+
+        public IReadOnlyList<HotkeyRegistrationInfo> GetRegisteredHotkeys() => [];
+
+        public HotkeyRegistrationResult Register(string moduleId, string actionId, HotkeyGesture gesture, Action callback) =>
+            HotkeyRegistrationResult.Ok();
+
+        public bool Unregister(string moduleId, string actionId) => false;
+
+        public int UnregisterModule(string moduleId) => 0;
     }
 
     private sealed class NoOpHookService : IHookService
