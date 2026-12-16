@@ -12,7 +12,7 @@ namespace WindowsTools.Modules.Tools.Tests;
 public sealed class ToolsModuleLocalizationTests
 {
     [Fact]
-    public async Task ToolsModuleUpdatesTraySectionTitleWhenLanguageChangesAsync()
+    public async Task ToolsModuleUpdatesTraySectionTitlesWhenLanguageChangesAsync()
     {
         var localization = new LocalizationService(new InMemorySettingsStore(), () => CultureInfo.GetCultureInfo("en-US"));
         await localization.InitializeAsync();
@@ -31,19 +31,23 @@ public sealed class ToolsModuleLocalizationTests
         module.AttachServices(provider);
 
         await module.StartAsync(CancellationToken.None);
-        Assert.Equal(2, trayHost.Sections.Count);
+        Assert.Equal(3, trayHost.Sections.Count);
         Assert.Equal("Keep Awake", trayHost.Sections[0].Title);
         Assert.Equal("Cleaning Mode", trayHost.Sections[1].Title);
+        Assert.Equal("Scratchpad", trayHost.Sections[2].Title);
+        Assert.Equal("tools.scratchpad", trayHost.Sections[2].ModuleId);
 
         await localization.SetLanguageAsync(AppLanguage.UkUa);
-        Assert.Equal(2, trayHost.Sections.Count);
+        Assert.Equal(3, trayHost.Sections.Count);
         Assert.Equal("Не засинати", trayHost.Sections[0].Title);
         Assert.Equal("Режим прибирання", trayHost.Sections[1].Title);
+        Assert.Equal("Нотатки", trayHost.Sections[2].Title);
 
         await localization.SetLanguageAsync(AppLanguage.EnUs);
-        Assert.Equal(2, trayHost.Sections.Count);
+        Assert.Equal(3, trayHost.Sections.Count);
         Assert.Equal("Keep Awake", trayHost.Sections[0].Title);
         Assert.Equal("Cleaning Mode", trayHost.Sections[1].Title);
+        Assert.Equal("Scratchpad", trayHost.Sections[2].Title);
 
         await module.StopAsync(CancellationToken.None);
         Assert.Empty(trayHost.Sections);

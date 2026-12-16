@@ -9,6 +9,7 @@ using WindowsTools.Core.Tray;
 using WindowsTools.Interop;
 using WindowsTools.Modules.Tools.CleaningMode;
 using WindowsTools.Modules.Tools.KeepAwake;
+using WindowsTools.Modules.Tools.Scratchpad;
 
 namespace WindowsTools.Modules.Tools;
 
@@ -23,12 +24,12 @@ public sealed class ToolsModule : IModule
     public const string ModuleId = "tools";
 
     private const string _keepAwakeSettingsSection = "tools.keep-awake";
+    private const string _scratchpadSectionId = $"{ModuleId}.scratchpad";
 
     private readonly Lock _trayGate = new();
+    private readonly List<IDisposable> _traySectionRegistrations = [];
 
     private IServiceProvider? _services;
-    private IDisposable? _traySectionRegistration;
-    private IDisposable? _cleaningModeSectionRegistration;
     private EventHandler? _languageChangedHandler;
     private EventHandler<bool>? _cleaningModeStateHandler;
     private CleaningModeOverlayWindow? _cleaningOverlay;
@@ -50,6 +51,8 @@ public sealed class ToolsModule : IModule
         services.TryAddSingleton<IPowerExecutionInterop, PowerExecutionInterop>();
         services.TryAddSingleton<KeepAwakeController>();
         services.TryAddSingleton<CleaningModeController>();
+        services.TryAddSingleton<ScratchpadController>();
+        services.TryAddSingleton<ScratchpadWindowService>();
     }
 
     /// <inheritdoc />
@@ -76,8 +79,12 @@ public sealed class ToolsModule : IModule
         }
 
         var cleaningMode = _services.GetRequiredService<CleaningModeController>();
+        var scratchpad = _services.GetRequiredService<ScratchpadController>();
+        await scratchpad.LoadAsync(ct).ConfigureAwait(false);
+
+        var scratchpadWindows = _services.GetRequiredService<ScratchpadWindowService>();
         var trayHost = _services.GetRequiredService<ITrayHost>();
-        RegisterSections(trayHost, controller, cleaningMode, settingsStore, localization, settings);
+        RegisterSections(trayHost, controller, cleaningMode, scratchpad, scratchpadWindows, settingsStore, localization, settings);
 
         _cleaningModeStateHandler = (_, active) => SetCleaningOverlay(active, localization);
         cleaningMode.StateChanged += _cleaningModeStateHandler;
@@ -87,7 +94,7 @@ public sealed class ToolsModule : IModule
         }
 
         _languageChangedHandler = (_, _) =>
-            RegisterSections(trayHost, controller, cleaningMode, settingsStore, localization, settings);
+            RegisterSections(trayHost, controller, cleaningMode, scratchpad, scratchpadWindows, settingsStore, localization, settings);
         localization.LanguageChanged += _languageChangedHandler;
     }
 
@@ -101,12 +108,11 @@ public sealed class ToolsModule : IModule
             _languageChangedHandler = null;
         }
 
+        _services?.GetService<ScratchpadWindowService>()?.CloseAll();
+
         lock (_trayGate)
         {
-            _traySectionRegistration?.Dispose();
-            _traySectionRegistration = null;
-            _cleaningModeSectionRegistration?.Dispose();
-            _cleaningModeSectionRegistration = null;
+            DisposeSectionsLocked();
         }
 
         if (_services?.GetService<KeepAwakeController>() is { } controller)
@@ -133,25 +139,44 @@ public sealed class ToolsModule : IModule
         ITrayHost trayHost,
         KeepAwakeController controller,
         CleaningModeController cleaningMode,
+        ScratchpadController scratchpad,
+        ScratchpadWindowService scratchpadWindows,
         ISettingsStore settingsStore,
         ILocalizationService localization,
         KeepAwakeSettings settings)
     {
         lock (_trayGate)
         {
-            _traySectionRegistration?.Dispose();
-            _cleaningModeSectionRegistration?.Dispose();
-            _traySectionRegistration = trayHost.RegisterSection(new TraySectionDescriptor(
+            DisposeSectionsLocked();
+
+            _traySectionRegistrations.Add(trayHost.RegisterSection(new TraySectionDescriptor(
                 $"{ModuleId}.keep-awake",
                 localization.GetString(ModuleId, "KeepAwake_Title"),
                 Order: 10,
-                () => BuildFlyoutContent(controller, settingsStore, localization, settings)));
-            _cleaningModeSectionRegistration = trayHost.RegisterSection(new TraySectionDescriptor(
+                () => BuildKeepAwakeFlyoutContent(controller, settingsStore, localization, settings))));
+
+            _traySectionRegistrations.Add(trayHost.RegisterSection(new TraySectionDescriptor(
                 $"{ModuleId}.cleaning-mode",
                 localization.GetString(ModuleId, "CleaningMode_Title"),
                 Order: 11,
-                () => CleaningModeFlyoutBuilder.Build(cleaningMode, localization)));
+                () => CleaningModeFlyoutBuilder.Build(cleaningMode, localization))));
+
+            _traySectionRegistrations.Add(trayHost.RegisterSection(new TraySectionDescriptor(
+                _scratchpadSectionId,
+                localization.GetString(ModuleId, "Scratchpad_Title"),
+                Order: 12,
+                () => ScratchpadFlyoutBuilder.Build(scratchpad, scratchpadWindows, localization))));
         }
+    }
+
+    private void DisposeSectionsLocked()
+    {
+        foreach (var registration in _traySectionRegistrations)
+        {
+            registration.Dispose();
+        }
+
+        _traySectionRegistrations.Clear();
     }
 
     private void SetCleaningOverlay(bool active, ILocalizationService localization)
@@ -190,7 +215,7 @@ public sealed class ToolsModule : IModule
         _services = services;
     }
 
-    private static StackPanel BuildFlyoutContent(
+    private static StackPanel BuildKeepAwakeFlyoutContent(
         KeepAwakeController controller,
         ISettingsStore settingsStore,
         ILocalizationService localization,
@@ -239,10 +264,22 @@ public sealed class ToolsModule : IModule
             await settingsStore.SaveAsync(_keepAwakeSettingsSection, settings);
         }
 
-        toggle.Toggled += async (_, _) => await PersistAndApplyAsync();
-        keepScreenCheck.Checked += async (_, _) => await PersistAndApplyAsync();
-        keepScreenCheck.Unchecked += async (_, _) => await PersistAndApplyAsync();
-        durationCombo.SelectionChanged += async (_, _) => await PersistAndApplyAsync();
+        async Task SafePersistAndApplyAsync()
+        {
+            try
+            {
+                await PersistAndApplyAsync();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+            {
+                // A failed settings write must not crash the tray flyout; the next toggle retries the save.
+            }
+        }
+
+        toggle.Toggled += async (_, _) => await SafePersistAndApplyAsync();
+        keepScreenCheck.Checked += async (_, _) => await SafePersistAndApplyAsync();
+        keepScreenCheck.Unchecked += async (_, _) => await SafePersistAndApplyAsync();
+        durationCombo.SelectionChanged += async (_, _) => await SafePersistAndApplyAsync();
 
         panel.Children.Add(toggle);
         panel.Children.Add(keepScreenCheck);
