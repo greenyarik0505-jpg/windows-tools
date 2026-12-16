@@ -9,11 +9,11 @@
     Padding="{StaticResource FlyoutContentPadding}"
     CornerRadius="8"
     Background="{ThemeResource WtFlyoutSurfaceBrush}"
-    RowSpacing="14">
+    RowSpacing="10">
     <!-- Sections are built in code; these styles keep them theme-aware (ThemeResource inside a style follows light/dark). -->
     <Grid.Resources>
       <Style x:Key="FlyoutSectionCardStyle" TargetType="Border">
-        <Setter Property="Padding" Value="14" />
+        <Setter Property="Padding" Value="10" />
         <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Background" Value="{ThemeResource WtCardBackgroundBrush}" />
@@ -82,7 +82,7 @@
     </Grid>
 
     <ScrollViewer x:Name="SectionsScroller" Grid.Row="1" VerticalScrollBarVisibility="Auto">
-      <StackPanel x:Name="SectionsPanel" Spacing="16">
+      <StackPanel x:Name="SectionsPanel" Spacing="10">
         <Border x:Name="EmptyState" Style="{StaticResource FlyoutSectionCardStyle}">
           <Grid ColumnSpacing="10">
             <Grid.ColumnDefinitions>

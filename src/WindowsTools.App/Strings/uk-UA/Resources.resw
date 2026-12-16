@@ -30,6 +30,9 @@
   <data name="TrayFlyout_SettingsTooltip" xml:space="preserve">
     <value>Налаштування</value>
   </data>
+  <data name="TrayFlyout_ToggleSectionTooltip" xml:space="preserve">
+    <value>Згорнути або розгорнути секцію</value>
+  </data>
   <data name="SettingsPlaceholder_Title" xml:space="preserve">
     <value>Налаштування WindowsTools</value>
   </data>
