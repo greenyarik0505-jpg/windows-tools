@@ -1,5 +1,58 @@
 # Changelog
 
+## [0.4.0](https://github.com/greenyarik0505-jpg/windows-tools/compare/v0.3.0...v0.4.0) (2026-12-16)
+
+
+### Features
+
+* **agents:** notify when an agent needs you, finishes a long turn or nears a plan limit ([#170](https://github.com/greenyarik0505-jpg/windows-tools/issues/170)) ([c27c4f9](https://github.com/greenyarik0505-jpg/windows-tools/commit/c27c4f94fece64ac9aaa17c8b77acb950981531f))
+* **agents:** read Antigravity model/token metadata and publish ActivityMetadata ([#253](https://github.com/greenyarik0505-jpg/windows-tools/issues/253)) ([bda66fc](https://github.com/greenyarik0505-jpg/windows-tools/commit/bda66fc15aafcaadb483b0564bec487c052425ae))
+* **agents:** show Codex plan limits with usage, remaining and reset time ([#167](https://github.com/greenyarik0505-jpg/windows-tools/issues/167)) ([301de20](https://github.com/greenyarik0505-jpg/windows-tools/commit/301de20c2e2259e70d29334c8a90a62f5b8abccd))
+* **agents:** show estimated API cost of each agent session ([#163](https://github.com/greenyarik0505-jpg/windows-tools/issues/163)) ([81e6e72](https://github.com/greenyarik0505-jpg/windows-tools/commit/81e6e725b3a57e721efaa9fe34ee7ee05f96820f))
+* **app:** add collapsible tray flyout sections and compact spacing ([#252](https://github.com/greenyarik0505-jpg/windows-tools/issues/252)) ([c2ddf93](https://github.com/greenyarik0505-jpg/windows-tools/commit/c2ddf9375a23c2ca86555e802517d36c2a804d6e))
+* **app:** add hotkey capture control to settings ([#164](https://github.com/greenyarik0505-jpg/windows-tools/issues/164)) ([ab2460f](https://github.com/greenyarik0505-jpg/windows-tools/commit/ab2460fb9d3ca65784471ccb488c3bf4e44cc945))
+* **app:** add search bar, status filter, and active count on Modules settings page ([#251](https://github.com/greenyarik0505-jpg/windows-tools/issues/251)) ([e704fdf](https://github.com/greenyarik0505-jpg/windows-tools/commit/e704fdff68b232f4729a472bd6c24b5398fb526a))
+* **app:** add WindowsTools app, window, and installer icon ([#229](https://github.com/greenyarik0505-jpg/windows-tools/issues/229)) ([0636637](https://github.com/greenyarik0505-jpg/windows-tools/commit/0636637a26987a3a8e953f5899efb6c78f00681c))
+* **app:** apply darker obsidian Mica and Nordic Daylight theme tokens ([#235](https://github.com/greenyarik0505-jpg/windows-tools/issues/235)) ([6de9eda](https://github.com/greenyarik0505-jpg/windows-tools/commit/6de9eda949e825ab8e77699d61c314134d3f4658))
+* **app:** round flyout and settings corners with instant prewarm ([#239](https://github.com/greenyarik0505-jpg/windows-tools/issues/239)) ([953f0b5](https://github.com/greenyarik0505-jpg/windows-tools/commit/953f0b5d3acdbf4c5fbbbf06c98c847ac2036efa))
+* **app:** show the AI agents section in the tray flyout ([#181](https://github.com/greenyarik0505-jpg/windows-tools/issues/181)) ([91820ba](https://github.com/greenyarik0505-jpg/windows-tools/commit/91820ba2dd80dcef275ccbacf658fb7d00b7aea4))
+* **app:** speed up tray flyout opening, widen panel, and update header icon ([#233](https://github.com/greenyarik0505-jpg/windows-tools/issues/233)) ([96b0b15](https://github.com/greenyarik0505-jpg/windows-tools/commit/96b0b15176416731b17ec49ffafda92ba9802673))
+* **app:** wire IAppThemeProvider from ThemeService to Island ([#245](https://github.com/greenyarik0505-jpg/windows-tools/issues/245)) ([8ce25b2](https://github.com/greenyarik0505-jpg/windows-tools/commit/8ce25b2fe2f76b9fe2782d7eda3f66a1abebf15b))
+* **audio:** add mixer, output switcher, priority, mic mute, and medi… ([#217](https://github.com/greenyarik0505-jpg/windows-tools/issues/217)) ([921d566](https://github.com/greenyarik0505-jpg/windows-tools/commit/921d566f580d1b8c390fa03f7359aac84db03950))
+* **capture:** add annotation editor, OCR, recording, and media compression ([#87](https://github.com/greenyarik0505-jpg/windows-tools/issues/87)-91) ([#212](https://github.com/greenyarik0505-jpg/windows-tools/issues/212)) ([3fb22ea](https://github.com/greenyarik0505-jpg/windows-tools/commit/3fb22ea0e632143db3a0cb191917b7c9faba1dfc))
+* **capture:** add camera preview module and controller ([#92](https://github.com/greenyarik0505-jpg/windows-tools/issues/92)) ([#218](https://github.com/greenyarik0505-jpg/windows-tools/issues/218)) ([0ecbf1a](https://github.com/greenyarik0505-jpg/windows-tools/commit/0ecbf1a9dc815e69a79655987fdfab8f5aa69db5))
+* **capture:** add screenshot region, window, and fullscreen capture ([#86](https://github.com/greenyarik0505-jpg/windows-tools/issues/86)) ([#213](https://github.com/greenyarik0505-jpg/windows-tools/issues/213)) ([d7819cc](https://github.com/greenyarik0505-jpg/windows-tools/commit/d7819cc2f04b4b4117885ccabf7bc91d6bcb05e1))
+* **cleaner:** add cleanup, uninstaller, and winget update module ([#200](https://github.com/greenyarik0505-jpg/windows-tools/issues/200)) ([2a937ca](https://github.com/greenyarik0505-jpg/windows-tools/commit/2a937ca90952bc7c27bbb6778811ea972c899e18))
+* **core:** add IAppThemeProvider interface ([#243](https://github.com/greenyarik0505-jpg/windows-tools/issues/243)) ([2493a6d](https://github.com/greenyarik0505-jpg/windows-tools/commit/2493a6d0d16382a3b555b70ed39e62eb3502af64))
+* **display:** turn Bluetooth off while the PC sleeps ([#162](https://github.com/greenyarik0505-jpg/windows-tools/issues/162)) ([bd58c76](https://github.com/greenyarik0505-jpg/windows-tools/commit/bd58c76b1ff1b44c19a9ec339fe9ef71c08601eb))
+* **interop:** add DWM rounded window corner helper ([#238](https://github.com/greenyarik0505-jpg/windows-tools/issues/238)) ([312afd9](https://github.com/greenyarik0505-jpg/windows-tools/commit/312afd93b8fa17cf24a980d44859144508109a0f))
+* **interop:** render Command & Sparkle tray icon ([#232](https://github.com/greenyarik0505-jpg/windows-tools/issues/232)) ([20238bb](https://github.com/greenyarik0505-jpg/windows-tools/commit/20238bb1786d758a6f8e8edffd47b70997f14cde))
+* **island:** add 1px subtle border to Island pill and badge ([#249](https://github.com/greenyarik0505-jpg/windows-tools/issues/249)) ([c9b18f2](https://github.com/greenyarik0505-jpg/windows-tools/commit/c9b18f2d07bb0742807272e6ee0cd21c9c53f835))
+* **island:** add music bars that move while media plays ([#172](https://github.com/greenyarik0505-jpg/windows-tools/issues/172)) ([fa6253b](https://github.com/greenyarik0505-jpg/windows-tools/commit/fa6253b159e3356d6a96d5f1638cd2b74ab485ac))
+* **island:** add session detail card and daily summary view ([#248](https://github.com/greenyarik0505-jpg/windows-tools/issues/248)) ([fbd9604](https://github.com/greenyarik0505-jpg/windows-tools/commit/fbd9604146089d9503c99957a82760e9df0189f0))
+* **island:** add spring physics, staggered cards, text morphing, and animation settings ([#255](https://github.com/greenyarik0505-jpg/windows-tools/issues/255)) ([44054d5](https://github.com/greenyarik0505-jpg/windows-tools/commit/44054d59e98cb1f6705d24e2b4ea0e3c289c2691))
+* **island:** group repeated project sessions and add provider badge ([#250](https://github.com/greenyarik0505-jpg/windows-tools/issues/250)) ([ddc5d7d](https://github.com/greenyarik0505-jpg/windows-tools/commit/ddc5d7d6a62f644c15ecdf279088b5f48bceeb53))
+* **island:** support dragging overlay window and persisting position ([#254](https://github.com/greenyarik0505-jpg/windows-tools/issues/254)) ([ac4c243](https://github.com/greenyarik0505-jpg/windows-tools/commit/ac4c243636da18207cadeee56470c6ff1c0dfe84))
+* **island:** track agent session metadata, step history, and daily summary ([#246](https://github.com/greenyarik0505-jpg/windows-tools/issues/246)) ([02b1f4d](https://github.com/greenyarik0505-jpg/windows-tools/commit/02b1f4db6db1ec11d86dd8147a6c05afeaf69cd5))
+* **monitor:** add elevated WindowsTools.ThermalHelper process ([#228](https://github.com/greenyarik0505-jpg/windows-tools/issues/228)) ([e80b23e](https://github.com/greenyarik0505-jpg/windows-tools/commit/e80b23e336b66615fde55b1d9c8fb8fdd73a2c7d))
+* **monitor:** arrange pinned sparklines in 2x2 Bento grid ([#236](https://github.com/greenyarik0505-jpg/windows-tools/issues/236)) ([ae3264d](https://github.com/greenyarik0505-jpg/windows-tools/commit/ae3264d11a455c590798480e28fb09bf3e925387))
+* **tools:** add cleaning mode timer and lock controller ([#101](https://github.com/greenyarik0505-jpg/windows-tools/issues/101)) ([#208](https://github.com/greenyarik0505-jpg/windows-tools/issues/208)) ([bdbc61b](https://github.com/greenyarik0505-jpg/windows-tools/commit/bdbc61bd07ef0cf1010096b9c5f66603689c217f))
+
+
+### Bug Fixes
+
+* **agents:** handle Win32Exception on protected PID checks ([#230](https://github.com/greenyarik0505-jpg/windows-tools/issues/230)) ([1f628fd](https://github.com/greenyarik0505-jpg/windows-tools/commit/1f628fd57271d57f05d5885e8c969d1a0b620f60))
+* **app:** create desktop shortcut by default during install ([#226](https://github.com/greenyarik0505-jpg/windows-tools/issues/226)) ([874fa22](https://github.com/greenyarik0505-jpg/windows-tools/commit/874fa2271d236508a0c299b473e6a475f955cdc2))
+* **island:** eliminate black corner triangles and reduce polling load ([#242](https://github.com/greenyarik0505-jpg/windows-tools/issues/242)) ([d0e3441](https://github.com/greenyarik0505-jpg/windows-tools/commit/d0e3441ba56645b9e120ae880dcfa98a95b1ce45))
+* **island:** enlarge pill and expanded card dimensions ([#234](https://github.com/greenyarik0505-jpg/windows-tools/issues/234)) ([17e662f](https://github.com/greenyarik0505-jpg/windows-tools/commit/17e662f440d73b84bb9c62d7a8f4eed5414689cb))
+* **monitor:** show fallback when pinned Battery or Power sensors are unavailable ([#231](https://github.com/greenyarik0505-jpg/windows-tools/issues/231)) ([34d5d80](https://github.com/greenyarik0505-jpg/windows-tools/commit/34d5d804e4674a93e0cff83e537fd84b08087f3a))
+
+
+### Performance
+
+* **agents:** reduce polling frequency, process scans, and SQLite reads ([#240](https://github.com/greenyarik0505-jpg/windows-tools/issues/240)) ([0806b26](https://github.com/greenyarik0505-jpg/windows-tools/commit/0806b26b2d1a88b54b464ed42d846bb369bbd452))
+* **monitor:** move initial flyout telemetry off UI thread and stop hidden polling ([#241](https://github.com/greenyarik0505-jpg/windows-tools/issues/241)) ([2c801b7](https://github.com/greenyarik0505-jpg/windows-tools/commit/2c801b74f8b212b918131a39de982816178825fc))
+
 ## [0.3.0](https://github.com/greenyarik0505-jpg/windows-tools/compare/v0.2.0...v0.3.0) (2026-12-11)
 
 
