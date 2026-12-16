@@ -107,7 +107,7 @@ public sealed class NetworkPortInterop : INetworkPortInterop
                 var row = Marshal.PtrToStructure<MIB_TCP6ROW_OWNER_PID>(rowPtr);
                 list.Add(new OwnedPortEndpoint(
                     true,
-                    new IPAddress(row.ucLocalAddr, row.dwLocalScope),
+                    ToIpv6Address(row),
                     NetworkToHostPort(row.dwLocalPort),
                     row.dwState,
                     row.dwOwningPid));
@@ -183,7 +183,7 @@ public sealed class NetworkPortInterop : INetworkPortInterop
                 var row = Marshal.PtrToStructure<MIB_UDP6ROW_OWNER_PID>(rowPtr);
                 list.Add(new OwnedPortEndpoint(
                     false,
-                    new IPAddress(row.ucLocalAddr, row.dwLocalScope),
+                    ToIpv6Address(row),
                     NetworkToHostPort(row.dwLocalPort),
                     null,
                     row.dwOwningPid));
@@ -209,8 +209,32 @@ public sealed class NetworkPortInterop : INetworkPortInterop
         }
 
         buffer = Marshal.AllocHGlobal((int)size);
-        error = query(buffer, &size);
+        error = query((void*)buffer, &size);
         return error == WIN32_ERROR.NO_ERROR;
+    }
+
+    private static unsafe IPAddress ToIpv6Address(in MIB_TCP6ROW_OWNER_PID row)
+    {
+        var bytes = new byte[16];
+        fixed (__byte_16* src = &Unsafe.AsRef(in row.ucLocalAddr))
+        fixed (byte* dest = bytes)
+        {
+            Buffer.MemoryCopy(src, dest, 16, 16);
+        }
+
+        return new IPAddress(bytes, row.dwLocalScope);
+    }
+
+    private static unsafe IPAddress ToIpv6Address(in MIB_UDP6ROW_OWNER_PID row)
+    {
+        var bytes = new byte[16];
+        fixed (__byte_16* src = &Unsafe.AsRef(in row.ucLocalAddr))
+        fixed (byte* dest = bytes)
+        {
+            Buffer.MemoryCopy(src, dest, 16, 16);
+        }
+
+        return new IPAddress(bytes, row.dwLocalScope);
     }
 
     private static ushort NetworkToHostPort(uint port) =>

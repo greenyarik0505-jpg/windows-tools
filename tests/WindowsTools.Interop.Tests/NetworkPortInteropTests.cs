@@ -7,6 +7,7 @@ namespace WindowsTools.Interop.Tests;
 /// </summary>
 public sealed class NetworkPortInteropTests
 {
+    /// <summary>Ensures the IP helper query returns without throwing on Windows.</summary>
     [Fact]
     public void QueryOwnedEndpoints_ReturnsSnapshot()
     {

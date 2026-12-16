@@ -65,6 +65,7 @@ public sealed class ToolsModule : IModule
         services.TryAddSingleton<QuickPanelController>();
         services.TryAddSingleton<IProcessService, SystemProcessService>();
         services.TryAddSingleton<KillProcessController>();
+        services.TryAddSingleton<INetworkPortInterop, NetworkPortInterop>();
         services.TryAddSingleton<IPortService, SystemPortService>();
         services.TryAddSingleton<PortManagerController>();
         services.TryAddSingleton<IWallpaperService, SystemWallpaperService>();
