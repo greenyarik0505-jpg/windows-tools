@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
@@ -11,6 +12,11 @@ namespace WindowsTools.Modules.Agents.Sqlite;
 /// </summary>
 internal static partial class SqliteReadOnlyDatabase
 {
+    private const long _processCacheTtlMs = 4000;
+    private static readonly Lock _processCacheLock = new();
+    private static string[] _cachedProcessNames = [];
+    private static long _processCacheTick = long.MinValue;
+
     private static readonly Lazy<bool> _providerInitialized = new(() =>
     {
         // Use the SQLite runtime that ships with Windows 11 instead of bundling native binaries.
@@ -225,7 +231,119 @@ internal static partial class SqliteReadOnlyDatabase
     }
 
     /// <summary>
+    /// Tracks SQLite database stamps and caches recent <see cref="AgentSession"/> results across unchanged poll ticks.
+    /// </summary>
+    internal sealed class SessionDatabaseCache
+    {
+        private static readonly TimeSpan _maxCacheAge = TimeSpan.FromSeconds(20);
+        private IReadOnlyList<AgentSession> _lastKnown = [];
+        private string? _lastStamp;
+        private DateTimeOffset _lastReadAt = DateTimeOffset.MinValue;
+
+        public void Reset()
+        {
+            _lastKnown = [];
+            _lastStamp = null;
+            _lastReadAt = DateTimeOffset.MinValue;
+        }
+
+        public IReadOnlyList<AgentSession> ReadOrReuse(
+            IReadOnlyList<string> dbPaths,
+            DateTimeOffset now,
+            DateTimeOffset cutoff,
+            Func<string, IEnumerable<AgentSession>> readDatabase,
+            Action<SqliteException> onSqliteFailure,
+            CancellationToken ct)
+        {
+            var stamp = ComputeDatabaseStamp(dbPaths);
+            if (_lastStamp is not null &&
+                string.Equals(stamp, _lastStamp, StringComparison.Ordinal) &&
+                now - _lastReadAt < _maxCacheAge)
+            {
+                return _lastKnown.Where(s => s.UpdatedAt >= cutoff).ToList();
+            }
+
+            var merged = new List<AgentSession>();
+            var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var hadFailure = false;
+
+            foreach (var dbPath in dbPaths)
+            {
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    foreach (var session in readDatabase(dbPath))
+                    {
+                        if (seenIds.Add(session.SessionId))
+                        {
+                            merged.Add(session);
+                        }
+                    }
+                }
+                catch (SqliteException ex)
+                {
+                    hadFailure = true;
+                    onSqliteFailure(ex);
+                }
+            }
+
+            if (merged.Count > 0 || !hadFailure)
+            {
+                _lastKnown = merged;
+                if (!hadFailure)
+                {
+                    _lastStamp = stamp;
+                    _lastReadAt = now;
+                }
+            }
+
+            return _lastKnown;
+        }
+    }
+
+    /// <summary>
+    /// Computes a lightweight stamp over SQLite database files and their WAL companions
+    /// so unchanged databases do not need to be reopened on every polling tick.
+    /// </summary>
+    public static string ComputeDatabaseStamp(IEnumerable<string> databasePaths)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var path in databasePaths)
+        {
+            AppendFileStamp(sb, path);
+            AppendFileStamp(sb, path + "-wal");
+        }
+
+        return sb.ToString();
+    }
+
+    private static void AppendFileStamp(System.Text.StringBuilder sb, string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists)
+            {
+                sb.Append(path).Append("|0;");
+                return;
+            }
+
+            sb.Append(path)
+                .Append('|')
+                .Append(info.Length)
+                .Append('|')
+                .Append(info.LastWriteTimeUtc.Ticks)
+                .Append(';');
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            sb.Append(path).Append("|err;");
+        }
+    }
+
+    /// <summary>
     /// Returns <c>true</c> if any local process matches one of the supplied process name fragments (case-insensitive).
+    /// Shares a short-lived process-name snapshot across providers to avoid redundant OS process scans per poll cycle.
     /// </summary>
     public static bool HasLiveProcess(IReadOnlyList<string> processFragments)
     {
@@ -234,37 +352,63 @@ internal static partial class SqliteReadOnlyDatabase
             return false;
         }
 
+        foreach (var name in GetCachedProcessNames())
+        {
+            foreach (var fragment in processFragments)
+            {
+                if (name.Contains(fragment, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static string[] GetCachedProcessNames()
+    {
+        var nowTick = Environment.TickCount64;
+        lock (_processCacheLock)
+        {
+            if (_processCacheTick != long.MinValue && nowTick - _processCacheTick < _processCacheTtlMs)
+            {
+                return _cachedProcessNames;
+            }
+        }
+
+        var snapshot = CaptureProcessNames();
+        lock (_processCacheLock)
+        {
+            _cachedProcessNames = snapshot;
+            _processCacheTick = Environment.TickCount64;
+            return _cachedProcessNames;
+        }
+    }
+
+    private static string[] CaptureProcessNames()
+    {
         Process[]? processes = null;
         try
         {
             processes = Process.GetProcesses();
+            var names = new List<string>(processes.Length);
             foreach (var process in processes)
             {
-                string? name;
                 try
                 {
-                    name = process.ProcessName;
-                }
-                catch (InvalidOperationException)
-                {
-                    continue;
-                }
-
-                if (string.IsNullOrEmpty(name))
-                {
-                    continue;
-                }
-
-                foreach (var fragment in processFragments)
-                {
-                    if (name.Contains(fragment, StringComparison.OrdinalIgnoreCase))
+                    var name = process.ProcessName;
+                    if (!string.IsNullOrEmpty(name))
                     {
-                        return true;
+                        names.Add(name);
                     }
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+                {
                 }
             }
 
-            return false;
+            return [.. names];
         }
         finally
         {
@@ -300,6 +444,11 @@ internal static partial class SqliteReadOnlyDatabase
         catch (InvalidOperationException)
         {
             return false;
+        }
+        catch (Win32Exception)
+        {
+            // Access denied (Error 5) means the PID exists under higher integrity or protected privilege.
+            return true;
         }
     }
 

@@ -55,7 +55,12 @@ public sealed class SafeKernelHandle : SafeHandleZeroOrMinusOneIsInvalid
         return (IntPtr)duplicated.Value;
     }
 
-    internal static bool TryCloseRawHandleForTesting(IntPtr handle) => PInvoke.CloseHandle(new HANDLE(handle)) != 0;
+    // Closing a stale raw value is unsafe in a test run: another thread may already have been given the
+    // same value for a different object. Comparing kernel objects never touches someone else's handle.
+    internal static bool RefersToSameObjectForTesting(IntPtr handle, IntPtr reference) =>
+        PInvoke.CompareObjectHandles(new HANDLE(handle), new HANDLE(reference)) != 0;
+
+    internal static void CloseRawHandleForTesting(IntPtr handle) => PInvoke.CloseHandle(new HANDLE(handle));
 
     /// <inheritdoc />
     protected override bool ReleaseHandle() => _release(handle);
