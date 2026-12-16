@@ -3,9 +3,11 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WindowsTools.Core.Activities;
 using WindowsTools.Core.Modules;
+using WindowsTools.Core.Settings;
 using WindowsTools.Modules.Agents.Antigravity;
 using WindowsTools.Modules.Agents.ClaudeCode;
 using WindowsTools.Modules.Agents.Codex;
+using WindowsTools.Modules.Agents.Notifications;
 using WindowsTools.Modules.Agents.OpenCode;
 using WindowsTools.Modules.Agents.ZCode;
 
@@ -16,25 +18,49 @@ namespace WindowsTools.Modules.Agents;
 /// </summary>
 public sealed class AgentsModule : IModule, IModuleSettingsProvider, IDisposable
 {
+    /// <summary>Settings section of the notification toggles.</summary>
+    public const string NotificationSettingsSection = "agents.notifications";
+
     private readonly IActivityHub _activityHub;
     private readonly ILoggerFactory _loggerFactory;
+    private readonly ISettingsStore _settingsStore;
+    private readonly FileSettingsStore? _ownedSettingsStore;
+    private readonly AgentNotificationRules _rules = new();
     private AgentHub? _hub;
     private ClaudeHookListener? _hookListener;
+    private IAgentNotifier? _notifier;
+    private volatile AgentNotificationSettings _notificationSettings = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AgentsModule"/> class.
     /// </summary>
     /// <param name="activityHub">Hub the sessions are published to.</param>
     /// <param name="loggerFactory">Logger factory; logs never contain message content.</param>
-    public AgentsModule(IActivityHub activityHub, ILoggerFactory? loggerFactory = null)
+    /// <param name="settingsStore">Store for the notification toggles; by default the app's settings folder.</param>
+    public AgentsModule(IActivityHub activityHub, ILoggerFactory? loggerFactory = null, ISettingsStore? settingsStore = null)
     {
         ArgumentNullException.ThrowIfNull(activityHub);
         _activityHub = activityHub;
         _loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
+
+        // Until the composition root passes the shared store, use the same folder: one file per section, so the
+        // two instances never write the same file.
+        if (settingsStore is null)
+        {
+            _ownedSettingsStore = new FileSettingsStore(
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WindowsTools", "settings"),
+                _loggerFactory.CreateLogger<FileSettingsStore>());
+            settingsStore = _ownedSettingsStore;
+        }
+
+        _settingsStore = settingsStore;
     }
 
     /// <inheritdoc />
     public string Id => AgentHub.ModuleId;
+
+    /// <summary>Gets the toast host to use instead of Windows App SDK toasts; for tests.</summary>
+    internal Func<IAgentNotifier>? NotifierFactory { get; init; }
 
     /// <inheritdoc />
     public ModuleMetadata Metadata { get; } = new(
@@ -49,8 +75,12 @@ public sealed class AgentsModule : IModule, IModuleSettingsProvider, IDisposable
     }
 
     /// <inheritdoc />
-    public Task StartAsync(CancellationToken ct)
+    public async Task StartAsync(CancellationToken ct)
     {
+        _notificationSettings = await LoadNotificationSettingsAsync(ct).ConfigureAwait(false);
+        _rules.Reset();
+        _notifier = NotifierFactory?.Invoke() ?? new AppNotificationNotifier(_loggerFactory.CreateLogger<AppNotificationNotifier>());
+
         IAgentProvider[] providers =
         [
             new ClaudeCodeProvider(_loggerFactory.CreateLogger<ClaudeCodeProvider>()),
@@ -62,12 +92,12 @@ public sealed class AgentsModule : IModule, IModuleSettingsProvider, IDisposable
 
         var hub = new AgentHub(providers, _activityHub, _loggerFactory.CreateLogger<AgentHub>());
         _hub = hub;
+        hub.Updated += OnHubUpdated;
         _hub.Start();
 
         // Listening costs one idle pipe wait; events only arrive if the user installed the Claude Code hooks.
         _hookListener = new ClaudeHookListener(hub.ApplyHookEvent, _loggerFactory.CreateLogger<ClaudeHookListener>());
         _hookListener.Start();
-        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
@@ -79,18 +109,44 @@ public sealed class AgentsModule : IModule, IModuleSettingsProvider, IDisposable
             _hookListener = null;
         }
 
-        if (_hub is null)
+        if (_hub is not null)
+        {
+            _hub.Updated -= OnHubUpdated;
+            await _hub.StopAsync().ConfigureAwait(false);
+            _hub = null;
+        }
+
+        _notifier?.Dispose();
+        _notifier = null;
+    }
+
+    /// <summary>Loads the notification toggles, falling back to the defaults.</summary>
+    internal Task<AgentNotificationSettings> LoadNotificationSettingsAsync(CancellationToken ct) =>
+        _settingsStore.LoadAsync(NotificationSettingsSection, new AgentNotificationSettings(), ct);
+
+    /// <summary>Applies new toggles at once and saves them.</summary>
+    internal Task SaveNotificationSettingsAsync(AgentNotificationSettings settings)
+    {
+        _notificationSettings = settings.Clone();
+        return _settingsStore.SaveAsync(NotificationSettingsSection, settings);
+    }
+
+    private void OnHubUpdated(object? sender, EventArgs e)
+    {
+        if (sender is not AgentHub hub || _notifier is not { } notifier)
         {
             return;
         }
 
-        await _hub.StopAsync().ConfigureAwait(false);
-        _hub = null;
+        foreach (var notification in _rules.Evaluate(hub.Sessions, hub.Limits, _notificationSettings, DateTimeOffset.UtcNow))
+        {
+            notifier.Show(notification);
+        }
     }
 
     /// <inheritdoc />
     public object CreateSettingsContent() =>
-        new AgentsSettingsView(new ClaudeHookInstaller(), _loggerFactory.CreateLogger<AgentsModule>());
+        new AgentsSettingsView(new ClaudeHookInstaller(), this, _loggerFactory.CreateLogger<AgentsModule>());
 
     /// <inheritdoc />
     public void Dispose()
@@ -100,5 +156,8 @@ public sealed class AgentsModule : IModule, IModuleSettingsProvider, IDisposable
         _hookListener = null;
         _hub?.StopAsync().GetAwaiter().GetResult();
         _hub = null;
+        _notifier?.Dispose();
+        _notifier = null;
+        _ownedSettingsStore?.Dispose();
     }
 }

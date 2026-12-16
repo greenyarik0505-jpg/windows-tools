@@ -4,26 +4,34 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using WindowsTools.Modules.Agents.ClaudeCode;
+using WindowsTools.Modules.Agents.Notifications;
 
 namespace WindowsTools.Modules.Agents;
 
 /// <summary>
-/// Settings for the Agents module: turning Claude Code hooks on and off. Installing always shows the exact JSON
-/// that will be added first and waits for the user to confirm.
+/// Settings for the Agents module: turning Claude Code hooks on and off, and which toasts to show. Installing hooks
+/// always shows the exact JSON that will be added first and waits for the user to confirm.
 /// </summary>
 internal sealed partial class AgentsSettingsView : StackPanel
 {
     private readonly ClaudeHookInstaller _installer;
+    private readonly AgentsModule _module;
     private readonly ILogger _logger;
+    private readonly ToggleSwitch _notifyNeedsYou = new();
+    private readonly ToggleSwitch _notifyFinished = new();
+    private readonly NumberBox _finishedAfter = new() { Minimum = 0, Maximum = 3600, SmallChange = 10, LargeChange = 60, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly ToggleSwitch _notifyLimits = new();
+    private AgentNotificationSettings? _notificationSettings;
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button _setUp = new();
     private readonly Button _remove = new();
     private readonly StackPanel _review = new() { Spacing = 8, Visibility = Visibility.Collapsed };
     private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
 
-    public AgentsSettingsView(ClaudeHookInstaller installer, ILogger logger)
+    public AgentsSettingsView(ClaudeHookInstaller installer, AgentsModule module, ILogger logger)
     {
         _installer = installer;
+        _module = module;
         _logger = logger;
         Spacing = 12;
 
@@ -41,6 +49,92 @@ internal sealed partial class AgentsSettingsView : StackPanel
         Children.Add(_review);
         Children.Add(_error);
         Refresh();
+        AddNotificationSection();
+    }
+
+    private void AddNotificationSection()
+    {
+        Children.Add(new TextBlock
+        {
+            Text = AgentStrings.Get("Notify_Header", "Notifications"),
+            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+            Margin = new Thickness(0, 12, 0, 0),
+        });
+        Children.Add(new TextBlock
+        {
+            Text = AgentStrings.Get("Notify_Explain", "Toasts show only the session name, the agent and its state, never your prompts or code."),
+            TextWrapping = TextWrapping.Wrap,
+        });
+
+        Setup(_notifyNeedsYou, "Notify_NeedsYouToggle", "When a session needs you", "AgentsNotifyNeedsYou", (s, on) => s.NeedsYou = on);
+        Setup(_notifyFinished, "Notify_FinishedToggle", "When a long turn finishes", "AgentsNotifyFinished", (s, on) => s.TurnFinished = on);
+        Setup(_notifyLimits, "Notify_LimitsToggle", "When a plan limit reaches 80 % or 95 %", "AgentsNotifyLimits", (s, on) => s.PlanLimits = on);
+
+        _finishedAfter.Header = AgentStrings.Get("Notify_FinishedAfter", "Only turns longer than (seconds)");
+        _finishedAfter.IsEnabled = false;
+        _finishedAfter.ValueChanged += (_, args) =>
+        {
+            if (!double.IsNaN(args.NewValue))
+            {
+                Change(s => s.FinishedAfterSeconds = (int)Math.Round(args.NewValue));
+            }
+        };
+        AutomationProperties.SetAutomationId(_finishedAfter, "AgentsNotifyFinishedAfter");
+
+        Children.Add(_notifyNeedsYou);
+        Children.Add(_notifyFinished);
+        Children.Add(_finishedAfter);
+        Children.Add(_notifyLimits);
+        _ = LoadNotificationSettingsAsync();
+    }
+
+    private void Setup(ToggleSwitch toggle, string key, string fallback, string automationId, Action<AgentNotificationSettings, bool> apply)
+    {
+        toggle.Header = AgentStrings.Get(key, fallback);
+        toggle.IsEnabled = false;
+        toggle.Toggled += (_, _) => Change(s => apply(s, toggle.IsOn));
+        AutomationProperties.SetAutomationId(toggle, automationId);
+    }
+
+    private async Task LoadNotificationSettingsAsync()
+    {
+        AgentNotificationSettings settings;
+        try
+        {
+            settings = await _module.LoadNotificationSettingsAsync(CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AgentsLog.NotificationSettingsFailed(_logger, ex);
+            settings = new AgentNotificationSettings();
+        }
+
+        _notifyNeedsYou.IsOn = settings.NeedsYou;
+        _notifyFinished.IsOn = settings.TurnFinished;
+        _finishedAfter.Value = settings.FinishedAfterSeconds;
+        _notifyLimits.IsOn = settings.PlanLimits;
+
+        // Assigned last, so setting the initial values above does not save them back.
+        _notificationSettings = settings;
+        _notifyNeedsYou.IsEnabled = _notifyFinished.IsEnabled = _finishedAfter.IsEnabled = _notifyLimits.IsEnabled = true;
+    }
+
+    private async void Change(Action<AgentNotificationSettings> apply)
+    {
+        if (_notificationSettings is null)
+        {
+            return;
+        }
+
+        apply(_notificationSettings);
+        try
+        {
+            await _module.SaveNotificationSettingsAsync(_notificationSettings.Clone());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AgentsLog.NotificationSettingsFailed(_logger, ex);
+        }
     }
 
     private void ShowReview()
