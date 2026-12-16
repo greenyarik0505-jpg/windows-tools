@@ -162,18 +162,26 @@ internal sealed class MonitorWidgetsPanel : StackPanel
             }
 
             var (sample, history) = _service.GetMetricData(metric);
-            if (sample is null)
-            {
-                continue;
-            }
-
             if (!_controls.TryGetValue(metric, out var control))
             {
                 control = new MetricSparklineControl();
                 _controls[metric] = control;
             }
 
-            control.Update(_service.GetMetricTitle(metric), sample.ValueText, history, sample.MinRange, sample.MaxRange);
+            if (sample is null)
+            {
+                control.Update(
+                    _service.GetMetricTitle(metric),
+                    _localization.GetString(MonitorModule.ModuleId, "Widget_MetricUnavailable"),
+                    history,
+                    0,
+                    100);
+            }
+            else
+            {
+                control.Update(_service.GetMetricTitle(metric), sample.ValueText, history, sample.MinRange, sample.MaxRange);
+            }
+
             _chartsPanel.Children.Add(control);
         }
     }

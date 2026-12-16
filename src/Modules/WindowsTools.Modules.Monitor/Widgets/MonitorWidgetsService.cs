@@ -205,16 +205,20 @@ public sealed class MonitorWidgetsService : IAsyncDisposable
             return;
         }
 
-        if (!_settings.PublishToIsland || !_latest.TryGetValue(_settings.IslandMetric, out var sample))
+        if (!_settings.PublishToIsland)
         {
             _activityHub.Remove(IslandActivityId);
             return;
         }
 
+        var valueText = _latest.TryGetValue(_settings.IslandMetric, out var sample)
+            ? sample.ValueText
+            : _localization.GetString(MonitorModule.ModuleId, "Widget_MetricUnavailable");
+
         _activityHub.Update(new ActivityDescriptor(
             IslandActivityId,
             MonitorModule.ModuleId,
-            $"{GetMetricTitle(sample.Id)}: {sample.ValueText}",
+            $"{GetMetricTitle(_settings.IslandMetric)}: {valueText}",
             _localization.GetString(MonitorModule.ModuleId, "Widget_Island_Subtitle"),
             "\uE9D9",
             ActivityPriority.Low,

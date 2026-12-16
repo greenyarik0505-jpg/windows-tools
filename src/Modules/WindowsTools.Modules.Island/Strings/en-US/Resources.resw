@@ -339,6 +339,12 @@
   <data name="Island_Agents_ListName" xml:space="preserve">
     <value>Agent sessions</value>
   </data>
+  <data name="Island_Placement_DragHint" xml:space="preserve">
+    <value>Drag Island anywhere on screen; double-click to reset to top-center.</value>
+  </data>
+  <data name="Island_Placement_ResetButton" xml:space="preserve">
+    <value>Reset position to top-center</value>
+  </data>
   <data name="Island_Media_UpNextHeader" xml:space="preserve">
     <value>Up next</value>
   </data>

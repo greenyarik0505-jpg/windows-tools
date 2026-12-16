@@ -21,6 +21,69 @@ public enum AgentIslandStatus
 }
 
 /// <summary>
+/// Token counters read from an agent session or daily summary activity.
+/// </summary>
+/// <param name="Input">Prompt (input) tokens.</param>
+/// <param name="Output">Generated (output) tokens.</param>
+/// <param name="CacheRead">Tokens read from the prompt cache.</param>
+/// <param name="CacheWrite">Tokens written to the prompt cache.</param>
+public readonly record struct AgentTokenBreakdown(
+    long Input,
+    long Output,
+    long CacheRead,
+    long CacheWrite)
+{
+    /// <summary>Gets total prompt cache tokens (read + write).</summary>
+    public long CacheTotal => CacheRead + CacheWrite;
+
+    /// <summary>Gets the sum of all token counters.</summary>
+    public long Total => Input + Output + CacheRead + CacheWrite;
+
+    /// <summary>Gets whether any token counter is positive.</summary>
+    public bool HasAny => Total > 0;
+
+    /// <summary>Adds two token breakdowns together.</summary>
+    public static AgentTokenBreakdown operator +(AgentTokenBreakdown left, AgentTokenBreakdown right) => new(
+        left.Input + right.Input,
+        left.Output + right.Output,
+        left.CacheRead + right.CacheRead,
+        left.CacheWrite + right.CacheWrite);
+}
+
+/// <summary>
+/// One observed state or action transition in a live agent session.
+/// </summary>
+/// <param name="Status">Status during this step.</param>
+/// <param name="Detail">Localized detail or tool label, if any.</param>
+/// <param name="ObservedAt">When the Island observed this step.</param>
+public sealed record AgentStepEntry(
+    AgentIslandStatus Status,
+    string? Detail,
+    DateTimeOffset ObservedAt);
+
+/// <summary>
+/// Aggregated daily totals across coding agents for the expanded Island view.
+/// </summary>
+/// <param name="Title">Localized heading or summary title.</param>
+/// <param name="SessionCount">Number of sessions included in the summary.</param>
+/// <param name="Tokens">Aggregated token breakdown, if available.</param>
+/// <param name="CostUsd">Total cost in US dollars, if available.</param>
+/// <param name="CostIsEstimate">Whether the cost is computed locally as an estimate.</param>
+/// <param name="SummaryDate">Local calendar date string (<c>yyyy-MM-dd</c>), if reported.</param>
+/// <param name="IsFromAgentsModule">
+/// <c>true</c> when populated directly from an <see cref="ActivityKinds.DailySummary"/> activity;
+/// <c>false</c> when summed from live sessions only.
+/// </param>
+public sealed record AgentDailySummary(
+    string Title,
+    int SessionCount,
+    AgentTokenBreakdown Tokens,
+    decimal? CostUsd,
+    bool CostIsEstimate,
+    string? SummaryDate,
+    bool IsFromAgentsModule);
+
+/// <summary>
 /// One agent session as the Island shows it.
 /// </summary>
 /// <param name="Id">Activity identifier.</param>
@@ -30,6 +93,13 @@ public enum AgentIslandStatus
 /// <param name="Status">Current status.</param>
 /// <param name="StatusSince">When the Island first saw the session in its current status.</param>
 /// <param name="OnPrimaryAction">Optional action published with the activity (for example, jump to the terminal).</param>
+/// <param name="AgentKind">Optional agent kind identifier (for example <c>ClaudeCode</c>).</param>
+/// <param name="Model">Optional model identifier of the latest response.</param>
+/// <param name="Tokens">Optional token breakdown reported via activity metadata.</param>
+/// <param name="CostUsd">Optional session cost in US dollars.</param>
+/// <param name="CostIsEstimate">Whether <paramref name="CostUsd"/> is a local estimate.</param>
+/// <param name="StartedAt">Optional session start time from metadata.</param>
+/// <param name="RecentSteps">Recent observed steps, newest first.</param>
 public sealed record AgentSessionView(
     string Id,
     string Title,
@@ -37,7 +107,14 @@ public sealed record AgentSessionView(
     string? IconGlyph,
     AgentIslandStatus Status,
     DateTimeOffset StatusSince,
-    Action? OnPrimaryAction);
+    Action? OnPrimaryAction,
+    string? AgentKind = null,
+    string? Model = null,
+    AgentTokenBreakdown? Tokens = null,
+    decimal? CostUsd = null,
+    bool CostIsEstimate = false,
+    DateTimeOffset? StartedAt = null,
+    IReadOnlyList<AgentStepEntry>? RecentSteps = null);
 
 /// <summary>
 /// Count of agent sessions per status, used by the collapsed pill and the expanded header.
@@ -92,8 +169,10 @@ public sealed class AgentSessionTracker
     /// </summary>
     public const string AgentsModuleId = "agents";
 
+    private const int _maxStepHistory = 8;
+
     private readonly TimeProvider _timeProvider;
-    private readonly Dictionary<string, (AgentIslandStatus Status, DateTimeOffset Since)> _seen =
+    private readonly Dictionary<string, TrackedSession> _seen =
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -104,6 +183,11 @@ public sealed class AgentSessionTracker
     {
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
+
+    /// <summary>
+    /// Gets the daily summary computed during the most recent <see cref="Update"/> call, if available.
+    /// </summary>
+    public AgentDailySummary? DailySummary { get; private set; }
 
     /// <summary>
     /// Returns <c>true</c> when the activity was published by the Agents module.
@@ -135,29 +219,61 @@ public sealed class AgentSessionTracker
         var now = _timeProvider.GetUtcNow();
         var live = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var result = new List<AgentSessionView>();
+        ActivityDescriptor? dailySummaryActivity = null;
 
         foreach (var activity in activities)
         {
-            if (!IsAgentActivity(activity) || !live.Add(activity.Id))
+            if (!IsAgentActivity(activity))
+            {
+                continue;
+            }
+
+            if (activity.IsKind(ActivityKinds.DailySummary))
+            {
+                dailySummaryActivity = activity;
+                continue;
+            }
+
+            if (!live.Add(activity.Id))
             {
                 continue;
             }
 
             var status = ToStatus(activity.State);
-            if (!_seen.TryGetValue(activity.Id, out var seen) || seen.Status != status)
+            var detail = string.IsNullOrWhiteSpace(activity.Subtitle) ? null : activity.Subtitle;
+
+            if (!_seen.TryGetValue(activity.Id, out var tracked))
             {
-                seen = (status, now);
-                _seen[activity.Id] = seen;
+                tracked = new TrackedSession(status, now);
+                tracked.RecordStep(status, detail, now);
+                _seen[activity.Id] = tracked;
+            }
+            else
+            {
+                if (tracked.Status != status)
+                {
+                    tracked.Status = status;
+                    tracked.Since = now;
+                }
+
+                tracked.RecordStep(status, detail, now);
             }
 
             result.Add(new AgentSessionView(
                 activity.Id,
                 activity.Title,
-                string.IsNullOrWhiteSpace(activity.Subtitle) ? null : activity.Subtitle,
+                detail,
                 activity.IconGlyph,
                 status,
-                seen.Since,
-                activity.OnPrimaryAction));
+                tracked.Since,
+                activity.OnPrimaryAction,
+                AgentKind: ReadNonEmpty(activity, ActivityMetadataKeys.AgentKind),
+                Model: ReadNonEmpty(activity, ActivityMetadataKeys.Model),
+                Tokens: ReadTokens(activity),
+                CostUsd: activity.TryGetDecimal(ActivityMetadataKeys.CostUsd, out var costUsd) ? costUsd : null,
+                CostIsEstimate: activity.TryGetBoolean(ActivityMetadataKeys.CostIsEstimate, out var isEstimate) && isEstimate,
+                StartedAt: activity.TryGetDateTimeOffset(ActivityMetadataKeys.StartedAt, out var startedAt) ? startedAt : null,
+                RecentSteps: [.. tracked.Steps]));
         }
 
         foreach (var gone in _seen.Keys.Where(id => !live.Contains(id)).ToList())
@@ -165,7 +281,116 @@ public sealed class AgentSessionTracker
             _seen.Remove(gone);
         }
 
-        // The hub already orders by priority; a stable sort by status keeps that order within each group.
-        return result.OrderBy(static s => s.Status).ToList();
+        var ordered = result.OrderBy(static s => s.Status).ToList();
+        DailySummary = BuildDailySummary(dailySummaryActivity, ordered);
+        return ordered;
+    }
+
+    private static string? ReadNonEmpty(ActivityDescriptor activity, string key) =>
+        activity.TryGetString(key, out var value) && !string.IsNullOrWhiteSpace(value)
+            ? value.Trim()
+            : null;
+
+    private static AgentTokenBreakdown? ReadTokens(ActivityDescriptor activity)
+    {
+        var hasInput = activity.TryGetInt64(ActivityMetadataKeys.InputTokens, out var input);
+        var hasOutput = activity.TryGetInt64(ActivityMetadataKeys.OutputTokens, out var output);
+        var hasCacheRead = activity.TryGetInt64(ActivityMetadataKeys.CacheReadTokens, out var cacheRead);
+        var hasCacheWrite = activity.TryGetInt64(ActivityMetadataKeys.CacheWriteTokens, out var cacheWrite);
+
+        if (!hasInput && !hasOutput && !hasCacheRead && !hasCacheWrite)
+        {
+            return null;
+        }
+
+        return new AgentTokenBreakdown(
+            Math.Max(0, input),
+            Math.Max(0, output),
+            Math.Max(0, cacheRead),
+            Math.Max(0, cacheWrite));
+    }
+
+    private static AgentDailySummary? BuildDailySummary(
+        ActivityDescriptor? dailySummaryActivity,
+        List<AgentSessionView> sessions)
+    {
+        if (dailySummaryActivity is not null)
+        {
+            var count = dailySummaryActivity.TryGetInt64(ActivityMetadataKeys.SessionCount, out var parsedCount)
+                ? (int)Math.Clamp(parsedCount, 0, int.MaxValue)
+                : sessions.Count;
+
+            return new AgentDailySummary(
+                dailySummaryActivity.Title,
+                count,
+                ReadTokens(dailySummaryActivity) ?? default,
+                dailySummaryActivity.TryGetDecimal(ActivityMetadataKeys.CostUsd, out var costUsd) ? costUsd : null,
+                dailySummaryActivity.TryGetBoolean(ActivityMetadataKeys.CostIsEstimate, out var isEstimate) && isEstimate,
+                ReadNonEmpty(dailySummaryActivity, ActivityMetadataKeys.SummaryDate),
+                IsFromAgentsModule: true);
+        }
+
+        if (sessions.Count == 0)
+        {
+            return null;
+        }
+
+        var totalTokens = default(AgentTokenBreakdown);
+        decimal totalCost = 0;
+        var hasCost = false;
+        var anyEstimate = false;
+
+        foreach (var session in sessions)
+        {
+            if (session.Tokens is { } tokens)
+            {
+                totalTokens += tokens;
+            }
+
+            if (session.CostUsd is { } sessionCost)
+            {
+                totalCost += sessionCost;
+                hasCost = true;
+            }
+
+            if (session.CostIsEstimate)
+            {
+                anyEstimate = true;
+            }
+        }
+
+        return new AgentDailySummary(
+            string.Empty,
+            sessions.Count,
+            totalTokens,
+            hasCost ? totalCost : null,
+            anyEstimate,
+            SummaryDate: null,
+            IsFromAgentsModule: false);
+    }
+
+    private sealed class TrackedSession(AgentIslandStatus status, DateTimeOffset since)
+    {
+        public AgentIslandStatus Status { get; set; } = status;
+
+        public DateTimeOffset Since { get; set; } = since;
+
+        public List<AgentStepEntry> Steps { get; } = [];
+
+        public void RecordStep(AgentIslandStatus status, string? detail, DateTimeOffset observedAt)
+        {
+            if (Steps.Count > 0 &&
+                Steps[0].Status == status &&
+                string.Equals(Steps[0].Detail, detail, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            Steps.Insert(0, new AgentStepEntry(status, detail, observedAt));
+            if (Steps.Count > _maxStepHistory)
+            {
+                Steps.RemoveAt(Steps.Count - 1);
+            }
+        }
     }
 }

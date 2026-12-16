@@ -96,7 +96,7 @@ public sealed partial class TrayFlyoutWindow : Window
         _isHiding = false;
         SectionsScroller.ChangeView(null, 0, null, disableAnimation: true);
 
-        // Render immediately without fading in from 0 so the flyout responds instantaneously to tray clicks.
+        // Reset any previous exit opacity/translation so the flyout responds instantaneously to tray clicks.
         RootPanel.Opacity = 1;
         if (RootPanel.RenderTransform is TranslateTransform translate)
         {

@@ -8,15 +8,16 @@
     x:Name="RootPanel"
     Padding="{StaticResource FlyoutContentPadding}"
     CornerRadius="8"
+    Background="{ThemeResource WtFlyoutSurfaceBrush}"
     RowSpacing="14">
     <!-- Sections are built in code; these styles keep them theme-aware (ThemeResource inside a style follows light/dark). -->
     <Grid.Resources>
       <Style x:Key="FlyoutSectionCardStyle" TargetType="Border">
-        <Setter Property="Padding" Value="12" />
+        <Setter Property="Padding" Value="14" />
         <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="Background" Value="{ThemeResource WtCardBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource WtCardBorderBrush}" />
       </Style>
     </Grid.Resources>
     <Grid.RowDefinitions>
@@ -35,12 +36,30 @@
         Width="28"
         Height="28"
         VerticalAlignment="Center"
-        Background="{ThemeResource AccentFillColorDefaultBrush}"
+        Background="#12131A"
+        BorderBrush="#3F3F46"
+        BorderThickness="1"
         CornerRadius="{StaticResource CardCornerRadius}">
-        <FontIcon
-          FontSize="15"
-          Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
-          Glyph="&#xE90F;" />
+        <Viewbox Margin="4">
+          <Canvas Width="256" Height="256">
+            <Path
+              Data="M58,106 L106,138 L58,170"
+              Stroke="#F8FAFC"
+              StrokeEndLineCap="Round"
+              StrokeLineJoin="Round"
+              StrokeStartLineCap="Round"
+              StrokeThickness="26" />
+            <Rectangle
+              Canvas.Left="122"
+              Canvas.Top="154"
+              Width="74"
+              Height="22"
+              Fill="#38BDF8"
+              RadiusX="11"
+              RadiusY="11" />
+            <Path Data="M186,44 L193,62 L211,69 L193,76 L186,94 L179,76 L161,69 L179,62 Z" Fill="#F59E0B" />
+          </Canvas>
+        </Viewbox>
       </Border>
 
       <TextBlock

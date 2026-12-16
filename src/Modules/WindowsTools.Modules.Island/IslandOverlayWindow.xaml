@@ -6,16 +6,21 @@
   xmlns:media="using:WindowsTools.Modules.Island.Media">
   <Grid
     x:Name="RootGrid"
+    Background="#0B0F18"
     ManipulationMode="TranslateX"
     ManipulationDelta="OnManipulationDelta"
     ManipulationCompleted="OnManipulationCompleted"
+    DoubleTapped="OnDoubleTapped"
     PointerEntered="OnPointerEntered"
     PointerExited="OnPointerExited"
     PointerPressed="OnPointerPressed"
+    PointerMoved="OnPointerMoved"
+    PointerReleased="OnPointerReleased"
+    PointerCaptureLost="OnPointerCaptureLost"
     PointerWheelChanged="OnPointerWheelChanged">
     <Border
       x:Name="PillContainer"
-      CornerRadius="19"
+      CornerRadius="21"
       BorderThickness="0"
       Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}"
       Padding="14,6">

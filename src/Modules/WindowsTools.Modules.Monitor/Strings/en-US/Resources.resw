@@ -102,6 +102,12 @@
   <data name="Thermal_HelperMissing" xml:space="preserve">
     <value>Thermal helper executable is not installed in the app folder.</value>
   </data>
+  <data name="Thermal_HelperDenied" xml:space="preserve">
+    <value>Elevated permission request was canceled or could not start.</value>
+  </data>
+  <data name="Thermal_NoSensors" xml:space="preserve">
+    <value>Helper is active, but this motherboard did not expose ACPI or drive temperature sensors.</value>
+  </data>
   <data name="Thermal_TrayBadgeHeader" xml:space="preserve">
     <value>Tray icon numeric badge</value>
   </data>
@@ -128,6 +134,9 @@
   </data>
   <data name="Widget_Metric_Power" xml:space="preserve">
     <value>Power</value>
+  </data>
+  <data name="Widget_MetricUnavailable" xml:space="preserve">
+    <value>No battery</value>
   </data>
   <data name="Widget_PinToIslandToggle" xml:space="preserve">
     <value>Pin live metric to Island</value>
