@@ -37,6 +37,9 @@ public interface ISnapWindowBackend
 
     /// <summary>Gets the cursor position in screen pixels.</summary>
     bool TryGetCursorPosition(out int x, out int y);
+
+    /// <summary>Returns the handles of visible, non-minimized top-level windows.</summary>
+    IReadOnlyList<nint> GetVisibleTopLevelWindows();
 }
 
 /// <summary>
@@ -68,6 +71,7 @@ public sealed partial class SnapModule(
     private const int _edgeThresholdPx = 12;
 
     private readonly Dictionary<nint, SnapState> _snappedWindows = [];
+    private readonly Dictionary<nint, SnapRect> _dragStartRects = [];
     private readonly Lock _gate = new();
     private IDisposable? _winEventSubscription;
     private bool _stringsRegistered;
@@ -120,6 +124,7 @@ public sealed partial class SnapModule(
         lock (_gate)
         {
             _snappedWindows.Clear();
+            _dragStartRects.Clear();
         }
 
         _customZoneIndex = -1;
@@ -310,19 +315,31 @@ public sealed partial class SnapModule(
                 var target = SnapZoneCalculator.RestoreSizeUnderCursor(current, restored.OriginalBounds, cursorX);
                 windowBackend.MoveWindow(args.Hwnd, target);
             }
+
+            // Remember where the drag began: the shared border is derived from how far the edge moved.
+            if (windowBackend.TryGetWindowBounds(args.Hwnd, out var dragStart, out _))
+            {
+                lock (_gate)
+                {
+                    _dragStartRects[args.Hwnd] = dragStart;
+                }
+            }
         }
         else if (args.EventType == _eventSystemMoveSizeEnd)
         {
-            TryEdgeSnap(args.Hwnd);
+            if (!TryEdgeSnap(args.Hwnd))
+            {
+                TryResizeAdjacent(args.Hwnd);
+            }
         }
     }
 
-    private void TryEdgeSnap(nint hwnd)
+    private bool TryEdgeSnap(nint hwnd)
     {
         if (!windowBackend.TryGetCursorPosition(out var x, out var y) ||
             !windowBackend.TryGetMonitorWorkArea(hwnd, out var workArea))
         {
-            return;
+            return false;
         }
 
         SnapPreset? edgePreset = null;
@@ -351,8 +368,70 @@ public sealed partial class SnapModule(
             var targetVisual = SnapZoneCalculator.Calculate(workArea, preset);
             var compensated = SnapZoneCalculator.CompensateFrameMargins(targetVisual, windowRect, extendedFrameRect);
             windowBackend.MoveWindow(hwnd, compensated);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void TryResizeAdjacent(nint hwnd)
+    {
+        SnapRect start;
+        lock (_gate)
+        {
+            if (!_dragStartRects.Remove(hwnd, out start))
+            {
+                return;
+            }
+        }
+
+        if (!windowBackend.TryGetWindowBounds(hwnd, out var current, out _))
+        {
+            return;
+        }
+
+        foreach (var other in windowBackend.GetVisibleTopLevelWindows())
+        {
+            if (other == hwnd || !windowBackend.TryGetWindowBounds(other, out var otherRect, out _))
+            {
+                continue;
+            }
+
+            if (IsAdjacent(otherRect.Right, start.Left) && current.Left != start.Left)
+            {
+                var (left, right) = AdjacentResizeCalculator.ResizeHorizontalPair(otherRect, current, current.Left - start.Left);
+                windowBackend.MoveWindow(other, left);
+                windowBackend.MoveWindow(hwnd, right);
+                return;
+            }
+
+            if (IsAdjacent(otherRect.Left, start.Right) && current.Right != start.Right)
+            {
+                var (left, right) = AdjacentResizeCalculator.ResizeHorizontalPair(current, otherRect, current.Right - start.Right);
+                windowBackend.MoveWindow(hwnd, left);
+                windowBackend.MoveWindow(other, right);
+                return;
+            }
+
+            if (IsAdjacent(otherRect.Bottom, start.Top) && current.Top != start.Top)
+            {
+                var (top, bottom) = AdjacentResizeCalculator.ResizeVerticalPair(otherRect, current, current.Top - start.Top);
+                windowBackend.MoveWindow(other, top);
+                windowBackend.MoveWindow(hwnd, bottom);
+                return;
+            }
+
+            if (IsAdjacent(otherRect.Top, start.Bottom) && current.Bottom != start.Bottom)
+            {
+                var (top, bottom) = AdjacentResizeCalculator.ResizeVerticalPair(current, otherRect, current.Bottom - start.Bottom);
+                windowBackend.MoveWindow(hwnd, top);
+                windowBackend.MoveWindow(other, bottom);
+                return;
+            }
         }
     }
+
+    private static bool IsAdjacent(int edge, int otherEdge) => Math.Abs(edge - otherEdge) <= _edgeThresholdPx;
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Snap module started.")]
     private static partial void LogStarted(ILogger logger);

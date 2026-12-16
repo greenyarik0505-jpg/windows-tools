@@ -31,6 +31,9 @@ public sealed class Win32SnapWindowBackend : ISnapWindowBackend
     }
 
     /// <inheritdoc />
+    public IReadOnlyList<nint> GetVisibleTopLevelWindows() => SnapWindowInterop.GetVisibleTopLevelWindows();
+
+    /// <inheritdoc />
     public bool TryGetMonitorAtCursor(out SnapRect monitorBounds, out SnapRect workArea, out int dpi)
     {
         var ok = SnapWindowInterop.TryGetMonitorInfoAtCursor(out var monitor, out var work, out var value);

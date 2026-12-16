@@ -189,6 +189,31 @@ public static class SnapWindowInterop
         return false;
     }
 
+    /// <summary>
+    /// Returns the handles of visible, non-minimized top-level windows.
+    /// </summary>
+    public static unsafe IReadOnlyList<nint> GetVisibleTopLevelWindows()
+    {
+        var windows = new List<nint>();
+        WNDENUMPROC callback = (hwnd, _) =>
+        {
+            if (PInvoke.IsWindowVisible(hwnd) &&
+                !PInvoke.IsIconic(hwnd) &&
+                (PInvoke.GetWindowLongPtr(hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE) & (nint)WINDOW_EX_STYLE.WS_EX_TOOLWINDOW) == 0 &&
+                PInvoke.GetWindowRect(hwnd, out var rect) &&
+                rect.right > rect.left && rect.bottom > rect.top)
+            {
+                windows.Add((nint)hwnd.Value);
+            }
+
+            return true;
+        };
+
+        _ = PInvoke.EnumWindows(callback, 0);
+        GC.KeepAlive(callback);
+        return windows;
+    }
+
     private static (int Left, int Top, int Width, int Height) ToTuple(RECT rect) =>
         (rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
 
