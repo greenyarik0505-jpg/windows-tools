@@ -1,14 +1,20 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using WindowsTools.Core.Hotkeys;
 using Xunit;
 
 namespace WindowsTools.Core.Tests;
 
+/// <summary>
+/// Tests for <see cref="HotkeyService"/>, covering registration, conflicts, and event dispatch.
+/// </summary>
 public sealed class HotkeyServiceTests
 {
+    /// <summary>
+    /// Verifies a hotkey gesture round-trips through JSON serialization and string parsing.
+    /// </summary>
     [Fact]
-    public void HotkeyGesture_RoundTripsThroughJsonAndString()
+    public void HotkeyGestureRoundTripsThroughJsonAndString()
     {
         var original = new HotkeyGesture(HotkeyModifiers.Control | HotkeyModifiers.Shift, 0x56);
 
@@ -21,8 +27,11 @@ public sealed class HotkeyServiceTests
         Assert.Equal(original, parsed);
     }
 
+    /// <summary>
+    /// Verifies registering the same gesture for a different module reports a module conflict.
+    /// </summary>
     [Fact]
-    public void Register_DetectsModuleConflict_AndReturnsClearError()
+    public void RegisterDetectsModuleConflictAndReturnsClearError()
     {
         using var backend = new FakeHotkeyBackend();
         using var service = new HotkeyService(backend, NullLogger<HotkeyService>.Instance);
@@ -38,8 +47,11 @@ public sealed class HotkeyServiceTests
         Assert.Contains("clipboard", second.ErrorMessage);
     }
 
+    /// <summary>
+    /// Verifies registering a gesture that conflicts with a system hotkey reports a system conflict.
+    /// </summary>
     [Fact]
-    public void Register_DetectsSystemConflict_WhenBackendRejects()
+    public void RegisterDetectsSystemConflictWhenBackendRejects()
     {
         using var backend = new FakeHotkeyBackend { FailSystemRegistration = true };
         using var service = new HotkeyService(backend, NullLogger<HotkeyService>.Instance);
@@ -52,8 +64,11 @@ public sealed class HotkeyServiceTests
         Assert.NotNull(result.ErrorMessage);
     }
 
+    /// <summary>
+    /// Verifies unregistering a module removes all hotkeys registered by that module.
+    /// </summary>
     [Fact]
-    public void UnregisterModule_RemovesAllHotkeysForDisabledModule()
+    public void UnregisterModuleRemovesAllHotkeysForDisabledModule()
     {
         using var backend = new FakeHotkeyBackend();
         using var service = new HotkeyService(backend, NullLogger<HotkeyService>.Instance);
@@ -69,8 +84,11 @@ public sealed class HotkeyServiceTests
         Assert.Equal(1, backend.ActiveCount);
     }
 
+    /// <summary>
+    /// Verifies a pressed hotkey dispatches its callback through the UI synchronization context.
+    /// </summary>
     [Fact]
-    public void HotkeyPressed_DispatchesCallbackToUiSynchronizationContext()
+    public void HotkeyPressedDispatchesCallbackToUiSynchronizationContext()
     {
         using var backend = new FakeHotkeyBackend();
         var syncContext = new RecordingSynchronizationContext();

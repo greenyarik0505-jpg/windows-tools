@@ -1,4 +1,4 @@
-AppendMenuW
+﻿AppendMenuW
 BI_COMPRESSION
 CallNextHookEx
 CloseHandle

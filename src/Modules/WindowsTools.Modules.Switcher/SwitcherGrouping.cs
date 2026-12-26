@@ -1,12 +1,23 @@
-namespace WindowsTools.Modules.Switcher;
+﻿namespace WindowsTools.Modules.Switcher;
 
 /// <summary>
 /// Display and filtering modes for the window switcher.
 /// </summary>
 public enum SwitcherMode
 {
+    /// <summary>
+    /// Show all windows.
+    /// </summary>
     AllWindows = 0,
+
+    /// <summary>
+    /// Show only windows of the current application.
+    /// </summary>
     CurrentAppWindows = 1,
+
+    /// <summary>
+    /// Group windows by application.
+    /// </summary>
     GroupedByApp = 2,
 }
 

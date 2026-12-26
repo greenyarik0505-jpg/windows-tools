@@ -1,11 +1,18 @@
-using WindowsTools.Modules.Switcher;
+﻿using WindowsTools.Modules.Switcher;
+using Xunit;
 
 namespace WindowsTools.Switcher.Tests;
 
+/// <summary>
+/// Tests for <see cref="SwitcherGrouping"/>, covering filtering and grouping logic.
+/// </summary>
 public sealed class SwitcherGroupingTests
 {
+    /// <summary>
+    /// Verifies that filtering by process name returns only windows of that app.
+    /// </summary>
     [Fact]
-    public void FilterByProcess_ReturnsOnlyWindowsOfSameApp()
+    public void FilterByProcessReturnsOnlyWindowsOfSameApp()
     {
         var items = new[]
         {
@@ -21,8 +28,11 @@ public sealed class SwitcherGroupingTests
         Assert.Contains(result, w => w.Hwnd == (nint)3);
     }
 
+    /// <summary>
+    /// Verifies that grouping by app works case-insensitively.
+    /// </summary>
     [Fact]
-    public void GroupByApp_GroupsWindowsByProcessCaseInsensitively()
+    public void GroupByAppGroupsWindowsByProcessCaseInsensitively()
     {
         var items = new[]
         {

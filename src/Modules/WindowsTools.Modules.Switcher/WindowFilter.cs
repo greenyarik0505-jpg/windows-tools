@@ -1,4 +1,4 @@
-namespace WindowsTools.Modules.Switcher;
+﻿namespace WindowsTools.Modules.Switcher;
 
 /// <summary>
 /// Represents a top-level window candidate for the Alt+Tab switcher.
@@ -10,7 +10,8 @@ public sealed record SwitcherWindowItem(
     bool IsVisible,
     bool IsToolWindow,
     bool IsCloaked,
-    bool IsElevated);
+    bool IsElevated,
+    byte[]? IconData = null);
 
 /// <summary>
 /// Filters top-level windows to match the system Alt+Tab list and supports title/process search.

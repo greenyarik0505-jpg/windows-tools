@@ -1,13 +1,19 @@
-using Microsoft.Extensions.Logging.Abstractions;
+﻿using Microsoft.Extensions.Logging.Abstractions;
 using WindowsTools.Core.Hooks;
 using Xunit;
 
 namespace WindowsTools.Core.Tests;
 
+/// <summary>
+/// Tests for <see cref="HookService"/>, covering hook installation, subscriber lifetimes, and disposal.
+/// </summary>
 public sealed class HookServiceTests
 {
+    /// <summary>
+    /// Verifies hooks are installed on the first subscriber and uninstalled when the last subscriber unsubscribes.
+    /// </summary>
     [Fact]
-    public void Hooks_AreInstalledOnFirstSubscriber_AndUninstalledOnLast()
+    public void HooksAreInstalledOnFirstSubscriberAndUninstalledOnLast()
     {
         using var backend = new FakeHookBackend();
         using var service = new HookService(backend, NullLogger<HookService>.Instance);
@@ -33,8 +39,11 @@ public sealed class HookServiceTests
         Assert.Equal(0, service.KeyboardSubscriberCount);
     }
 
+    /// <summary>
+    /// Verifies a failing subscriber does not prevent other subscribers from receiving events.
+    /// </summary>
     [Fact]
-    public async Task FailingSubscriber_DoesNotBreakOtherSubscribers()
+    public async Task FailingSubscriberDoesNotBreakOtherSubscribers()
     {
         using var backend = new FakeHookBackend();
         using var service = new HookService(backend, NullLogger<HookService>.Instance);
@@ -50,8 +59,11 @@ public sealed class HookServiceTests
         Assert.Equal(0x41, receivedVk);
     }
 
+    /// <summary>
+    /// Verifies disposing the service uninstalls all active hooks.
+    /// </summary>
     [Fact]
-    public void Dispose_UninstallsAllActiveHooks()
+    public void DisposeUninstallsAllActiveHooks()
     {
         using var backend = new FakeHookBackend();
         var service = new HookService(backend, NullLogger<HookService>.Instance);

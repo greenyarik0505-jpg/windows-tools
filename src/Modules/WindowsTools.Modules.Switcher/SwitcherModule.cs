@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WindowsTools.Core.Hooks;
 using WindowsTools.Core.Modules;
@@ -10,7 +10,14 @@ namespace WindowsTools.Modules.Switcher;
 /// </summary>
 public interface ISwitcherBackend
 {
+    /// <summary>
+    /// Enumerates all top-level windows eligible for the switcher.
+    /// </summary>
     IReadOnlyList<SwitcherWindowItem> EnumerateWindows();
+
+    /// <summary>
+    /// Activates (brings to foreground) the window with the given handle.
+    /// </summary>
     void ActivateWindow(nint hwnd);
 }
 
@@ -25,18 +32,30 @@ public sealed class SwitcherModule(
     private const int VkTab = 0x09;
     private const int VkMenu = 0x12;
 
+    private static readonly Action<ILogger, Exception?> _startedLog =
+        LoggerMessage.Define(
+            LogLevel.Information,
+            EventIds.SwitcherStarted,
+            "Switcher module started.");
+
+    private static readonly Action<ILogger, Exception?> _stoppedLog =
+        LoggerMessage.Define(
+            LogLevel.Information,
+            EventIds.SwitcherStopped,
+            "Switcher module stopped.");
+
     private IDisposable? _keyboardSubscription;
     private bool _altDown;
     private IReadOnlyList<SwitcherWindowItem> _items = [];
     private int _selectedIndex;
+    private ProcessIconService? _iconService;
 
     /// <inheritdoc />
     public string Id => "switcher";
 
     /// <inheritdoc />
     public ModuleMetadata Metadata { get; } = new(
-        Id: "switcher",
-        DisplayName: "Window Switcher",
+        Name: "switcher",
         Description: "Custom Alt+Tab window switcher with live previews and search.");
 
     /// <summary>
@@ -58,8 +77,16 @@ public sealed class SwitcherModule(
     public Task StartAsync(CancellationToken ct)
     {
         _keyboardSubscription = hookService.SubscribeKeyboard(OnKeyboardEvent);
-        logger.LogInformation("Switcher module started.");
+        _startedLog(logger, null);
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Attaches the built service provider so the module can resolve registered services during lifecycle calls.
+    /// </summary>
+    public void AttachServices(IServiceProvider services)
+    {
+        _iconService = new ProcessIconService();
     }
 
     /// <inheritdoc />
@@ -70,7 +97,7 @@ public sealed class SwitcherModule(
         _altDown = false;
         _items = [];
         _selectedIndex = 0;
-        logger.LogInformation("Switcher module stopped.");
+        _stoppedLog(logger, null);
         return Task.CompletedTask;
     }
 
@@ -81,6 +108,19 @@ public sealed class SwitcherModule(
     {
         var eligible = WindowFilter.FilterAltTabWindows(backend.EnumerateWindows());
         _items = WindowFilter.Search(eligible, searchQuery);
+
+        if (_iconService is not null)
+        {
+            var itemsWithIcons = new List<SwitcherWindowItem>(_items.Count);
+            foreach (var item in _items)
+            {
+                var iconData = _iconService.GetProcessIcon(item.ProcessName);
+                itemsWithIcons.Add(item with { IconData = iconData });
+            }
+
+            _items = itemsWithIcons;
+        }
+
         _selectedIndex = _items.Count > 1 ? 1 : 0;
     }
 
@@ -112,7 +152,7 @@ public sealed class SwitcherModule(
         _selectedIndex = 0;
     }
 
-    private void OnKeyboardEvent(KeyboardHookEventArgs args)
+    private void OnKeyboardEvent(KeyboardHookEvent args)
     {
         if (args.VirtualKey == VkMenu)
         {
@@ -140,5 +180,11 @@ public sealed class SwitcherModule(
                 MoveSelection(1);
             }
         }
+    }
+
+    private static class EventIds
+    {
+        public const int SwitcherStarted = 1;
+        public const int SwitcherStopped = 2;
     }
 }
