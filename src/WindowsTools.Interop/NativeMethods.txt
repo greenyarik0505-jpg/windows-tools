@@ -35,6 +35,7 @@ GetWindowRect
 GetWindowThreadProcessId
 HOT_KEY_MODIFIERS
 IsZoomed
+IsIconic
 MonitorFromPoint
 MonitorFromWindow
 NIN_SELECT

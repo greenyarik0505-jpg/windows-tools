@@ -11,6 +11,7 @@ public sealed record SwitcherWindowItem(
     bool IsToolWindow,
     bool IsCloaked,
     bool IsElevated,
+    bool IsIconic = false,
     byte[]? IconData = null);
 
 /// <summary>
@@ -19,11 +20,11 @@ public sealed record SwitcherWindowItem(
 public static class WindowFilter
 {
     /// <summary>
-    /// Returns only windows that are visible, non-tool, non-cloaked, and have a non-empty title.
+    /// Returns only windows that are visible, non-tool, non-cloaked, not minimized, and have a non-empty title.
     /// </summary>
     public static IReadOnlyList<SwitcherWindowItem> FilterAltTabWindows(IEnumerable<SwitcherWindowItem> windows) =>
         windows
-            .Where(w => w.IsVisible && !w.IsToolWindow && !w.IsCloaked && !string.IsNullOrWhiteSpace(w.Title))
+            .Where(w => w.IsVisible && !w.IsToolWindow && !w.IsCloaked && !w.IsIconic && !string.IsNullOrWhiteSpace(w.Title))
             .ToList();
 
     /// <summary>
