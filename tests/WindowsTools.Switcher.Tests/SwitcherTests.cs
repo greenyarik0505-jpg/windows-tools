@@ -32,6 +32,24 @@ public sealed class SwitcherTests
     }
 
     /// <summary>
+    /// Verifies that minimized windows are excluded from the switcher list.
+    /// </summary>
+    [Fact]
+    public void FilterAltTabWindowsExcludesMinimizedWindows()
+    {
+        var items = new[]
+        {
+            new SwitcherWindowItem(1, "Normal Window", "app", true, false, false, false),
+            new SwitcherWindowItem(2, "Minimized Window", "app", true, false, false, false, true),
+        };
+
+        var filtered = WindowFilter.FilterAltTabWindows(items);
+
+        var single = Assert.Single(filtered);
+        Assert.Equal((nint)1, single.Hwnd);
+    }
+
+    /// <summary>
     /// Verifies that search matches title or process name case-insensitively.
     /// </summary>
     [Fact]
