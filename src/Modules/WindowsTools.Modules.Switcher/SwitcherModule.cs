@@ -31,6 +31,9 @@ public sealed class SwitcherModule(
 {
     private const int VkTab = 0x09;
     private const int VkMenu = 0x12;
+    private const int VkBack = 0x08;
+    private const int VkReturn = 0x0D;
+    private const int VkSpace = 0x20;
 
     private static readonly Action<ILogger, Exception?> _startedLog =
         LoggerMessage.Define(
@@ -46,6 +49,7 @@ public sealed class SwitcherModule(
 
     private IDisposable? _keyboardSubscription;
     private bool _altDown;
+    private string _searchQuery = "";
     private IReadOnlyList<SwitcherWindowItem> _items = [];
     private int _selectedIndex;
     private ProcessIconService? _iconService;
@@ -97,6 +101,7 @@ public sealed class SwitcherModule(
         _altDown = false;
         _items = [];
         _selectedIndex = 0;
+        _searchQuery = "";
         _stoppedLog(logger, null);
         return Task.CompletedTask;
     }
@@ -150,6 +155,7 @@ public sealed class SwitcherModule(
 
         _items = [];
         _selectedIndex = 0;
+        _searchQuery = "";
     }
 
     private void OnKeyboardEvent(KeyboardHookEvent args)
@@ -159,6 +165,7 @@ public sealed class SwitcherModule(
             if (!args.IsKeyDown && _altDown)
             {
                 _altDown = false;
+                _searchQuery = "";
                 CommitSelection();
             }
             else if (args.IsKeyDown)
@@ -166,6 +173,11 @@ public sealed class SwitcherModule(
                 _altDown = true;
             }
 
+            return;
+        }
+
+        if (_altDown && args.IsKeyDown && HandleTextInput(args))
+        {
             return;
         }
 
@@ -180,6 +192,68 @@ public sealed class SwitcherModule(
                 MoveSelection(1);
             }
         }
+    }
+
+    /// <summary>
+    /// Maps a virtual key code to a character for search input.
+    /// </summary>
+    private static char? VirtualKeyToChar(int vk)
+    {
+        if (vk >= 0x30 && vk <= 0x39)
+        {
+            return (char)('0' + (vk - 0x30));
+        }
+
+        if (vk >= 0x41 && vk <= 0x5A)
+        {
+            return (char)('A' + (vk - 0x41));
+        }
+
+        if (vk == VkSpace)
+        {
+            return ' ';
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Handles text input while Alt is held: builds the search query,
+    /// supports backspace and enter to activate the first result.
+    /// </summary>
+    private bool HandleTextInput(KeyboardHookEvent args)
+    {
+        if (args.VirtualKey == VkBack)
+        {
+            if (_searchQuery.Length > 0)
+            {
+                _searchQuery = _searchQuery[..^1];
+                RefreshItems(_searchQuery);
+            }
+            return true;
+        }
+
+        if (args.VirtualKey == VkReturn)
+        {
+            if (_items.Count > 0)
+            {
+                backend.ActivateWindow(_items[0].Hwnd);
+                _items = [];
+                _selectedIndex = 0;
+                _searchQuery = "";
+            }
+            return true;
+        }
+
+        var ch = VirtualKeyToChar(args.VirtualKey);
+        if (ch is not null)
+        {
+            _searchQuery += ch.Value;
+            RefreshItems(_searchQuery);
+            return true;
+        }
+
+        return false;
     }
 
     private static class EventIds

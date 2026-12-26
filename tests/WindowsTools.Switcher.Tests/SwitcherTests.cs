@@ -53,6 +53,30 @@ public sealed class SwitcherTests
     }
 
     /// <summary>
+    /// Verifies that RefreshItems filters windows by search query.
+    /// </summary>
+    [Fact]
+    public void RefreshItemsFiltersBySearchQuery()
+    {
+        var backend = new FakeSwitcherBackendWithWindows(new[]
+        {
+            new SwitcherWindowItem(1, "Visual Studio", "devenv", true, false, false, false),
+            new SwitcherWindowItem(2, "Terminal", "WindowsTerminal", true, false, false, false),
+            new SwitcherWindowItem(3, "Chrome", "chrome", true, false, false, false),
+        });
+        var module = new SwitcherModule(
+            new FakeHookService(),
+            backend,
+            NullLogger<SwitcherModule>.Instance);
+
+        module.RefreshItems("terminal");
+
+        var items = module.CurrentItems;
+        Assert.Single(items);
+        Assert.Equal((nint)2, items[0].Hwnd);
+    }
+
+    /// <summary>
     /// Verifies that stopping the module unsubscribes the keyboard hook.
     /// </summary>
     [Fact]
@@ -107,6 +131,14 @@ public sealed class SwitcherTests
     private sealed class FakeSwitcherBackend : ISwitcherBackend
     {
         public IReadOnlyList<SwitcherWindowItem> EnumerateWindows() => [];
+        public void ActivateWindow(nint hwnd) { }
+    }
+
+    private sealed class FakeSwitcherBackendWithWindows : ISwitcherBackend
+    {
+        private readonly IReadOnlyList<SwitcherWindowItem> _windows;
+        public FakeSwitcherBackendWithWindows(IReadOnlyList<SwitcherWindowItem> windows) => _windows = windows;
+        public IReadOnlyList<SwitcherWindowItem> EnumerateWindows() => _windows;
         public void ActivateWindow(nint hwnd) { }
     }
 
