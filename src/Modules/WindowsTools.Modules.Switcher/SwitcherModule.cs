@@ -19,6 +19,11 @@ public interface ISwitcherBackend
     /// Activates (brings to foreground) the window with the given handle.
     /// </summary>
     void ActivateWindow(nint hwnd);
+
+    /// <summary>
+    /// Closes the window with the given handle (sends WM_CLOSE).
+    /// </summary>
+    void CloseWindow(nint hwnd);
 }
 
 /// <summary>
@@ -36,6 +41,7 @@ public sealed class SwitcherModule(
     private const int VkReturn = 0x0D;
     private const int VkSpace = 0x20;
     private const int VkG = 0x47;
+    private const int VkW = 0x57;
 
     private const uint EventObjectDestroy = 0x8001;
 
@@ -254,6 +260,35 @@ public sealed class SwitcherModule(
     }
 
     /// <summary>
+    /// Closes the currently selected window (sends WM_CLOSE).
+    /// </summary>
+    public bool CloseSelectedWindow()
+    {
+        if (_items.Count == 0 || _selectedIndex < 0 || _selectedIndex >= _items.Count)
+        {
+            return false;
+        }
+
+        var hwnd = _items[_selectedIndex].Hwnd;
+        backend.CloseWindow(hwnd);
+
+        // Remove the closed window from the list
+        var newItems = _items.Where((_, i) => i != _selectedIndex).ToList();
+        _items = newItems;
+
+        if (_items.Count == 0)
+        {
+            _selectedIndex = 0;
+        }
+        else
+        {
+            _selectedIndex = Math.Clamp(_selectedIndex, 0, _items.Count - 1);
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Restores a recently closed window by index.
     /// </summary>
     /// <param name="index">Zero-based index from <see cref="IRecentlyClosedService.GetRecent"/>.</param>
@@ -325,6 +360,12 @@ public sealed class SwitcherModule(
         if (_altDown && _shiftDown && args.VirtualKey == VkTab && args.IsKeyDown)
         {
             ShowRecentlyClosed();
+            return;
+        }
+
+        if (_altDown && args.VirtualKey == VkW && args.IsKeyDown)
+        {
+            CloseSelectedWindow();
             return;
         }
 

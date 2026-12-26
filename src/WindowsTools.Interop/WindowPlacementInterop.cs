@@ -83,4 +83,18 @@ public static class WindowPlacementInterop
         var updatedStyle = currentStyle | (nint)WINDOW_EX_STYLE.WS_EX_TOOLWINDOW;
         _ = PInvoke.SetWindowLongPtr(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, updatedStyle);
     }
+
+    /// <summary>
+    /// Sends WM_CLOSE to the specified window, asking it to close without terminating the process.
+    /// </summary>
+    public static bool PostCloseMessage(nint hwnd)
+    {
+        if (hwnd == 0)
+        {
+            return false;
+        }
+
+        const uint WM_CLOSE = 0x0010;
+        return PInvoke.PostMessage((HWND)hwnd, WM_CLOSE, 0, 0);
+    }
 }
