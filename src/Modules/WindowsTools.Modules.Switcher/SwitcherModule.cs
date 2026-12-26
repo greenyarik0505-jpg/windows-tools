@@ -34,6 +34,7 @@ public sealed class SwitcherModule(
     private const int VkBack = 0x08;
     private const int VkReturn = 0x0D;
     private const int VkSpace = 0x20;
+    private const int VkG = 0x47;
 
     private static readonly Action<ILogger, Exception?> _startedLog =
         LoggerMessage.Define(
@@ -50,7 +51,10 @@ public sealed class SwitcherModule(
     private IDisposable? _keyboardSubscription;
     private bool _altDown;
     private string _searchQuery = "";
+    private bool _isGrouped;
+    private string? _expandedProcessName;
     private IReadOnlyList<SwitcherWindowItem> _items = [];
+    private IReadOnlyList<AppWindowGroup> _groups = [];
     private int _selectedIndex;
     private ProcessIconService? _iconService;
 
@@ -68,7 +72,22 @@ public sealed class SwitcherModule(
     public IReadOnlyList<SwitcherWindowItem> CurrentItems => _items;
 
     /// <summary>
-    /// Gets the index of the currently highlighted window.
+    /// Gets the currently active window groups when grouping is enabled.
+    /// </summary>
+    public IReadOnlyList<AppWindowGroup> CurrentGroups => _groups;
+
+    /// <summary>
+    /// Gets whether window grouping is currently enabled.
+    /// </summary>
+    public bool IsGrouped => _isGrouped;
+
+    /// <summary>
+    /// Gets the process name of the currently expanded group, or null if no group is expanded.
+    /// </summary>
+    public string? ExpandedProcessName => _expandedProcessName;
+
+    /// <summary>
+    /// Gets the index of the currently highlighted window or group.
     /// </summary>
     public int SelectedIndex => _selectedIndex;
 
@@ -100,8 +119,11 @@ public sealed class SwitcherModule(
         _keyboardSubscription = null;
         _altDown = false;
         _items = [];
+        _groups = [];
         _selectedIndex = 0;
         _searchQuery = "";
+        _isGrouped = false;
+        _expandedProcessName = null;
         _stoppedLog(logger, null);
         return Task.CompletedTask;
     }
@@ -112,7 +134,27 @@ public sealed class SwitcherModule(
     public void RefreshItems(string? searchQuery = null)
     {
         var eligible = WindowFilter.FilterAltTabWindows(backend.EnumerateWindows());
-        _items = WindowFilter.Search(eligible, searchQuery);
+        var filtered = WindowFilter.Search(eligible, searchQuery);
+
+        if (_isGrouped && string.IsNullOrEmpty(_expandedProcessName))
+        {
+            _groups = SwitcherGrouping.GroupByApp(filtered);
+            _items = _groups
+                .Select(g => g.Windows.Count > 0 ? g.Windows[^1] : null)
+                .Where(w => w is not null)
+                .Cast<SwitcherWindowItem>()
+                .ToList();
+        }
+        else if (_isGrouped && _expandedProcessName is not null)
+        {
+            _groups = [];
+            _items = SwitcherGrouping.FilterByProcess(filtered, _expandedProcessName);
+        }
+        else
+        {
+            _groups = [];
+            _items = filtered;
+        }
 
         if (_iconService is not null)
         {
@@ -144,7 +186,7 @@ public sealed class SwitcherModule(
     }
 
     /// <summary>
-    /// Activates the currently selected window and clears the session.
+    /// Activates the currently selected window or group and clears the session.
     /// </summary>
     public void CommitSelection()
     {
@@ -154,8 +196,45 @@ public sealed class SwitcherModule(
         }
 
         _items = [];
+        _groups = [];
         _selectedIndex = 0;
         _searchQuery = "";
+        _isGrouped = false;
+        _expandedProcessName = null;
+    }
+
+    /// <summary>
+    /// Toggles window grouping on or off.
+    /// </summary>
+    public void ToggleGrouping()
+    {
+        _isGrouped = !_isGrouped;
+        _expandedProcessName = null;
+        RefreshItems(_searchQuery);
+    }
+
+    /// <summary>
+    /// Expands a group to show individual windows of the given process.
+    /// </summary>
+    /// <param name="processName">The process name of the group to expand.</param>
+    public void ExpandGroup(string processName)
+    {
+        if (!_isGrouped)
+        {
+            return;
+        }
+
+        _expandedProcessName = processName;
+        RefreshItems(_searchQuery);
+    }
+
+    /// <summary>
+    /// Collapses an expanded group back to the grouped view.
+    /// </summary>
+    public void CollapseGroup()
+    {
+        _expandedProcessName = null;
+        RefreshItems(_searchQuery);
     }
 
     private void OnKeyboardEvent(KeyboardHookEvent args)
@@ -239,8 +318,11 @@ public sealed class SwitcherModule(
             {
                 backend.ActivateWindow(_items[0].Hwnd);
                 _items = [];
+                _groups = [];
                 _selectedIndex = 0;
                 _searchQuery = "";
+                _isGrouped = false;
+                _expandedProcessName = null;
             }
             return true;
         }

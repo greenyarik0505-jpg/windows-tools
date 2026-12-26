@@ -77,6 +77,83 @@ public sealed class SwitcherTests
     }
 
     /// <summary>
+    /// Verifies that toggling grouping collapses windows of the same process into groups.
+    /// </summary>
+    [Fact]
+    public void ToggleGroupingGroupsWindowsByProcess()
+    {
+        var backend = new FakeSwitcherBackendWithWindows(new[]
+        {
+            new SwitcherWindowItem(1, "Doc1 - Code", "code", true, false, false, false),
+            new SwitcherWindowItem(2, "Doc2 - Code", "code", true, false, false, false),
+            new SwitcherWindowItem(3, "Terminal", "WindowsTerminal", true, false, false, false),
+        });
+        var module = new SwitcherModule(
+            new FakeHookService(),
+            backend,
+            NullLogger<SwitcherModule>.Instance);
+
+        module.ToggleGrouping();
+
+        Assert.True(module.IsGrouped);
+        var groups = module.CurrentGroups;
+        Assert.Equal(2, groups.Count);
+        var codeGroup = Assert.Single(groups, g => g.AppKey.Equals("code", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(2, codeGroup.Windows.Count);
+    }
+
+    /// <summary>
+    /// Verifies that expanding a group shows individual windows of that process.
+    /// </summary>
+    [Fact]
+    public void ExpandGroupShowsIndividualWindows()
+    {
+        var backend = new FakeSwitcherBackendWithWindows(new[]
+        {
+            new SwitcherWindowItem(1, "Doc1 - Code", "code", true, false, false, false),
+            new SwitcherWindowItem(2, "Doc2 - Code", "code", true, false, false, false),
+            new SwitcherWindowItem(3, "Terminal", "WindowsTerminal", true, false, false, false),
+        });
+        var module = new SwitcherModule(
+            new FakeHookService(),
+            backend,
+            NullLogger<SwitcherModule>.Instance);
+
+        module.ToggleGrouping();
+        module.ExpandGroup("code");
+
+        Assert.Equal("code", module.ExpandedProcessName);
+        var items = module.CurrentItems;
+        Assert.Equal(2, items.Count);
+        Assert.All(items, i => Assert.Equal("code", i.ProcessName));
+    }
+
+    /// <summary>
+    /// Verifies that collapsing a group returns to the grouped view.
+    /// </summary>
+    [Fact]
+    public void CollapseGroupReturnsToGroupedView()
+    {
+        var backend = new FakeSwitcherBackendWithWindows(new[]
+        {
+            new SwitcherWindowItem(1, "Doc1 - Code", "code", true, false, false, false),
+            new SwitcherWindowItem(2, "Doc2 - Code", "code", true, false, false, false),
+        });
+        var module = new SwitcherModule(
+            new FakeHookService(),
+            backend,
+            NullLogger<SwitcherModule>.Instance);
+
+        module.ToggleGrouping();
+        module.ExpandGroup("code");
+        module.CollapseGroup();
+
+        Assert.Null(module.ExpandedProcessName);
+        Assert.True(module.IsGrouped);
+        Assert.Single(module.CurrentGroups);
+    }
+
+    /// <summary>
     /// Verifies that stopping the module unsubscribes the keyboard hook.
     /// </summary>
     [Fact]
