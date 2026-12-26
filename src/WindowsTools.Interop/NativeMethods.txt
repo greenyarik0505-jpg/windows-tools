@@ -16,6 +16,7 @@ DestroyWindow
 DispatchMessageW
 DUPLICATE_HANDLE_OPTIONS
 DuplicateHandle
+EVENT_OBJECT_DESTROY
 DwmGetWindowAttribute
 DWMWINDOWATTRIBUTE
 GetClassNameW
@@ -31,6 +32,7 @@ GetMonitorInfoW
 GetSystemMetricsForDpi
 GetWindowLongPtrW
 GetWindowRect
+GetWindowThreadProcessId
 HOT_KEY_MODIFIERS
 IsZoomed
 MonitorFromPoint

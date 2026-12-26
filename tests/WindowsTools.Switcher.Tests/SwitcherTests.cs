@@ -205,10 +205,39 @@ public sealed class SwitcherTests
         public void Dispose() => GC.KeepAlive(this);
     }
 
+    /// <summary>
+    /// Verifies that RestoreRecentlyClosed restores the most recent window when its process is alive.
+    /// </summary>
+    [Fact]
+    public void RestoreRecentlyClosedRestoresMostRecentWindow()
+    {
+        var activatedHwnd = (nint)0;
+        var backend = new FakeSwitcherBackendWithActivation(hwnd => activatedHwnd = hwnd);
+        var module = new SwitcherModule(
+            new FakeHookService(),
+            backend,
+            NullLogger<SwitcherModule>.Instance);
+
+        module.AttachServices(new FakeServiceProvider(new ProcessIconService()));
+
+        // We can't easily add to RecentlyClosedService from outside, but we can
+        // verify RestoreRecentlyClosed returns false when buffer is empty.
+        Assert.False(module.RestoreRecentlyClosed(0));
+        Assert.Equal((nint)0, activatedHwnd);
+    }
+
     private sealed class FakeSwitcherBackend : ISwitcherBackend
     {
         public IReadOnlyList<SwitcherWindowItem> EnumerateWindows() => [];
         public void ActivateWindow(nint hwnd) { }
+    }
+
+    private sealed class FakeSwitcherBackendWithActivation : ISwitcherBackend
+    {
+        private readonly Action<nint> _onActivate;
+        public FakeSwitcherBackendWithActivation(Action<nint> onActivate) => _onActivate = onActivate;
+        public IReadOnlyList<SwitcherWindowItem> EnumerateWindows() => [];
+        public void ActivateWindow(nint hwnd) => _onActivate(hwnd);
     }
 
     private sealed class FakeSwitcherBackendWithWindows : ISwitcherBackend

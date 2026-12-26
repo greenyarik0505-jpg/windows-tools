@@ -31,10 +31,13 @@ public sealed class SwitcherModule(
 {
     private const int VkTab = 0x09;
     private const int VkMenu = 0x12;
+    private const int VkShift = 0x10;
     private const int VkBack = 0x08;
     private const int VkReturn = 0x0D;
     private const int VkSpace = 0x20;
     private const int VkG = 0x47;
+
+    private const uint EventObjectDestroy = 0x8001;
 
     private static readonly Action<ILogger, Exception?> _startedLog =
         LoggerMessage.Define(
@@ -49,7 +52,9 @@ public sealed class SwitcherModule(
             "Switcher module stopped.");
 
     private IDisposable? _keyboardSubscription;
+    private IDisposable? _winEventSubscription;
     private bool _altDown;
+    private bool _shiftDown;
     private string _searchQuery = "";
     private bool _isGrouped;
     private string? _expandedProcessName;
@@ -57,6 +62,7 @@ public sealed class SwitcherModule(
     private IReadOnlyList<AppWindowGroup> _groups = [];
     private int _selectedIndex;
     private ProcessIconService? _iconService;
+    private RecentlyClosedService? _recentlyClosedService;
 
     /// <inheritdoc />
     public string Id => "switcher";
@@ -87,6 +93,11 @@ public sealed class SwitcherModule(
     public string? ExpandedProcessName => _expandedProcessName;
 
     /// <summary>
+    /// Gets the recently closed windows service.
+    /// </summary>
+    public IRecentlyClosedService? RecentlyClosedService => _recentlyClosedService;
+
+    /// <summary>
     /// Gets the index of the currently highlighted window or group.
     /// </summary>
     public int SelectedIndex => _selectedIndex;
@@ -100,6 +111,7 @@ public sealed class SwitcherModule(
     public Task StartAsync(CancellationToken ct)
     {
         _keyboardSubscription = hookService.SubscribeKeyboard(OnKeyboardEvent);
+        _winEventSubscription = hookService.SubscribeWinEvent(OnWinEvent);
         _startedLog(logger, null);
         return Task.CompletedTask;
     }
@@ -110,6 +122,7 @@ public sealed class SwitcherModule(
     public void AttachServices(IServiceProvider services)
     {
         _iconService = new ProcessIconService();
+        _recentlyClosedService = new RecentlyClosedService();
     }
 
     /// <inheritdoc />
@@ -117,7 +130,10 @@ public sealed class SwitcherModule(
     {
         _keyboardSubscription?.Dispose();
         _keyboardSubscription = null;
+        _winEventSubscription?.Dispose();
+        _winEventSubscription = null;
         _altDown = false;
+        _shiftDown = false;
         _items = [];
         _groups = [];
         _selectedIndex = 0;
@@ -237,13 +253,59 @@ public sealed class SwitcherModule(
         RefreshItems(_searchQuery);
     }
 
+    /// <summary>
+    /// Restores a recently closed window by index.
+    /// </summary>
+    /// <param name="index">Zero-based index from <see cref="IRecentlyClosedService.GetRecent"/>.</param>
+    /// <returns><see langword="true"/> if the window was restored.</returns>
+    public bool RestoreRecentlyClosed(int index)
+    {
+        if (_recentlyClosedService is null || !_recentlyClosedService.CanRestore(index))
+        {
+            return false;
+        }
+
+        var hwnd = _recentlyClosedService.GetHwnd(index);
+        if (hwnd == IntPtr.Zero)
+        {
+            return false;
+        }
+
+        backend.ActivateWindow(hwnd);
+        return true;
+    }
+
+    private void OnWinEvent(WinEventHookEvent args)
+    {
+        if (args.EventType != EventObjectDestroy)
+        {
+            return;
+        }
+
+        if (_recentlyClosedService is null)
+        {
+            return;
+        }
+
+        // We don't have title/process info from the WinEvent, so record with empty values.
+        // The process ID cannot be obtained from the WinEvent alone without additional Win32 calls.
+        _recentlyClosedService.Add(args.Hwnd, "", "", 0);
+    }
+
     private void OnKeyboardEvent(KeyboardHookEvent args)
     {
+        if (args.VirtualKey == VkShift)
+        {
+            _shiftDown = args.IsKeyDown;
+            return;
+        }
+
         if (args.VirtualKey == VkMenu)
         {
             if (!args.IsKeyDown && _altDown)
             {
                 _altDown = false;
+                _shiftDown = false;
                 _searchQuery = "";
                 CommitSelection();
             }
@@ -260,6 +322,12 @@ public sealed class SwitcherModule(
             return;
         }
 
+        if (_altDown && _shiftDown && args.VirtualKey == VkTab && args.IsKeyDown)
+        {
+            ShowRecentlyClosed();
+            return;
+        }
+
         if (args.VirtualKey == VkTab && args.IsKeyDown && _altDown)
         {
             if (_items.Count == 0)
@@ -271,6 +339,32 @@ public sealed class SwitcherModule(
                 MoveSelection(1);
             }
         }
+    }
+
+    /// <summary>
+    /// Shows the list of recently closed windows (Shift+Alt+Tab).
+    /// </summary>
+    private void ShowRecentlyClosed()
+    {
+        if (_recentlyClosedService is null)
+        {
+            return;
+        }
+
+        var recent = _recentlyClosedService.GetRecent();
+        var restorable = recent
+            .Select((w, i) => new { Window = w, Index = i, CanRestore = _recentlyClosedService.CanRestore(i) })
+            .Where(x => x.CanRestore)
+            .ToList();
+
+        if (restorable.Count == 0)
+        {
+            return;
+        }
+
+        // Restore the most recently closed restorable window
+        var first = restorable[0];
+        backend.ActivateWindow(_recentlyClosedService.GetHwnd(first.Index));
     }
 
     /// <summary>
